@@ -88,7 +88,7 @@ Il n'y a **pas d'étape de build** : ce que vous voyez dans le dépôt est exact
 
 ## Verrouillage d'accès
 
-Cette application est conçue pour être ouverte **depuis SOPP Agents** (<https://sopp24.github.io/SOPP-agents/>), qui se déverrouille par Face ID / Touch ID puis ouvre l'application avec un jeton dans le fragment d'URL. Un accès direct affiche un écran de verrouillage (« Ouvrir SOPP Agents ») ; le verrou est assuré par `sopp-gate.js`, chargé en premier dans `index.html`. Il est ignoré sur `localhost`, `127.0.0.1` et `file:` pour le développement et les tests (`?soppgate=force` force son activation). Le paramètre `?from=sopp-agents` et le bouton de retour vers SOPP Agents ne sont pas modifiés.
+Cette application est conçue pour être ouverte **depuis SOPP Agents** (<https://sopp24.github.io/SOPP-agents/>), qui se déverrouille par Face ID / Touch ID puis ouvre l'application avec un jeton signé dans le fragment d'URL. Un accès direct affiche un écran de verrouillage (« Ouvrir SOPP Agents ») ; le verrou est assuré par `sopp-gate.js`, chargé en premier dans `index.html`. Il est ignoré sur `localhost`, `127.0.0.1` et `file:` pour le développement et les tests (`?soppgate=force` force son activation). Le paramètre `?from=sopp-agents` et le bouton de retour vers SOPP Agents ne sont pas modifiés.
 
 Limite à connaître : un dépôt statique public ne peut pas cacher son code. Ce verrou empêche l'usage normal en dehors de SOPP Agents, pas la lecture des fichiers ; une vraie protection demande un dépôt privé servi derrière le Worker authentifié (voir `SOPP-agents/cloudflare-auth`).
 
