@@ -12,7 +12,7 @@ C'est une application web installable (PWA) : ordinateur, téléphone, tablette.
 
 | Zone | Ordinateur (≥ 900 px) | Téléphone / tablette étroite |
 |---|---|---|
-| **Barre supérieure** | Marque, espaces de travail (onglets), vue d'ensemble, état du système groupé (IA · micro · SENSE · heure) | Marque, espaces, état en icônes |
+| **Barre supérieure** | Marque, espaces de travail (onglets), vue d'ensemble, état du système groupé (IA · micro · heure) | Marque, espaces, état en icônes |
 | **Navigation** | Rail vertical à gauche, libellés courts ; Mémoire/Routines séparés, Alertes/Réglages en bas | Barre d'onglets en bas : Accueil, Fil, Atelier, Alertes, **Plus** (Applications, Mémoire, Routines, Réglages) |
 | **Scène** | Panneau encadré : la matière au centre, état + réponse + actions en cours + suggestions dessous, télémétrie dans les coins si la place le permet | Plein écran ; en paysage, les suggestions s'effacent pour laisser la matière |
 | **Barre de commande** | Une seule barre : pièce jointe · saisie · micro · envoi, raccourcis clavier affichés dessous. Un seul bouton principal à la fois : le micro quand le champ est vide, l'envoi dès qu'on écrit, l'arrêt pendant une action | Identique, invite raccourcie |
@@ -30,15 +30,14 @@ Tout ce qui « vit » à l'écran est fait de la même matière : un **ferroflui
 - **Le réseau neuronal** : quand G.E.N.I.S réfléchit, les gouttes se détachent et se relient par des **filaments liquides** que parcourent des impulsions. Chaque action réellement en cours allume un nœud ; une fois terminée, son résultat redescend vers le cœur par le filament.
 - **États** : compréhension (les gouttes sont absorbées), confirmation (un **anneau liquide** fermé, reflets ambrés), erreur (elles se dispersent, reflets corail). La couleur ne sert qu'à signaler un état.
 - **Champ magnétique** : une limaille de fer discrète, alignée autour du cœur, se dresse avec le son ; des ondes de surface s'en échappent quand G.E.N.I.S écoute ou parle.
-- Le reste suit : palette noir/graphite/argent (plus de turquoise), fenêtres en verre fumé qui s'ouvrent comme une goutte qui s'étale, curseur SENSE en goutte de métal, Atelier 3D en rendu « Ferrofluide », démarrage où la matière se forme puis déploie son réseau. Sans WebGL2, la même chorégraphie est dessinée en Canvas 2D.
+- Le reste suit : palette noir/graphite/argent (plus de turquoise), fenêtres en verre fumé qui s'ouvrent comme une goutte qui s'étale, Atelier 3D en rendu « Ferrofluide », démarrage où la matière se forme puis déploie son réseau. Sans WebGL2, la même chorégraphie est dessinée en Canvas 2D.
 
 ### Nouveau dans la v4 : le fonctionnement d'un JARVIS
 
-- **HUD** : la matière ferrofluide réagit à chaque état (écoute, réflexion, réponse, confirmation, erreur), télémétrie discrète dans les coins (IA, réseau, stockage, micro, caméra, batterie, minuteurs… toutes **mesurées**, rien de décoratif inventé), séquence de démarrage qui affiche de vraies vérifications, salutation à la manière de JARVIS (« Bonsoir, Monsieur. Il est 21 h 04… » : la formule d'adresse se règle dans *Réglages › Profil*).
+- **HUD** : la matière ferrofluide réagit à chaque état (écoute, réflexion, réponse, confirmation, erreur), télémétrie discrète dans les coins (IA, réseau, stockage, micro, batterie, minuteurs… toutes **mesurées**, rien de décoratif inventé), séquence de démarrage qui affiche de vraies vérifications, salutation à la manière de JARVIS (« Bonsoir, Monsieur. Il est 21 h 04… » : la formule d'adresse se règle dans *Réglages › Profil*).
 - **Personnalité JARVIS** : calme, précise, vouvoiement, humour pince-sans-rire très léger, propose une seule suite utile, annonce ce qu'elle fait (« Rendu terminé. »). Toujours aucune réussite simulée.
 - **Fenêtres flottantes** : G.E.N.I.S ouvre de vraies fenêtres flottantes (déplacer, redimensionner, réduire, agrandir, organiser en mosaïque/cascade/colonne, **jeter dans la corbeille** en les glissant vers le bas, comme Tony Stark). Elles se restaurent au prochain lancement.
 - **Atelier 3D et modélisation** : « Modélise une molécule d'eau », « Montre-moi le système solaire », « Dessine-moi une maison », « Surface z = sin(x)·cos(y) », « Trace sin(x) et x²/4 de −5 à 5 »… Visionneuse holographique interactive (rotation, zoom, **vue éclatée**, sélection des pièces, modes holographique / solide / filaire, capture PNG), ouverture de vos fichiers **GLB, glTF, OBJ, STL** (lus localement). Avec une IA connectée, G.E.N.I.S **construit des modèles sur mesure** (« modélise un pont suspendu », « une chaise de bureau ») et les modifie à la voix (« éclate le modèle », « passe la roue en rouge », « mode filaire »).
-- **SENSE mode** (le « JARVIS mode ») : pilotez l'interface avec les mains devant la webcam. Curseur en goutte de métal liquide qui suit l'index, pincer pour cliquer, pincer-glisser pour déplacer, deux mains pour zoomer, main ouverte pour le menu rapide et la pause, balayage pour naviguer. Calibration, sensibilité réglable, traitement **100 % local**, caméra jamais allumée sans votre clic.
 - **Sécurité renforcée** : plus aucun script chargé depuis un CDN (toutes les bibliothèques sont auto-hébergées et vérifiées par empreinte), télémétrie MediaPipe neutralisée, bibliothèque XLSX vulnérable remplacée, CSP resserrée. Détails : `SECURITY.md`.
 
 ---
@@ -84,72 +83,16 @@ Touchez le micro sous l'onde (ou `Alt+M`), ou écrivez dans la barre du bas. Exe
 
 Atelier : *« Modélise une double hélice d'ADN »*, *« Trace sin(x) de −pi à pi »*, *« Éclate le modèle »*, *« Range les fenêtres »*, *« Lance un diagnostic »*, ou l'icône cube du dock. Glissez un fichier `.glb`, `.obj` ou `.stl` sur la barre de saisie (ou dans une visionneuse) pour l'ouvrir en 3D.
 
-Raccourcis : `Alt+M` micro · `/` saisie · `Ctrl/Cmd+K` vue d'ensemble des espaces · `Alt+1…8` changer d'espace · `Alt+W` Atelier · `Alt+J` SENSE mode · `Alt+P` pause SENSE · `Échap` interrompre ou fermer. Barre de titre d'une fenêtre sélectionnée : flèches = déplacer, `Maj`+flèches = redimensionner, `Entrée` = agrandir, `Suppr` = fermer.
+Raccourcis : `Alt+M` micro · `/` saisie · `Ctrl/Cmd+K` vue d'ensemble des espaces · `Alt+1…8` changer d'espace · `Alt+W` Atelier · `Échap` interrompre ou fermer. Barre de titre d'une fenêtre sélectionnée : flèches = déplacer, `Maj`+flèches = redimensionner, `Entrée` = agrandir, `Suppr` = fermer.
 
-### 4. SENSE mode : piloter avec les mains
+### 4. L'installer comme une application de bureau
 
-Touchez **SENSE** en haut à droite (ou *Réglages › SENSE mode*, ou `Alt+J`), lisez l'explication, puis **Activer la caméra**. Une courte calibration vous fait pointer deux coins de l'écran (vous pouvez la passer et garder les réglages par défaut).
-
-| Geste | Comment | Effet |
-|---|---|---|
-| Pointer | Index levé, autres doigts repliés | Le curseur (goutte de métal) suit le bout de l'index ; l'élément visé s'illumine |
-| Pincer | Pouce et index se touchent, puis s'écartent | Clic sur l'élément visé (le clic part de là où vous visiez **avant** de pincer : pas de dérapage) |
-| Pincer-glisser | Pincer, déplacer, relâcher | Déplacer une fenêtre (par sa barre de titre), faire tourner un modèle 3D, déplacer un graphique, faire défiler une liste, régler un curseur |
-| Zoom | Les deux mains pincent puis s'écartent / se rapprochent | Zoom avant / arrière sur le modèle 3D ou le graphique visé |
-| Main ouverte immobile (≈ 1 s) | Les cinq doigts tendus, sans bouger | Menu rapide : pause, micro, accueil, ranger les fenêtres, calibrer, quitter. En pause, le même geste relance le suivi |
-| Balayage | Main ouverte, mouvement horizontal rapide | Espace de travail (ou panneau) suivant / précédent — désactivable |
-
-Les actions importantes (boutons de confirmation, suppressions) demandent un **pincement maintenu 1,5 s** (une jauge apparaît) ; les actions sensibles de niveau 4 (paiement, effacement) restent **impossibles au geste** : clavier ou écran obligatoires. Réglages : fluidité, amplitude, sensibilité du pincement, main principale, miroir, aperçu caméra, repère du doigt, balayage, zoom, sons, mise en évidence.
-
-Ce qu'il faut pour que ça marche : une webcam, un navigateur récent (Chrome, Edge, Safari 17+, Firefox), HTTPS (GitHub Pages l'est). Le premier lancement télécharge ~23 Mo (moteur de vision + modèle), ensuite tout est en cache. Si G.E.N.I.S est affichée dans un cadre qui interdit la caméra (certains aperçus ou « artefacts »), elle le dit précisément au lieu de simuler : ouvrez-la directement ou installez-la.
-
-#### Référence des commandes SENSE
-
-Une fois la caméra activée et le suivi démarré, vous pouvez utiliser les gestes ci-dessous. Le curseur suit l'index ; lorsqu'un élément interactif est reconnu, il est mis en évidence.
-
-| Commande | Geste | Résultat |
-|---|---|---|
-| **Pointer** | Levez l'index et repliez les autres doigts. | Déplace le curseur à l'écran. Approchez-le d'un bouton, d'un onglet ou d'un contrôle pour le viser. |
-| **Cliquer** | Touchez brièvement le pouce et l'index, puis séparez-les. | Déclenche un clic sur l'élément visé. La position retenue est celle du curseur juste avant le pincement. |
-| **Déplacer une fenêtre** | Pincez, gardez le pincement et déplacez la main depuis la barre de titre de la fenêtre ; relâchez pour terminer. | Déplace la fenêtre à l'écran. |
-| **Redimensionner une fenêtre** | Pincez et faites glisser sa poignée de redimensionnement ; relâchez pour terminer. | Change la taille de la fenêtre. |
-| **Manipuler / faire défiler** | Pincez et faites glisser sur un modèle 3D, un graphique, un curseur ou une liste déroulante. | Fait tourner ou déplacer le contenu prévu, règle le curseur ou fait défiler la liste. L'effet dépend de l'élément visé. |
-| **Zoomer** | Pincez simultanément avec les deux mains, puis écartez-les pour agrandir ou rapprochez-les pour réduire. | Zoom avant / arrière sur un modèle 3D ou un graphique. Ce geste ne zoome pas toute la page. |
-| **Naviguer** | Ouvrez la main et balayez horizontalement. | Balayez vers la **gauche** pour passer à l'espace ou au panneau suivant ; vers la **droite** pour revenir au précédent. Cette navigation peut être désactivée dans les réglages. |
-| **Ouvrir le menu rapide** | Présentez la main ouverte, doigts tendus, et restez immobile environ **0,9 seconde**. | Affiche le menu circulaire SENSE. Refaites le geste pour le fermer. |
-
-#### Les six commandes du menu rapide
-
-Le menu circulaire apparaît autour du curseur. Pointez une commande et pincez pour la sélectionner.
-
-| Commande | Fonction |
-|---|---|
-| **Pause** | Suspend le suivi des gestes. La caméra reste active ; présentez de nouveau la main ouverte et immobile pour reprendre le suivi. |
-| **Micro** | Active ou coupe le microphone de G.E.N.I.S. |
-| **Accueil** | Revient à l'espace d'accueil. |
-| **Ranger** | Réorganise les fenêtres ouvertes en mosaïque. |
-| **Calibrer** | Relance la calibration : pointez successivement la cible en haut à gauche puis celle en bas à droite, et pincez sur chacune. Vous pouvez également conserver les réglages par défaut ou annuler. |
-| **Quitter** | Désactive le SENSE mode et arrête la caméra. |
-
-#### Maintien, saisie et sécurité
-
-- **Clic normal :** un pincement bref suivi d'un relâchement suffit.
-- **Confirmation importante :** pour les boutons de confirmation, les suppressions et les commandes protégées, maintenez le pincement **1,5 seconde** jusqu'à la jauge de validation. Un pincement bref ne valide pas ces actions.
-- **Actions sensibles :** l'authentification forte et les actions de niveau 4 (par exemple paiement ou effacement) ne peuvent pas être validées avec SENSE. Utilisez le clavier ou l'écran tactile.
-- **Champs de texte :** pincez le champ pour lui donner le focus, puis saisissez le texte au clavier ou dictez-le. Un sélecteur peut avancer à l'option suivante au pincement.
-- **Choix de fichier :** le navigateur exige un vrai clic pour ouvrir la fenêtre de sélection ; utilisez la souris ou l'écran tactile.
-- **Raccourcis clavier :** `Alt+J` ouvre SENSE ; `Alt+P` met le suivi en pause ou le reprend. Les autres raccourcis généraux restent disponibles.
-
-SENSE reste facultatif : vous pouvez à tout moment reprendre la souris, le clavier, l'écran tactile ou la voix.
-
-### 5. L'installer comme une application de bureau
-
-**Choix retenu : rester une PWA hébergée sur GitHub Pages, installable.** Une application Electron/Tauri n'apporterait rien d'utile ici : la PWA tourne déjà dans sa propre fenêtre avec une icône sur le bureau, fonctionne aussi sur téléphone et tablette (une app de bureau non), se met à jour toute seule, et la caméra, le micro, la 3D (WebGL) et la vision (WebAssembly) y sont aussi rapides. Une app native ajouterait de la surface d'attaque (accès au système de fichiers, Node.js) et des binaires à signer pour Windows et macOS. En revanche, pour la sécurité, **donnez à G.E.N.I.S sa propre origine** (voir `SECURITY.md › Isoler G.E.N.I.S`) : c'est ce qui compte vraiment pour la caméra et le micro.
+**Choix retenu : rester une PWA hébergée sur GitHub Pages, installable.** Une application Electron/Tauri n'apporterait rien d'utile ici : la PWA tourne déjà dans sa propre fenêtre avec une icône sur le bureau, fonctionne aussi sur téléphone et tablette (une app de bureau non), se met à jour toute seule, et le micro et la 3D (WebGL) y sont aussi rapides. Une app native ajouterait de la surface d'attaque (accès au système de fichiers, Node.js) et des binaires à signer pour Windows et macOS. En revanche, pour la sécurité, **donnez à G.E.N.I.S sa propre origine** (voir `SECURITY.md › Isoler G.E.N.I.S`) : c'est ce qui compte vraiment pour les autorisations du navigateur et le partage de stockage.
 
 - **Windows / macOS / Linux (Chrome ou Edge)** : ouvrez G.E.N.I.S, puis menu ⋮ › *Caster, enregistrer et partager › Installer la page en tant qu'application* (Chrome) ou ⋯ › *Applications › Installer ce site en tant qu'application* (Edge), ou *Réglages › Application › Installer*. Une icône G.E.N.I.S apparaît sur le bureau et dans le menu Démarrer / le Launchpad ; l'application s'ouvre dans sa propre fenêtre, avec une barre de titre intégrée au HUD.
 - **macOS (Safari 17+)** : *Fichier › Ajouter au Dock*.
 - **iPhone / iPad** : Safari › *Partager › Sur l'écran d'accueil*. **Android** : Chrome › *Installer l'application*.
-- Raccourcis de l'icône (clic droit / appui long) : *Atelier 3D* et *SENSE mode* (qui affiche la demande de consentement, jamais la caméra directement).
+- Raccourci de l'icône (clic droit / appui long) : *Atelier 3D*.
 
 ---
 
@@ -165,8 +108,8 @@ SENSE reste facultatif : vous pouvez à tout moment reprendre la souris, le clav
 
 ```bash
 npm install          # outils de test et de construction des bibliothèques : l'application n'a aucune dépendance à l'exécution
-npm run serve        # http://localhost:8080 (ou : python3 -m http.server 8080) — la caméra fonctionne sur localhost
-npm run verify       # syntaxe + 22 tests (métier, sécurité, Atelier, gestes, intégrité des bibliothèques, passerelle) + test de fumée de l'interface
+npm run serve        # http://localhost:8080 (ou : python3 -m http.server 8080) — serveur local de test
+npm run verify       # syntaxe + 22 tests (métier, sécurité, Atelier, intégrité des bibliothèques, passerelle) + test de fumée de l'interface
 npm run vendor       # régénère les fichiers vendor-* depuis les versions épinglées (empreintes mises à jour dans vendor-manifest.json)
 npm run worker:dev   # passerelle en local (copiez .dev.vars.example en .dev.vars)
 ```
@@ -180,7 +123,6 @@ Il n'y a **pas d'étape de build** : ce que vous voyez dans le dépôt est exact
 | Interface | `index.html`, `styles.css`, `ui.js`, `panels.js`, `cards.js`, `modals.js`, `waveform.js`, `app.js` |
 | Matière ferrofluide, HUD, fenêtres | `waveform.js` (simulation : cœur, gouttelettes, réseau), `ferrofluid.js` (rendu WebGL2), `hud.js` (télémétrie, démarrage, diagnostic), `windows.js` (gestionnaire de fenêtres), `atelier.js` (types de fenêtres) |
 | Atelier 3D / graphiques | `model-spec.js` (langage de scène et expressions sûres), `modeler.js` (visionneuse three.js), `plotter.js`, `connector-studio.js` |
-| SENSE mode | `gestures.js` (reconnaissance des gestes, module pur et testé), `sense.js` (caméra, consentement, curseur, calibration, menu) |
 | Bibliothèques auto-hébergées | `vendor-*`, `tesseract-core-*`, `*.traineddata`, `vendor-manifest.json`, `vendor-build.mjs`, `THIRD_PARTY_NOTICES.md` |
 | Voix | `voice.js` (écoute), `tts.js` (voix : prosodie + moteurs interchangeables), `audio.js` |
 | Cerveau | `brain.js` (orchestrateur), `nlu-local.js` (compréhension hors ligne), `agents.js`, `datetime-fr.js` |
@@ -208,7 +150,6 @@ Licence : tous droits réservés (voir `LICENSE`).
 - Le micro et la reconnaissance vocale dépendent du navigateur (sur Chrome, l'audio est traité par le service du navigateur). Sur iPhone, l'écoute continue est limitée par iOS.
 - Vinted, Leboncoin, Amazon, Doctolib, Ameli, Pronote, Netflix… n'ont **pas d'API publique** : G.E.N.I.S prépare et ouvre, elle ne lit ni n'achète à votre place. Voir `INTEGRATIONS.md`.
 - Aucun paiement réel n'est branché : l'authentification forte est prête, mais « payer » n'existe pas encore comme action.
-- Toutes les apps hébergées sur `sopp24.github.io` **partagent la même origine navigateur** — stockage **et autorisations caméra/micro** : voir `SECURITY.md › Isoler G.E.N.I.S` (une organisation GitHub gratuite suffit).
-- **SENSE mode** : testé dans Chrome avec de vraies vidéos de mains (détection, curseur, menu main ouverte) et avec des mains simulées (clic, glisser une fenêtre, confirmation par maintien) ; la qualité dépend de la lumière, de la caméra et de la puissance de l'appareil (G.E.N.I.S choisit automatiquement le moteur le plus rapide, carte graphique ou processeur, et saute des images plutôt que de figer l'interface). Le suivi s'arrête quand l'onglet est caché. Le zoom « pousser-tirer » à une main est expérimental.
+- Toutes les apps hébergées sur `sopp24.github.io` **partagent la même origine navigateur** — stockage **et autorisations du navigateur** : voir `SECURITY.md › Isoler G.E.N.I.S` (une organisation GitHub gratuite suffit).
 - **Atelier 3D** : glTF uniquement autonome (`.glb`, ou `.gltf` aux ressources intégrées) ; les compressions Draco/KTX2 ne sont pas prises en charge ; 60 Mo et 3 millions de triangles maximum. Sans IA, seuls les modèles prêts à l'emploi, les courbes et les surfaces sont disponibles (les modèles sur mesure demandent la passerelle).
 - La lecture de l'ancien format Excel `.xls` a été retirée (bibliothèque vulnérable) : utilisez `.xlsx` ou `.csv`.
