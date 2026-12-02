@@ -6,7 +6,7 @@
    maintenu 1,5 s, avec jauge visible. */
 import { h, bus, toast, clamp, icon } from './util.js';
 import { getSettings, patchSettings } from './storage.js';
-import { GestureEngine, DEFAULT_CALIBRATION } from './gestures.js';
+import { GestureEngine, DEFAULT_CALIBRATION, DEFAULT_ZONE } from './gestures.js';
 import { modal } from './modals.js';
 import { audioContext } from './audio.js';
 import { senseTarget, senseMove, senseSize, listWindows, focusWindow, arrange } from './windows.js';
@@ -82,7 +82,7 @@ async function createLandmarker(boot) {
   const b = base(), wasm = new URL('vendor-mediapipe.wasm', b).href;
   let p1 = 0, p2 = 0; const prog = () => boot.progress(p1 * 0.65 + p2 * 0.35);
   const [model] = await Promise.all([loadModel(new URL('vendor-hand-landmarker.task', b).href, p => { p2 = p; prog(); }), fetchBytes(wasm, p => { p1 = p; prog(); }).catch(() => null)]); // pré-chargement du moteur (mis en cache), avec progression
-  const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 });
+  const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.55, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.4 }); // suivi tenace : une main déjà trouvée est suivie plutôt que redétectée (plus rapide, moins de pertes)
   const fileset = { wasmLoaderPath: new URL('vendor-mediapipe-wasm.js', b).href, wasmBinaryPath: wasm };
   S.makeCpu = () => HandLandmarker.createFromOptions(fileset, opts('CPU')); // repli si le GPU s'avère lent (pilote logiciel, carte graphique faible)
   try { const lm = await HandLandmarker.createFromOptions(fileset, opts('GPU')); S.delegate = 'GPU'; return lm; } catch (e) { console.warn('[SENSE] GPU indisponible, repli sur le processeur', e); S.delegate = 'CPU'; return S.makeCpu(); }
@@ -99,7 +99,7 @@ async function tuneDelegate() {
   } catch (e) { console.warn('[SENSE] comparaison des moteurs impossible', e); }
 }
 async function startCamera(gen = S.gen) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, max: 60 } } }); // 60 i/s si la webcam le permet : moitié moins d'attente entre deux images
   if (gen !== S.gen) { stream.getTracks().forEach(t => t.stop()); throw Object.assign(new Error('Annulé.'), { name: 'Cancelled' }); } // désactivé pendant la demande : la caméra est rendue aussitôt
   if (!S.video) { S.video = h('video', { class: 'sense-video', playsinline: true, muted: true, autoplay: true, 'aria-label': 'Aperçu de la caméra (local)', disablepictureinpicture: true }); S.video.muted = true; }
   S.video.srcObject = stream; S.stream = stream; await S.video.play().catch(() => {});
@@ -123,7 +123,7 @@ export async function enableSense({ forceConsent = false } = {}) {
     S.lm = lm; boot.progress(null); boot.set('model', 'ok', 'Modèle de vision chargé');
     S.engine = new GestureEngine(engineOpts()); S.engine.setViewport(innerWidth, innerHeight);
     buildCursor(); if (getSettings().sensePreview) showPreview(true);
-    S.state = 'tracking'; S.startedAt = Date.now(); document.documentElement.dataset.sense = 'on'; emit(); loop();
+    S.state = 'tracking'; S.startedAt = Date.now(); S.startedAtPerf = performance.now(); S.handHint = false; hideSystemCursor(true); document.documentElement.dataset.sense = 'on'; emit(); loop();
     if (!getSettings().senseCalibration) { boot.set('calib', 'run'); boot.close(); await calibrate(); } else { boot.set('calib', 'ok', 'Calibration enregistrée'); setTimeout(() => boot.close(), 500); }
     toast('SENSE actif : levez l’index pour pointer, pincez pour cliquer. Main ouverte immobile : menu.', 'info'); S.cb.onChange?.(S.state);
   } catch (e) {
@@ -132,15 +132,27 @@ export async function enableSense({ forceConsent = false } = {}) {
     disableSense({ silent: true }); S.state = 'error'; emit(); modalInfo('SENSE mode : démarrage impossible', why); S.state = 'off'; emit();
   }
 }
+/* ---------- Pointeur système : masqué pendant SENSE ; il réapparaît dès qu'on touche vraiment au pavé tactile ou à la souris ---------- */
+let sysTimer = 0, sysLast = null;
+function showSystemCursorBriefly() { document.documentElement.classList.remove('sense-nocursor'); clearTimeout(sysTimer); sysTimer = setTimeout(() => { if (senseActive()) document.documentElement.classList.add('sense-nocursor'); }, 2500); }
+function onRealPointer(e) {
+  if (!e.isTrusted || !senseActive() || (e.pointerType && e.pointerType === 'touch')) return; // jamais pour les clics simulés par SENSE, ni pour l'écran tactile
+  if (e.type === 'pointermove') { if (sysLast && Math.abs(e.clientX - sysLast.x) + Math.abs(e.clientY - sysLast.y) < 3) return; sysLast = { x: e.clientX, y: e.clientY }; } // ignore les micro-mouvements parasites
+  showSystemCursorBriefly();
+}
+function hideSystemCursor(on) {
+  clearTimeout(sysTimer); document.documentElement.classList.toggle('sense-nocursor', !!on); if (!on) sysLast = null;
+  if (on && !hideSystemCursor.wired) { hideSystemCursor.wired = true; for (const t of ['pointermove', 'pointerdown', 'wheel']) addEventListener(t, onRealPointer, { passive: true, capture: true }); }
+}
 export function disableSense({ silent = false } = {}) {
-  const was = S.state; S.gen++; stopCamera(); closeMenu(); endCalibration(); clearHover(); S.press = null;
+  const was = S.state; S.gen++; hideSystemCursor(false); stopCamera(); closeMenu(); endCalibration(); clearHover(); S.press = null;
   try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.cursor = null; showPreview(false);
   S.state = 'off'; delete document.documentElement.dataset.sense; emit(); S.cb.onChange?.(S.state);
   if (!silent && was !== 'off') toast('SENSE désactivé : caméra coupée.', 'info');
 }
 export const toggleSense = () => (senseActive() || S.state === 'starting' ? disableSense() : enableSense());
 function modalInfo(title, text) { let m; m = modal(() => h('div', { class: 'modal-body' }, h('h2', {}, title), h('p', { class: 'lead' }, text), h('div', { class: 'modal-actions' }, h('button', { type: 'button', class: 'btn primary', autofocus: true, onclick: () => m.close() }, 'Compris'))), { label: title }); }
-function engineOpts(s = getSettings()) { return { mirror: s.senseMirror !== false, calibration: s.senseCalibration || DEFAULT_CALIBRATION, smoothing: s.senseSmoothing, pinch: s.sensePinch, speed: s.senseSpeed, swipe: !!s.senseSwipe, twoHandZoom: s.senseTwoHandZoom !== false, pushPullZoom: !!s.sensePushPull, handedness: s.senseHand || 'auto' }; }
+function engineOpts(s = getSettings()) { return { mirror: s.senseMirror !== false, calibration: s.senseCalibration || DEFAULT_CALIBRATION, zone: DEFAULT_ZONE, smoothing: s.senseSmoothing, pinch: s.sensePinch, speed: s.senseSpeed, swipe: !!s.senseSwipe, twoHandZoom: s.senseTwoHandZoom !== false, pushPullZoom: !!s.sensePushPull, handedness: s.senseHand || 'auto' }; }
 export function applySenseSettings() { if (S.engine) S.engine.apply(engineOpts()); if (S.cursor) S.cursor.hidden = getSettings().senseCursor === false && S.state !== 'calibrating'; showPreview(senseActive() && !!getSettings().sensePreview); }
 bus.on('settings', () => applySenseSettings());
 
@@ -157,9 +169,10 @@ function loop() {
       const t0 = performance.now(); let res = null; try { res = S.lm.detectForVideo(v, ts); } catch (e) { console.error('[SENSE] détection', e); }
       S.detectMs = S.detects++ ? S.detectMs * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0; S.lastEnd = performance.now();
       if (S.delegate === 'GPU' && !S.tuned && ((S.detects >= 4 && S.detectMs > 150) || (S.detects >= 15 && S.detectMs > 60))) { S.tuning = true; tuneDelegate().finally(() => { S.tuning = false; }); }
-      const hands = (res?.landmarks || []).map((lm, i) => ({ landmarks: lm, handedness: (res.handedness || res.handednesses)?.[i]?.[0]?.categoryName || '', score: (res.handedness || res.handednesses)?.[i]?.[0]?.score || 0 })).filter(x => x.score === 0 || x.score > 0.55);
+      const hands = (res?.landmarks || []).map((lm, i) => ({ landmarks: lm, handedness: (res.handedness || res.handednesses)?.[i]?.[0]?.categoryName || '', score: (res.handedness || res.handednesses)?.[i]?.[0]?.score || 0 })).filter(x => x.score === 0 || x.score > 0.5);
       const out = S.engine.update(hands, ts, (v.videoWidth || 4) / (v.videoHeight || 3));
       if (out.hands !== S.hands) { S.hands = out.hands; emit(); }
+      if (out.hands) S.lastHandAt = now; else if (S.state === 'tracking' && !S.handHint && now - (S.lastHandAt || S.startedAtPerf || now) > 7000) { S.handHint = true; toast('Aucune main détectée : levez la main face à la caméra, paume visible, à 40–80 cm, dans un endroit bien éclairé.', 'info'); }
       handle(out, paused); drawPreview(hands);
     }
     S.vfc = v.requestVideoFrameCallback ? v.requestVideoFrameCallback(step) : 0; if (!S.vfc) S.raf = requestAnimationFrame(step);
@@ -178,7 +191,11 @@ function renderCursorLoop() {
   cancelAnimationFrame(cursorRaf);
   const tick = now => {
     if (!S.cursor || !senseActive()) return; const c = S.engine?.s.cursor, dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
-    if (c?.visible) { if (!S.disp) S.disp = { x: c.x, y: c.y }; const k = 1 - Math.exp(-dt * 26); S.disp.x += (c.x - S.disp.x) * k; S.disp.y += (c.y - S.disp.y) * k; S.cursor.style.transform = `translate3d(${S.disp.x.toFixed(1)}px, ${S.disp.y.toFixed(1)}px, 0)`; }
+    if (c?.visible) {
+      // anticipation : la position mesurée date de la dernière image analysée ; on la prolonge de sa vitesse (au plus 70 ms, jamais pendant un pincement)
+      const lead = c.pinch ? 0 : clamp((now - (c.at || now)) / 1000 + 0.016, 0, 0.07), px = clamp(c.x + (c.vx || 0) * lead * 0.85, 0, innerWidth), py = clamp(c.y + (c.vy || 0) * lead * 0.85, 0, innerHeight);
+      if (!S.disp) S.disp = { x: px, y: py }; const k = 1 - Math.exp(-dt * 40); S.disp.x += (px - S.disp.x) * k; S.disp.y += (py - S.disp.y) * k; S.cursor.style.transform = `translate3d(${S.disp.x.toFixed(1)}px, ${S.disp.y.toFixed(1)}px, 0)`;
+    }
     cursorRaf = requestAnimationFrame(tick);
   };
   cursorRaf = requestAnimationFrame(tick);
@@ -279,13 +296,14 @@ export const pauseSense = () => (S.state === 'paused' ? resume() : pause());
 /* ---------- Aperçu caméra (local) avec squelette de la main ---------- */
 function showPreview(on) {
   if (!on) { S.preview?.remove(); S.preview = null; return; }
-  if (S.preview || !S.video) return; S.previewCv = h('canvas', { width: 192, height: 144 });
+  if (S.preview || !S.video) return; S.previewCv = h('canvas', { width: 160, height: 120 });
   S.preview = h('figure', { class: 'sense-preview', 'aria-label': 'Aperçu local de la caméra' }, S.video, S.previewCv, h('figcaption', {}, h('i'), 'Caméra active · local'));
   document.body.append(S.preview);
 }
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 function drawPreview(hands) {
   const cv = S.previewCv; if (!cv || !S.preview) return; const x = cv.getContext('2d'), W = cv.width, H = cv.height; x.clearRect(0, 0, W, H);
+  const z = S.engine?.zoneRect?.(); if (z && S.state !== 'calibrating') { const mir = S.engine.opts.mirror, zx0 = mir ? z.x0 : 1 - z.x1; x.setLineDash([4, 3]); x.lineWidth = 1; x.strokeStyle = 'rgba(223,229,232,.55)'; x.strokeRect(zx0 * W, z.y0 * H, (z.x1 - z.x0) * W, (z.y1 - z.y0) * H); x.setLineDash([]); } // zone utile : elle couvre tout l'écran
   x.lineWidth = 1.5; x.strokeStyle = 'rgba(223,229,232,.9)'; x.fillStyle = '#f4f6f7';
   for (const hnd of hands) { const P = i => [(1 - hnd.landmarks[i].x) * W, hnd.landmarks[i].y * H]; x.beginPath(); for (const [a, b] of BONES) { x.moveTo(...P(a)); x.lineTo(...P(b)); } x.stroke(); for (const i of [4, 8]) { const [px, py] = P(i); x.beginPath(); x.arc(px, py, 3, 0, Math.PI * 2); x.fill(); } }
 }
@@ -294,7 +312,7 @@ function drawPreview(hands) {
 const TARGETS = [{ x: 0.08, y: 0.12, label: 'en haut à gauche' }, { x: 0.92, y: 0.88, label: 'en bas à droite' }];
 export async function calibrate() {
   if (!senseActive()) return; closeMenu(); S.state = 'calibrating'; emit(); if (S.cursor) S.cursor.hidden = false;
-  S.engine.apply({ calibration: { x0: 0, y0: 0, x1: 1, y1: 1 }, speed: 1 }); S.calib = { i: 0, pts: [] };
+  S.engine.apply({ calibration: { x0: 0, y0: 0, x1: 1, y1: 1 }, speed: 1, zone: 1 }); S.calib = { i: 0, pts: [] };
   S.overlay = h('div', { class: 'sense-calib', role: 'dialog', 'aria-label': 'Calibration SENSE' }, h('div', { class: 'sc-target' }), h('div', { class: 'sc-panel' }, h('h2', {}, 'Calibration'), h('p', { class: 'sc-msg', role: 'status', 'aria-live': 'polite' }), h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => finishCalibration(null) }, 'Réglages par défaut'), h('button', { type: 'button', class: 'btn ghost', onclick: () => finishCalibration('cancel') }, 'Annuler'))));
   document.body.append(S.overlay); showTarget();
   return new Promise(res => { S.calib.resolve = res; });

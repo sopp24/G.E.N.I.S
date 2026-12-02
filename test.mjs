@@ -365,3 +365,19 @@ test('Sécurité : bibliothèques auto-hébergées intègres, CSP sans CDN, tél
   await assert.rejects(F.extractFile({ name: 'vieux.xls', size: 10, type: '' }), /\.xls/);
   delete globalThis.DOMParser;
 });
+
+test('SENSE : zone de contrôle réduite, curseur réactif et anticipable', async () => {
+  const { GestureEngine, synthHand, analyzeHand, DEFAULT_ZONE } = await import('./gestures.js');
+  assert.ok(DEFAULT_ZONE >= 0.7 && DEFAULT_ZONE < 1, 'zone utile plus petite que la calibration');
+  const span = zone => { const r = new GestureEngine({ width: 1000, height: 800, zone }).zoneRect(); return r.x1 - r.x0; };
+  assert.ok(span(DEFAULT_ZONE) <= span(1) * 0.8, 'un geste plus court suffit pour traverser l’écran');
+  const g = new GestureEngine({ width: 1000, height: 800 }), r = g.zoneRect();
+  assert.equal(Math.round(g.map({ x: 1 - r.x1, y: r.cy }).x), 1000, 'bord de la zone → bord droit de l’écran (image miroir)');
+  assert.equal(Math.round(g.map({ x: 1 - r.x0, y: r.cy }).x), 0, 'bord opposé → bord gauche');
+  let t = 0, c; for (let i = 0; i < 12; i++) c = g.update([{ landmarks: synthHand('point', 0.5, 0.45) }], (t += 16.7), 4 / 3).cursor;
+  const x0 = c.x, last = synthHand('point', 0.38, 0.45);
+  for (let i = 1; i <= 6; i++) c = g.update([{ landmarks: i === 6 ? last : synthHand('point', 0.5 - 0.02 * i, 0.45) }], (t += 16.7), 4 / 3).cursor;
+  const goal = g.map(analyzeHand(last, 4 / 3).tip).x;
+  assert.ok((c.x - x0) / (goal - x0) > 0.6, `mouvement rapide : le curseur suit sans traîner (${Math.round(c.x - x0)} px sur ${Math.round(goal - x0)})`);
+  assert.ok(c.vx > 0 && c.at === t, 'vitesse et instant fournis pour l’anticipation à l’affichage');
+});

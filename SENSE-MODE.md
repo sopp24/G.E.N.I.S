@@ -12,7 +12,7 @@ Le principe :
 3. Le moteur de gestes interprète les positions et les mouvements : pointer, pincer, glisser, maintenir, ouvrir la main, balayer ou zoomer.
 4. G.E.N.I.S transforme ces événements en actions d'interface : clic, déplacement de fenêtre, défilement, changement d'espace, manipulation d'un modèle 3D ou d'un graphique, etc.
 
-Le curseur prend la forme d'une goutte métallique. L'élément visé peut être mis en évidence. Les états du système (démarrage, suivi, calibration, pause, erreur) sont indiqués dans l'interface.
+Le curseur prend la forme d'une goutte métallique. Tant que SENSE est actif, **le pointeur de la souris est masqué** : il réapparaît dès que vous touchez au pavé tactile ou à la souris (déplacement, clic, défilement), puis disparaît de nouveau après 2,5 secondes sans y toucher. L'élément visé peut être mis en évidence. Les états du système (démarrage, suivi, calibration, pause, erreur) sont indiqués dans l'interface.
 
 ## 2. Conditions nécessaires
 
@@ -126,6 +126,8 @@ La calibration adapte les coordonnées détectées par la caméra à la zone d'�
 
 Le moteur calcule la zone utile et l'étend à l'écran. Si les deux points sont trop proches ou inversés, la calibration demande de recommencer.
 
+Seule une partie centrale de cette zone (78 %) couvre tout l'écran : un geste plus court suffit pour aller d'un bord à l'autre, et la main reste au centre de l'image, là où la détection est la plus fiable. Cette zone est dessinée en pointillés dans l'aperçu caméra.
+
 Dans la fenêtre de calibration, deux options sont proposées :
 
 - **Réglages par défaut** : applique la calibration standard.
@@ -140,9 +142,9 @@ Les réglages se trouvent dans **Réglages › SENSE mode (gestes)**. Ils sont m
 | Réglage | Fonction |
 |---|---|
 | **Repère du doigt** | Affiche ou masque le curseur visuel qui suit l'index. |
-| **Aperçu caméra** | Affiche une miniature locale de la vidéo avec le squelette des points de la main détectée. |
+| **Aperçu caméra** | Affiche une miniature locale de la vidéo avec le squelette des points de la main détectée et, en pointillés, la zone qui couvre l'écran. |
 | **Fluidité du curseur** | De **1 (très réactif)** à **10 (très lisse)**. Une valeur élevée stabilise davantage le curseur ; une valeur basse le fait réagir plus vite. |
-| **Amplitude** | Règle l'échelle du déplacement. Une valeur plus élevée fait parcourir une plus grande distance à l'écran pour un mouvement de main plus petit. Plage : 0,6 à 1,6. |
+| **Amplitude** | Règle l'échelle du déplacement. Une valeur plus élevée réduit la zone de la caméra qui couvre l'écran : un mouvement de main plus petit traverse l'écran. Plage : 0,6 à 2,2. |
 | **Sensibilité du pincement** | De **1 (pincement franc)** à **10 (plus léger)**. Réduisez la valeur si les clics se déclenchent trop facilement ; augmentez-la si vous avez du mal à pincer. |
 | **Main principale** | Détection automatique, ou sélection de la main droite / gauche. |
 | **Image miroir** | Activée par défaut : un mouvement de la main vers la droite déplace le curseur vers la droite à l'écran. |
@@ -239,3 +241,12 @@ Les confirmations sensibles ne doivent pas être déclenchées par inadvertance 
 ---
 
 Ce mode est une aide de pilotage facultative. La souris, le clavier, l'écran tactile et la voix restent disponibles à tout moment.
+
+## Réactivité et détection
+
+- **Caméra à 60 images par seconde** quand la webcam le permet (30 sinon) : deux fois moins d'attente entre deux images analysées.
+- **Suivi tenace** : une main déjà trouvée est suivie d'image en image plutôt que redétectée, ce qui évite les pertes passagères et les sauts du curseur.
+- **Filtre adaptatif** : le curseur est très stable quand la main est immobile et suit sans retard dès qu'elle bouge.
+- **Anticipation** : entre deux images analysées, le curseur prolonge le mouvement en cours (au plus 70 ms, jamais pendant un pincement, pour ne pas fausser un clic).
+- **Aide** : si aucune main n'est détectée pendant quelques secondes, G.E.N.I.S indique comment se placer (main face à la caméra, paume visible, 40 à 80 cm, bon éclairage).
+

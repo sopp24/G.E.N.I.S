@@ -25,9 +25,13 @@ export class OneEuro {
 /** Réglages : `smoothing` 1 (réactif) … 10 (très lisse), `pinch` 1 (pincement franc) … 10 (léger), `speed` 0.6 … 1.6 (amplitude du curseur). */
 export function tuning({ smoothing = 5, pinch = 5, speed = 1 } = {}) {
   const s = (clamp(smoothing, 1, 10) - 1) / 9, p = (clamp(pinch, 1, 10) - 1) / 9;
-  return { minCutoff: lerp(2.6, 0.45, s), beta: lerp(30, 7, s), pinchOn: lerp(0.2, 0.38, p), pinchOff: lerp(0.3, 0.5, p), speed: clamp(speed, 0.6, 1.6) };
+  // beta élevé : le filtre s'efface dès que la main bouge (réactivité) ; minCutoff bas : il lisse fortement à l'arrêt (précision)
+  return { minCutoff: lerp(2.8, 0.5, s), beta: lerp(42, 9, s), pinchOn: lerp(0.2, 0.38, p), pinchOff: lerp(0.3, 0.5, p), speed: clamp(speed, 0.6, 2.2) };
 }
 export const DEFAULT_CALIBRATION = { x0: 0.14, y0: 0.1, x1: 0.86, y1: 0.74 };
+/** Part de la zone calibrée réellement utilisée pour couvrir l'écran : < 1 = petite zone au centre de l'image, un petit geste traverse l'écran
+    (et la main reste au centre de l'image, là où la détection est la plus fiable). */
+export const DEFAULT_ZONE = 0.78;
 
 /* ---------- Géométrie de la main ---------- */
 export function analyzeHand(lm, aspect = 4 / 3) {
@@ -52,7 +56,7 @@ export function analyzeHand(lm, aspect = 4 / 3) {
 /* ---------- Moteur de gestes ---------- */
 export class GestureEngine {
   constructor(opts = {}) {
-    this.opts = { mirror: true, calibration: { ...DEFAULT_CALIBRATION }, smoothing: 5, pinch: 5, speed: 1, swipe: true, twoHandZoom: true, pushPullZoom: false, handedness: 'auto', palmHoldMs: 900, clickSlop: 0.022, refractoryMs: 260, width: 1280, height: 800, ...opts };
+    this.opts = { mirror: true, calibration: { ...DEFAULT_CALIBRATION }, zone: DEFAULT_ZONE, smoothing: 5, pinch: 5, speed: 1, swipe: true, twoHandZoom: true, pushPullZoom: false, handedness: 'auto', palmHoldMs: 900, clickSlop: 0.022, refractoryMs: 260, width: 1280, height: 800, ...opts };
     this.fx = new OneEuro(); this.fy = new OneEuro(); this.apply(this.opts); this.reset();
   }
   apply(o = {}) {
@@ -64,9 +68,14 @@ export class GestureEngine {
     this.fx.reset(); this.fy.reset();
     this.s = { stable: null, seen: false, lostAt: 0, pinching: false, onFrames: 0, offFrames: 0, press: null, lastClick: -1e9, hist: [], wristHist: [], palmStart: 0, palmArmed: true, swipeCool: 0, zoom: null, primary: null, cursor: null };
   }
-  /** Coordonnées image → écran (miroir, calibration, amplitude). */
+  /** Zone de l'image (coordonnées déjà en miroir si `mirror`) qui couvre tout l'écran : calibration × amplitude × zone. */
+  zoneRect() {
+    const c = this.opts.calibration, k = clamp(this.opts.zone ?? 1, 0.4, 1) / this.tune.speed, cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, hw = (c.x1 - c.x0) / 2 * k, hh = (c.y1 - c.y0) / 2 * k;
+    return { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh, cx, cy, hw, hh };
+  }
+  /** Coordonnées image → écran (miroir, calibration, amplitude, zone). */
   map(p) {
-    const c = this.opts.calibration, k = 1 / this.tune.speed, cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, hw = (c.x1 - c.x0) / 2 * k, hh = (c.y1 - c.y0) / 2 * k;
+    const { cx, cy, hw, hh } = this.zoneRect();
     const x = this.opts.mirror ? 1 - p.x : p.x;
     return { x: clamp((x - (cx - hw)) / (2 * hw), 0, 1) * this.opts.width, y: clamp((p.y - (cy - hh)) / (2 * hh), 0, 1) * this.opts.height };
   }
@@ -159,7 +168,8 @@ export class GestureEngine {
       }
     } else { s.palmStart = 0; if (a.pose !== 'open') s.palmArmed = true; }
 
-    s.cursor = { x: fx, y: fy, visible: true, pose: s.pinching ? 'pinch' : a.pose, pinch: s.pinching, ratio: r, hold: s.press && !s.press.dragging ? t - s.press.t0 : 0, dragging: !!s.press?.dragging, palm, hands: hands.length, inFrame: a.inFrame, side: h.side };
+    // vitesse filtrée (px/s) et instant de la mesure : l'affichage peut anticiper la position pendant le temps de détection
+    s.cursor = { x: fx, y: fy, vx: s.press ? 0 : this.fx.dx * W, vy: s.press ? 0 : this.fy.dx * H, at: t, visible: true, pose: s.pinching ? 'pinch' : a.pose, pinch: s.pinching, ratio: r, hold: s.press && !s.press.dragging ? t - s.press.t0 : 0, dragging: !!s.press?.dragging, palm, hands: hands.length, inFrame: a.inFrame, side: h.side };
     return { events: ev, cursor: s.cursor, hands: hands.length };
   }
   /** Marque l'appui courant comme consommé (ex. confirmation par maintien déjà déclenchée) : le relâchement ne produira pas de clic. */
