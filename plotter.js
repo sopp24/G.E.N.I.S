@@ -3,8 +3,8 @@
 import { h, icon, clamp, toast } from './util.js';
 import { validatePlot, compileExpr } from './model-spec.js';
 const DARK = ['#f4f6f7', '#9bd7ff', '#f2c46d', '#86dba6', '#f2766d', '#c9b8ff'], LIGHT = ['#15191d', '#2b6fa8', '#9a5b00', '#1c7a45', '#c03a32', '#6a4fb3'];
-const isLight = () => globalThis.document?.documentElement?.dataset?.theme !== 'dark';
-/** Couleurs des courbes et encre des axes selon le thème (clair par défaut). */
+const isLight = () => globalThis.document?.documentElement?.dataset?.theme === 'light';
+/** Couleurs des courbes et encre des axes selon le thème (sombre par défaut). */
 const COLORS = new Proxy([], { get: (_, k) => (isLight() ? LIGHT : DARK)[k] });
 const ink = a => `rgba(${isLight() ? '22,28,36' : '223,229,232'},${a})`;
 const nice = span => { const p = Math.pow(10, Math.floor(Math.log10(span))), m = span / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };

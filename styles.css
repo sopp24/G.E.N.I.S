@@ -371,7 +371,7 @@ kbd{font:500 .66rem var(--mono);padding:1px 5px;border-radius:5px;border:1px sol
 @media (max-height:500px){.chips{display:none!important}.caption{font-size:1rem}.hero-text{gap:6px}}
 
 /* ======================================================================
-   THÈME CLAIR (par défaut) — blanc cassé, surfaces blanches, encre graphite.
+   THÈME CLAIR (option : Réglages › Apparence) — blanc cassé, surfaces blanches, encre graphite.
    Contrastes (WCAG AA) : texte principal ≈ 15:1, secondaire ≈ 7:1, discret ≈ 4,6:1 sur blanc.
    La matière reste argentée (mercure sur fond clair) ; la couleur ne signale que les états.
    ====================================================================== */

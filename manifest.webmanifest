@@ -13,8 +13,8 @@
     "standalone"
   ],
   "orientation": "any",
-  "background_color": "#eef0f3",
-  "theme_color": "#eef0f3",
+  "background_color": "#050607",
+  "theme_color": "#050607",
   "categories": [
     "productivity",
     "utilities"

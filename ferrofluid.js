@@ -40,12 +40,12 @@ float field(vec2 p){
   return d;
 }
 vec3 env(vec3 r,vec3 n){
-  float sky=mix(.58,.56,uLight)+mix(.34,.36,uLight)*clamp(-r.y*.9+.3,0.,1.);
+  float sky=mix(.76,.56,uLight)+mix(.24,.36,uLight)*clamp(-r.y*.9+.3,0.,1.); // sombre : argent très clair ; clair : mercure gris
   float key=smoothstep(.80,.97,dot(r,normalize(vec3(-.45,-.62,.64))));
   float strip=smoothstep(.92,.99,dot(r,normalize(vec3(.82,-.05,.57))));
   float horizon=smoothstep(-.5,.25,r.z);
-  float rim=smoothstep(.7,1.,1.-n.z)*(.22+.38*clamp(-n.y+.3,0.,1.));
-  float v=mix(mix(.15,.3,uLight),sky,horizon)+key*1.25+strip*.55+rim;
+  float rim=smoothstep(.7,1.,1.-n.z)*(mix(.34,.22,uLight)+.38*clamp(-n.y+.3,0.,1.));
+  float v=mix(mix(.36,.3,uLight),sky,horizon)+key*1.25+strip*.55+rim;
   vec3 c=vec3(v)*vec3(.97,.985,1.);
   return mix(c,c*uTint*1.15,uTintAmt*(.35+.65*clamp(key+strip+rim,0.,1.)));
 }
@@ -72,11 +72,11 @@ void main(){
       float dh=(1.-x)/max(hgt,.05)/bev;vec3 n=normalize(vec3(g/gl*dh*bev*.9,1.));
       vec3 r=reflect(vec3(0.,0.,-1.),n);
       vec3 c=env(r,n);
-      c*=.8+.2*smoothstep(0.,.5,x);
+      c*=mix(.9,.8,uLight)+mix(.1,.2,uLight)*smoothstep(0.,.5,x);
       c=mix(c,c*vec3(1.,.55,.5),uErr*.5);
       float aa=clamp(.5-sd*uScale,0.,1.);
       col=mix(col,c,aa);a=mix(a,1.,aa);
-      float glow=exp(-max(sd,0.)/(uB*mix(.22,.12,uLight)))*(1.-aa)*mix(.11,.09,uLight);col+=fx*glow*mix(vec3(1.),uTint,uTintAmt*(1.-uLight));a+=glow;
+      float glow=exp(-max(sd,0.)/(uB*mix(.22,.12,uLight)))*(1.-aa)*mix(.15,.09,uLight);col+=fx*glow*mix(vec3(1.),uTint,uTintAmt*(1.-uLight));a+=glow;
     }
   }
   a=clamp(a*uAlpha,0.,1.);col*=uAlpha;

@@ -14,7 +14,7 @@ const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s
 export class Waveform {
   /** `compact` : petite scène centrée (séquence de démarrage), sans zone réservée sous l'onde. */
   constructor(canvas, { compact = false } = {}) {
-    this.c = canvas; this.compact = compact; this.theme = globalThis.document?.documentElement?.dataset?.theme === 'dark' ? 'dark' : 'light'; this.state = 'idle'; this.micOn = false; this.source = null; this.intensity = 1; this.reduced = false;
+    this.c = canvas; this.compact = compact; this.theme = globalThis.document?.documentElement?.dataset?.theme === 'light' ? 'light' : 'dark'; this.state = 'idle'; this.micOn = false; this.source = null; this.intensity = 1; this.reduced = false;
     this.r = new Float32Array(N); this.v = new Float32Array(N); this.t = new Float32Array(N); this.spec = new Uint8Array(64);
     this.time = 0; this.rot = 0; this.rotNow = 0; this.enter = 0; this.level = 0; this.bass = 0; this.hi = 0; this.kick = 0; this.running = false; this.low = false; this.frames = 0; this.acc = 0; this.last = 0;
     this.dpr = 1; this.w = 0; this.h = 0; this.geo = null;
@@ -38,8 +38,8 @@ export class Waveform {
   setSource(fn) { this.source = fn; }
   setIntensity(v) { this.intensity = Math.max(0.3, Math.min(1.6, v)); }
   setReduced(v) { this.reduced = !!v; }
-  /** 'light' (défaut) ou 'dark' : la matière s'adapte au fond (effets en encre ou en lumière). */
-  setTheme(t) { this.theme = t === 'dark' ? 'dark' : 'light'; }
+  /** 'dark' (défaut) ou 'light' : la matière s'adapte au fond (effets en encre ou en lumière). */
+  setTheme(t) { this.theme = t === 'light' ? 'light' : 'dark'; }
   pulse(a = 1) { this.kick = Math.max(this.kick, a); }
   /** Actions réellement en cours (événements « step » de l'exécuteur) : chacune allume un nœud du réseau ; terminée, son résultat revient au cœur. */
   setTask(id, status) {
@@ -157,7 +157,7 @@ export class Waveform {
   draw() {
     const g = this.geom(); this.fit(g);
     if (this.onGeom && (Math.abs(g.geo - (this.geo?.r || 0)) > 0.5 || Math.abs(g.cx - (this.geo?.cx || 0)) > 0.5 || Math.abs(g.cy - (this.geo?.cy || 0)) > 0.5)) { this.geo = { cx: g.cx, cy: g.cy, r: g.geo }; this.onGeom(this.geo); }
-    const alpha = !this.micOn && this.state === 'idle' && !this.compact ? 0.55 : 1;
+    const alpha = !this.micOn && this.state === 'idle' && !this.compact ? (this.theme === 'light' ? 0.55 : 0.74) : 1; // micro coupé : matière atténuée (reste distincte de l'écoute)
     if (this.gl) { this.gl.render(this, g, alpha); return; }
     this.draw2d(g, alpha);
   }

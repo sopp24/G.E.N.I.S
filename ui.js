@@ -213,7 +213,7 @@ function wireBus() {
 }
 const darkMq = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
 /** Thème effectif : clair (défaut), sombre, ou automatique (réglage de l'appareil). */
-export const themeOf = (s = getSettings()) => (s.theme === 'dark' || (s.theme === 'auto' && darkMq?.matches) ? 'dark' : 'light');
+export const themeOf = (s = getSettings()) => (s.theme === 'light' || (s.theme === 'auto' && !darkMq?.matches) ? 'light' : 'dark'); // sombre par défaut
 export function applyAppearance(s = getSettings()) {
   const root = document.documentElement, theme = themeOf(s); root.dataset.theme = theme; wave?.setTheme?.(theme);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#eef0f3' : '#050607'); document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);

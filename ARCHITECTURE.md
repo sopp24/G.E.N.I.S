@@ -64,7 +64,7 @@ Une grille CSS unique (`styles.css`, section « MISE EN PAGE ») : barre supéri
 
 ## Thèmes
 
-Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`, `--panel-rgb`, `--shadow-rgb`…). Le thème sombre définit les valeurs de base ; `:root[data-theme=light]` (fin de `styles.css`) les redéfinit. `ui.applyAppearance` résout le réglage (`light` par défaut, `dark`, `auto` = `prefers-color-scheme`) et le transmet à l'onde (`wave.setTheme`) : le shader passe ses effets de lumière à encre (`uLight`) et reflète un studio adapté au fond. Les graphiques (`plotter.js`) lisent le thème à chaque tracé.
+Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`, `--panel-rgb`, `--shadow-rgb`…). Le thème sombre définit les valeurs de base ; `:root[data-theme=light]` (fin de `styles.css`) les redéfinit. `ui.applyAppearance` résout le réglage (`dark` par défaut, `light`, `auto` = `prefers-color-scheme`) et le transmet à l'onde (`wave.setTheme`) : le shader passe ses effets de lumière à encre (`uLight`) et reflète un studio adapté au fond. Les graphiques (`plotter.js`) lisent le thème à chaque tracé.
 
 ## HUD, fenêtres et Atelier
 

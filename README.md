@@ -21,9 +21,9 @@ C'est une application web installable (PWA) : ordinateur, téléphone, tablette.
 
 ### Direction artistique (v4.1) : une seule matière, le ferrofluide
 
-**Thème clair par défaut** (v4.3) : fond blanc cassé, surfaces blanches, encre graphite, contrastes conformes WCAG AA ; le thème sombre d'origine reste disponible, ainsi qu'un mode « Automatique » qui suit l'appareil (*Réglages › Apparence › Thème*).
+**Thèmes** (*Réglages › Apparence › Thème*) : **sombre par défaut**, avec un ferrofluide argent très clair ; **clair** en option (interface blanche, encre graphite, matière gris mercure, contrastes WCAG AA) ; **automatique** pour suivre l'appareil.
 
-Tout ce qui « vit » à l'écran est fait de la même matière : un **ferrofluide argenté** (mercure sur fond clair, métal lumineux sur fond sombre), un métal liquide que le son et l'activité de G.E.N.I.S modèlent en temps réel (rendu WebGL2, `ferrofluid.js`).
+Tout ce qui « vit » à l'écran est fait de la même matière : un **ferrofluide argenté** (presque blanc sur fond sombre, gris mercure sur fond clair), un métal liquide que le son et l'activité de G.E.N.I.S modèlent en temps réel (rendu WebGL2, `ferrofluid.js`).
 
 - **Le cœur** : une goutte de métal liquide dont la surface hérisse de pics (comme un vrai ferrofluide sous un aimant) au rythme des fréquences de votre voix ou de la sienne.
 - **L'orbite** : en veille, quelques gouttelettes tournent autour du cœur sur un anneau incliné ; à l'écoute et pendant la réponse, elles forment un égaliseur (une bande de fréquences par goutte) et la voix tire des filaments hors du cœur.
