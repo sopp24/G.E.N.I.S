@@ -103,6 +103,45 @@ Les actions importantes (boutons de confirmation, suppressions) demandent un **p
 
 Ce qu'il faut pour que ça marche : une webcam, un navigateur récent (Chrome, Edge, Safari 17+, Firefox), HTTPS (GitHub Pages l'est). Le premier lancement télécharge ~23 Mo (moteur de vision + modèle), ensuite tout est en cache. Si G.E.N.I.S est affichée dans un cadre qui interdit la caméra (certains aperçus ou « artefacts »), elle le dit précisément au lieu de simuler : ouvrez-la directement ou installez-la.
 
+#### Référence des commandes SENSE
+
+Une fois la caméra activée et le suivi démarré, vous pouvez utiliser les gestes ci-dessous. Le curseur suit l'index ; lorsqu'un élément interactif est reconnu, il est mis en évidence.
+
+| Commande | Geste | Résultat |
+|---|---|---|
+| **Pointer** | Levez l'index et repliez les autres doigts. | Déplace le curseur à l'écran. Approchez-le d'un bouton, d'un onglet ou d'un contrôle pour le viser. |
+| **Cliquer** | Touchez brièvement le pouce et l'index, puis séparez-les. | Déclenche un clic sur l'élément visé. La position retenue est celle du curseur juste avant le pincement. |
+| **Déplacer une fenêtre** | Pincez, gardez le pincement et déplacez la main depuis la barre de titre de la fenêtre ; relâchez pour terminer. | Déplace la fenêtre à l'écran. |
+| **Redimensionner une fenêtre** | Pincez et faites glisser sa poignée de redimensionnement ; relâchez pour terminer. | Change la taille de la fenêtre. |
+| **Manipuler / faire défiler** | Pincez et faites glisser sur un modèle 3D, un graphique, un curseur ou une liste déroulante. | Fait tourner ou déplacer le contenu prévu, règle le curseur ou fait défiler la liste. L'effet dépend de l'élément visé. |
+| **Zoomer** | Pincez simultanément avec les deux mains, puis écartez-les pour agrandir ou rapprochez-les pour réduire. | Zoom avant / arrière sur un modèle 3D ou un graphique. Ce geste ne zoome pas toute la page. |
+| **Naviguer** | Ouvrez la main et balayez horizontalement. | Balayez vers la **gauche** pour passer à l'espace ou au panneau suivant ; vers la **droite** pour revenir au précédent. Cette navigation peut être désactivée dans les réglages. |
+| **Ouvrir le menu rapide** | Présentez la main ouverte, doigts tendus, et restez immobile environ **0,9 seconde**. | Affiche le menu circulaire SENSE. Refaites le geste pour le fermer. |
+
+#### Les six commandes du menu rapide
+
+Le menu circulaire apparaît autour du curseur. Pointez une commande et pincez pour la sélectionner.
+
+| Commande | Fonction |
+|---|---|
+| **Pause** | Suspend le suivi des gestes. La caméra reste active ; présentez de nouveau la main ouverte et immobile pour reprendre le suivi. |
+| **Micro** | Active ou coupe le microphone de G.E.N.I.S. |
+| **Accueil** | Revient à l'espace d'accueil. |
+| **Ranger** | Réorganise les fenêtres ouvertes en mosaïque. |
+| **Calibrer** | Relance la calibration : pointez successivement la cible en haut à gauche puis celle en bas à droite, et pincez sur chacune. Vous pouvez également conserver les réglages par défaut ou annuler. |
+| **Quitter** | Désactive le SENSE mode et arrête la caméra. |
+
+#### Maintien, saisie et sécurité
+
+- **Clic normal :** un pincement bref suivi d'un relâchement suffit.
+- **Confirmation importante :** pour les boutons de confirmation, les suppressions et les commandes protégées, maintenez le pincement **1,5 seconde** jusqu'à la jauge de validation. Un pincement bref ne valide pas ces actions.
+- **Actions sensibles :** l'authentification forte et les actions de niveau 4 (par exemple paiement ou effacement) ne peuvent pas être validées avec SENSE. Utilisez le clavier ou l'écran tactile.
+- **Champs de texte :** pincez le champ pour lui donner le focus, puis saisissez le texte au clavier ou dictez-le. Un sélecteur peut avancer à l'option suivante au pincement.
+- **Choix de fichier :** le navigateur exige un vrai clic pour ouvrir la fenêtre de sélection ; utilisez la souris ou l'écran tactile.
+- **Raccourcis clavier :** `Alt+J` ouvre SENSE ; `Alt+P` met le suivi en pause ou le reprend. Les autres raccourcis généraux restent disponibles.
+
+SENSE reste facultatif : vous pouvez à tout moment reprendre la souris, le clavier, l'écran tactile ou la voix.
+
 ### 5. L'installer comme une application de bureau
 
 **Choix retenu : rester une PWA hébergée sur GitHub Pages, installable.** Une application Electron/Tauri n'apporterait rien d'utile ici : la PWA tourne déjà dans sa propre fenêtre avec une icône sur le bureau, fonctionne aussi sur téléphone et tablette (une app de bureau non), se met à jour toute seule, et la caméra, le micro, la 3D (WebGL) et la vision (WebAssembly) y sont aussi rapides. Une app native ajouterait de la surface d'attaque (accès au système de fichiers, Node.js) et des binaires à signer pour Windows et macOS. En revanche, pour la sécurité, **donnez à G.E.N.I.S sa propre origine** (voir `SECURITY.md › Isoler G.E.N.I.S`) : c'est ce qui compte vraiment pour la caméra et le micro.
