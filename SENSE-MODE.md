@@ -1,4 +1,4 @@
-SENSE mode
+# SENSE mode
 
 > Référence utilisateur et technique du pilotage de G.E.N.I.S par gestes. Ce document décrit l'implémentation du dépôt : activation, commandes, réglages, sécurité, fonctionnement interne et dépannage.
 
