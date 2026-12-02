@@ -19,7 +19,7 @@ const errors = []; const origErr = console.error; console.error = (...a) => { er
 const $ = s => w.document.querySelector(s), $$ = s => [...w.document.querySelectorAll(s)], wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, label, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch {} await wait(25); } assert.fail('délai dépassé : ' + label); };
 await import('./app.js');
-await until(() => $$('#dock .dock-item').length === 8 && $$('#spaceTabs .tab').length >= 2, 'démarrage de l’interface');
+await until(() => $$('#dock .dock-item').length === 9 && $$('#spaceTabs .tab').length >= 2, 'démarrage de l’interface');
 assert.equal($('.brand').textContent, 'G.E.N.I.S'); assert.equal(w.document.title, 'G.E.N.I.S'); assert.ok($('.sopp-home-float'), 'le raccourci SOPP Agents est conservé');
 assert.equal($('#micChip').textContent, 'Micro coupé'); assert.match($('#stateLabel').textContent, /En veille/); assert.equal($('#app').dataset.mic, 'off');
 // 1. une commande locale de bout en bout : saisie → orchestrateur → exécuteur → minuteur réel → légende, fil et rail d'actions
@@ -30,6 +30,7 @@ const { activeTimers } = await import('./scheduler.js'); assert.equal(activeTime
 // 2. tous les panneaux du dock s'ouvrent sans erreur
 for (const id of ['apps', 'memory', 'automations', 'notifications', 'settings']) { $(`.dock-item[data-id="${id}"]`).click(); await until(() => !$('#drawer').hidden && $('#drawerBody').children.length, `panneau ${id}`); assert.equal($('#drawerTitle').textContent.length > 0, true); }
 assert.ok($$('#drawerBody details.acc').length >= 9, 'réglages complets'); assert.ok($$('#drawerBody .switch').length >= 5);
+$('.dock-item[data-id="more"]').click(); await until(() => !$('#moreSheet').hidden && $$('#moreSheet .more-item').length === 4, 'feuille « Plus »'); $$('#moreSheet .more-item').find(b => /Mémoire/.test(b.textContent)).click(); await until(() => $('#moreSheet').hidden && !$('#drawer').hidden && $('#app').dataset.panel === 'memory', 'panneau ouvert depuis « Plus »');
 $('.dock-item[data-id="apps"]').click(); await until(() => $$('#drawerBody .tile').length >= 20, 'catalogue des connecteurs'); $$('#drawerBody .tile').find(t => /Google/.test(t.textContent)).click(); await until(() => /OAuth 2\.0/.test($('#drawerBody').textContent), 'détail d’un connecteur');
 $('#historyBtn').click(); await until(() => $('#drawerTitle').textContent === 'Historique', 'historique'); $('#drawerClose').click(); assert.equal($('#drawer').hidden, true);
 // 3. espaces : nouvel espace, vue d'ensemble

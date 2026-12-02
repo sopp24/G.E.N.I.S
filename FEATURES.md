@@ -8,7 +8,7 @@
 | Onde blanche ferrofluide réactive (micro et voix), 7 états, mobile fluide | Réel | `waveform.js` |
 | Voix expressive (intonation, pauses, émotions par contexte), moteur remplaçable | Réel (voix neuronale : à valider sur vos clés) | `tts.js`, `worker.js` |
 | Micro activable/coupable, état très clair, jamais d'écoute simulée | Réel | `voice.js`, `ui.js` |
-| Saisie texte + dock permanent (macOS-like, adapté mobile) | Réel | `ui.js`, `styles.css` |
+| Saisie texte + navigation permanente (rail vertical sur ordinateur, barre d'onglets + « Plus » sur téléphone), barre de commande unique (pièce jointe, saisie, micro, envoi), scène encadrée, conversation en colonne ou entre la matière et la saisie | Réel | `ui.js`, `styles.css`, `index.html` |
 | Historique, recherche, mémoire structurée visible/modifiable, rappel par date | Réel | `memory.js`, `panels.js` |
 | Commandes personnalisées (phrase → actions) et automatisations (heure, date, événement) | Réel | `automations.js`, `scheduler.js` |
 | Multitâche : espaces parallèles, onglets, vue d'ensemble | Réel | `spaces.js`, `ui.js` |

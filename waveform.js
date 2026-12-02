@@ -64,9 +64,9 @@ export class Waveform {
   geom() {
     const { w, h } = this;
     if (this.compact) { const base = Math.min(w, h) * 0.2; return { cx: w / 2, cy: h / 2, base, geo: base }; }
-    const reserve = h < 330 ? 36 : w < 520 ? 340 : 250, free = Math.max(120, h - reserve), geo = Math.min(Math.min(w, h) * 0.27, free * 0.4);
+    const reserve = this.reservePx != null ? Math.min(this.reservePx, h * 0.62) : h < 330 ? 36 : w < 520 ? 340 : 250, free = Math.max(120, h - reserve), geo = Math.min(Math.min(w, h) * 0.27, free * 0.4, 200);
     const shrink = this.state === 'thinking' ? 0.86 : 1;
-    const base = geo * (this.micOn || this.state !== 'idle' ? 1 : 0.9) * (1 + this.bass * 0.06) * shrink, cx = w / 2, cy = Math.max(geo * 1.3, free / 2 + (reserve > 100 ? 20 : 0));
+    const base = geo * (this.micOn || this.state !== 'idle' ? 1 : 0.9) * (1 + this.bass * 0.06) * shrink, cx = w / 2, cy = Math.max(geo * 1.3, free / 2 + (reserve > 100 ? 8 : 0));
     return { cx, cy, base, geo };
   }
   step(dt) {

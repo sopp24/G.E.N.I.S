@@ -15,7 +15,9 @@ import { toggleSense, senseActive, senseState, calibrate as calibrateSense, paus
 const $ = id => document.getElementById(id);
 const LABELS = { idle: 'En veille', listening: 'À l’écoute', understanding: 'Je comprends', thinking: 'Je réfléchis', speaking: 'Je réponds', error: 'Une erreur est survenue', confirm: 'Confirmation requise' };
 const STEP_ICON = { running: 'clock', waiting: 'clock', done: 'check', unverified: 'alert', manual: 'external', failed: 'x', cancelled: 'x', blocked: 'lock', pending: 'clock' };
-const DOCK = [['home', 'Accueil', 'home'], ['thread', 'Conversation', 'chat'], ['studio', 'Atelier', 'cube'], ['apps', 'Applications', 'dots'], ['memory', 'Mémoire', 'layers'], ['automations', 'Automatisations', 'bolt'], ['notifications', 'Notifications', 'bell'], ['settings', 'Réglages', 'sliders']];
+const DOCK = [['home', 'Accueil', 'home'], ['thread', 'Conversation', 'chat'], ['studio', 'Atelier', 'cube'], ['apps', 'Applications', 'dots'], ['memory', 'Mémoire', 'layers'], ['automations', 'Automatisations', 'bolt'], ['notifications', 'Notifications', 'bell'], ['settings', 'Réglages', 'sliders'], ['more', 'Plus', 'more']];
+const SECONDARY = ['apps', 'memory', 'automations', 'settings']; // sur téléphone : regroupés derrière « Plus »
+const SHORT = { home: 'Accueil', thread: 'Fil', studio: 'Atelier', apps: 'Apps', memory: 'Mémoire', automations: 'Routines', notifications: 'Alertes', settings: 'Réglages', more: 'Plus' };
 const HINTS = ['Prépare ma journée de demain', 'Quelle est la météo demain ?', 'Mets du R&B', 'Minuteur de 10 minutes', 'Organise-moi un week-end à Lyon'];
 export const S = { state: 'idle', mic: false, thread: false, panel: '', overview: false, busy: false, attachments: [], sources: {} };
 let wave, cb = {}, railSteps = new Map(), railPlan = [], railTimer = 0, raf = 0, panelTimer = 0;
@@ -24,6 +26,9 @@ export function initUI(callbacks) {
   cb = callbacks; wave = new Waveform($('wave'));
   wave.onGeom = placeRings; wave.onLow = () => { live.lowQuality = true; }; initHud({ hero: $('wave').parentElement, app: $('app') }); initWindows($('windows')); registerAtelier();
   wave.setSource(out => (S.state === 'speaking' ? S.sources.speech : S.sources.mic)?.(out)); wave.start();
+  // la matière se place au-dessus du bloc de texte, quelle que soit sa hauteur (légende, actions en cours, suggestions)
+  const narrow = matchMedia('(max-width: 560px)'), ph = () => { $('prompt').placeholder = narrow.matches ? 'Que voulez-vous faire ?' : 'Dites ou écrivez ce que vous voulez faire…'; }; ph(); narrow.addEventListener?.('change', ph);
+  const ht = $('heroText'), fitWave = () => { wave.reservePx = ht.offsetHeight ? ht.offsetHeight + 34 : null; }; fitWave(); globalThis.ResizeObserver && new ResizeObserver(fitWave).observe(ht);
   buildDock(); wireComposer(); wireTopbar(); wireKeys(); wireBus(); applyAppearance(); renderTabs(); renderThread(); setVisual(baseState()); updateBadges(); clock(); setInterval(clock, 30000);
 }
 export const setSources = s => Object.assign(S.sources, s);
@@ -106,18 +111,23 @@ export function toggleOverview(on = !S.overview) { S.overview = on; if (on) rend
 
 /* ---------- Dock ---------- */
 function buildDock() {
-  const d = $('dock'); d.replaceChildren(...DOCK.map(([id, label, ic]) => h('button', { type: 'button', class: 'dock-item', dataset: { id, label }, 'aria-label': label, onclick: () => dockAction(id) }, icon(ic), h('span', { class: 'badge', hidden: true }))));
-  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches; if (!fine) return;
-  d.addEventListener('pointermove', e => { for (const b of d.children) { const r = b.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2); b.style.setProperty('--s', (1 + 0.42 * Math.exp(-((dx / 78) ** 2))).toFixed(3)); } });
-  d.addEventListener('pointerleave', () => { for (const b of d.children) b.style.removeProperty('--s'); });
+  // Navigation principale : rail vertical sur grand écran, barre d'onglets en bas sur téléphone (styles.css). Libellé court visible, libellé complet pour les lecteurs d'écran.
+  const d = $('dock'); d.replaceChildren(...DOCK.map(([id, label, ic]) => h('button', { type: 'button', class: 'dock-item', dataset: { id, label }, 'aria-label': label, title: label, onclick: () => dockAction(id) }, icon(ic), h('span', { class: 'dock-label', 'aria-hidden': 'true' }, SHORT[id] || label), h('span', { class: 'badge', hidden: true }))));
+}
+function moreSheet(open) {
+  const m = $('moreSheet'); if (!m) return;
+  if (!m.dataset.built) { m.dataset.built = '1'; m.replaceChildren(...SECONDARY.map(id => { const [, label, ic] = DOCK.find(d => d[0] === id); return h('button', { type: 'button', class: 'more-item', role: 'menuitem', onclick: () => { moreSheet(false); dockAction(id); } }, h('span', { class: 'ic' }, icon(ic)), label); })); addEventListener('pointerdown', e => { if (!m.hidden && !m.contains(e.target) && !e.target.closest?.('[data-id="more"]')) moreSheet(false); }, true); }
+  m.hidden = !open; $('dock').querySelector('[data-id="more"]')?.setAttribute('aria-expanded', String(!!open)); if (open) m.querySelector('button')?.focus();
 }
 function dockAction(id) {
+  if (id === 'more') { moreSheet($('moreSheet')?.hidden !== false); return; }
+  moreSheet(false);
   if (id === 'home') { closePanel(); openThread(false); toggleOverview(false); return; }
   if (id === 'studio') { openLauncher().catch(() => {}); return; }
   if (id === 'thread') { closePanel(); openThread(!S.thread); return; }
   S.panel === id ? closePanel() : openPanel(id);
 }
-function syncDock() { for (const b of $('dock').children) b.setAttribute('aria-current', String(b.dataset.id === S.panel || (b.dataset.id === 'thread' && S.thread && !S.panel) || (b.dataset.id === 'home' && !S.panel && !S.thread))); }
+function syncDock() { for (const b of $('dock').children) b.setAttribute('aria-current', String(b.dataset.id === S.panel || (b.dataset.id === 'more' && SECONDARY.includes(S.panel)) || (b.dataset.id === 'thread' && S.thread && !S.panel) || (b.dataset.id === 'home' && !S.panel && !S.thread))); }
 export function updateBadges() {
   const n = unreadCount() + listPending().length, b = $('dock').querySelector('[data-id="notifications"] .badge'); if (!b) return;
   b.hidden = !n; b.textContent = n > 9 ? '9+' : n;
@@ -180,7 +190,7 @@ function wireTopbar() {
 function wireKeys() {
   addEventListener('keydown', e => {
     const typing = /^(input|textarea|select)$/i.test(document.activeElement?.tagName || '');
-    if (e.key === 'Escape' && !document.querySelector('.modal-back')) { if (S.overview) toggleOverview(false); else if (S.panel) closePanel(); else if (S.busy || S.state === 'speaking') cb.interrupt?.(); }
+    if (e.key === 'Escape' && !document.querySelector('.modal-back')) { if ($('moreSheet')?.hidden === false) moreSheet(false); else if (S.overview) toggleOverview(false); else if (S.panel) closePanel(); else if (S.busy || S.state === 'speaking') cb.interrupt?.(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); toggleOverview(); }
     else if (e.altKey && e.code === 'KeyM') { e.preventDefault(); cb.toggleMic(); }
     else if (e.altKey && e.code === 'KeyJ') { e.preventDefault(); toggleSense(); }

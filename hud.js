@@ -44,7 +44,7 @@ async function renderTele() {
 }
 export function initHud({ hero, app }) {
   tele = { left: h('div', { class: 'tele left', 'aria-hidden': 'true' }), right: h('div', { class: 'tele right', 'aria-hidden': 'true' }) };
-  app.append(tele.left, tele.right); renderTele(); clearInterval(teleTimer); teleTimer = setInterval(renderTele, 5000);
+  hero.append(tele.left, tele.right); renderTele(); // dans la scène : la télémétrie suit sa taille (requêtes de conteneur) clearInterval(teleTimer); teleTimer = setInterval(renderTele, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderTele(); });
   for (const ev of ['windows', 'timers', 'memory', 'sense:state']) bus.on(ev, () => renderTele());
 }

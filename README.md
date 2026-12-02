@@ -6,7 +6,18 @@
 
 G.E.N.I.S n'est pas un chatbot : c'est un **orchestrateur**. Vous parlez ou vous écrivez ; elle comprend l'intention, choisit les bons outils, agit, demande une confirmation quand la sécurité l'exige, **vérifie** que l'action a réellement eu lieu, puis vous répond. Une action qu'elle ne peut pas faire, elle le dit (« Je peux préparer la recherche, pas lire les résultats : veux-tu que j'ouvre la page ? ») — **rien n'est simulé**.
 
-C'est une application web installable (PWA) : ordinateur, téléphone, tablette. Une interface noire, une onde blanche vivante au centre qui réagit à la voix, un dock permanent.
+C'est une application web installable (PWA) : ordinateur, téléphone, tablette. Une interface noire, une onde blanche vivante au centre qui réagit à la voix, une navigation permanente.
+
+### Organisation de l'écran (v4.2)
+
+| Zone | Ordinateur (≥ 900 px) | Téléphone / tablette étroite |
+|---|---|---|
+| **Barre supérieure** | Marque, espaces de travail (onglets), vue d'ensemble, état du système groupé (IA · micro · SENSE · heure) | Marque, espaces, état en icônes |
+| **Navigation** | Rail vertical à gauche, libellés courts ; Mémoire/Routines séparés, Alertes/Réglages en bas | Barre d'onglets en bas : Accueil, Fil, Atelier, Alertes, **Plus** (Applications, Mémoire, Routines, Réglages) |
+| **Scène** | Panneau encadré : la matière au centre, état + réponse + actions en cours + suggestions dessous, télémétrie dans les coins si la place le permet | Plein écran ; en paysage, les suggestions s'effacent pour laisser la matière |
+| **Barre de commande** | Une seule barre : pièce jointe · saisie · micro · envoi, raccourcis clavier affichés dessous | Identique, invite raccourcie |
+| **Conversation** | Colonne à droite de la scène | Entre la matière (réduite en haut) et la barre de commande : on écrit en lisant le fil |
+| **Panneaux** | Feuille à droite, alignée sur la scène | Feuille qui monte au-dessus des onglets |
 
 ### Direction artistique (v4.1) : une seule matière, le ferrofluide
 
