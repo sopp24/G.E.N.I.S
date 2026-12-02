@@ -1,0 +1,36 @@
+{
+  "name": "genis",
+  "version": "4.0.0",
+  "description": "G.E.N.I.S : assistant personnel façon JARVIS qui fait les choses à votre place (PWA + passerelle Cloudflare) — HUD, Atelier 3D, SENSE mode.",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "check": "node check.mjs",
+    "test": "node --test test.mjs",
+    "smoke": "node smoke.mjs",
+    "verify": "npm run check && npm test && npm run smoke",
+    "serve": "npx --yes http-server . -p 8080 -c-1",
+    "worker:dev": "npx --yes wrangler dev",
+    "worker:deploy": "npx --yes wrangler deploy",
+    "vendor": "node vendor-build.mjs"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "fake-indexeddb": "^6.2.8",
+    "jsdom": "^31.0.0",
+    "three": "0.187.0",
+    "@mediapipe/tasks-vision": "1.2.3",
+    "esbuild": "0.28.2",
+    "pdfjs-dist": "4.10.38",
+    "mammoth": "1.9.0",
+    "jszip": "3.10.1",
+    "tesseract.js": "5.1.1",
+    "tesseract.js-core": "5.1.1",
+    "@tesseract.js-data/fra": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0"
+  }
+}

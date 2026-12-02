@@ -1,0 +1,26 @@
+{
+  "note": "Empreintes SHA-256 des bibliothèques auto-hébergées (npm run vendor).",
+  "handModel": {
+    "file": "vendor-hand-landmarker.task",
+    "url": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+    "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+    "bytes": 7819105
+  },
+  "files": {
+    "vendor-three.js": "ddef95fb156dfe036dd141250d2d8cf0091afa8172e0e68e7326a7d03648a9cf",
+    "vendor-mediapipe.js": "3c77169478edbbc296541ea7c8c506276087f761226c32e288dc6c712322ea37",
+    "vendor-mediapipe-wasm.js": "2aa5fd3fdd3d8208cd7587df0bb19fb6925c4ea16a76dd025aedc1f64d6a6309",
+    "vendor-mediapipe.wasm": "225bc06c0f51a9cf31fea0e9e0b0243e9e01fb5ef332cc1a7fa6656dbdfdaabf",
+    "vendor-hand-landmarker.task": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+    "vendor-pdf.js": "0e8cb77d45498ee48494ade9c1f7bab22d795a50a0acf066c185f4f116bb9e86",
+    "vendor-pdf-worker.js": "820b7dd694bcae86ef582a34e72340a26f6cde1013f249c5d805e09994936257",
+    "vendor-mammoth.js": "89a36795fb9e82135bd97fdb029065219829227edd76e96a23aa9a10845ad9db",
+    "vendor-jszip.js": "fad30de7301dfe4ee6906fe6e1506348428e6c82b46056ff0c1a6913a6c5bb8b",
+    "vendor-tesseract.js": "1815255381ca63f236063c9b5e197bae1e8cd8e758012c5cc83fab309317aaa4",
+    "vendor-tesseract-worker.js": "d7b79c3abf643ec51e9f2111edce2e48c25eadf395d89d7e914c1abe38975b29",
+    "tesseract-core-simd-lstm.wasm.js": "ce20eda9533cbed1e6c2b4276fbae1e0adc61b6754b5513084be601787b457cf",
+    "tesseract-core-lstm.wasm.js": "8f04aa0cc81e7bde33f80e92fa01a7a665f0b4884d098acf5de9c7104a11dfaa",
+    "fra.traineddata": "bf83833fa957ff0076f6aa93f69e3bdf7b014dea829ea0c0d6be6b48a3ceef6d",
+    "eng.traineddata": "5dc5d8d640a212c9d6184921ba103b186f50e0fed9ee716c53e6b312b400d747"
+  }
+}

@@ -1,0 +1,305 @@
+/* G.E.N.I.S — SENSE mode : piloter l'interface avec les mains, par la webcam. Entièrement FACULTATIF : souris, clavier, tactile et voix fonctionnent toujours.
+   Vie privée : la caméra ne s'allume JAMAIS sans un geste explicite (bouton, menu ou commande vocale suivie d'un clic), un indicateur reste visible tant
+   qu'elle est active, les images ne sont NI enregistrées NI envoyées : elles sont analysées sur l'appareil par MediaPipe (WebAssembly auto-hébergé, télémétrie
+   d'usage neutralisée). Seuls 21 points par main sont calculés, puis oubliés à l'image suivante. Quitter l'onglet coupe la caméra.
+   Sécurité : un geste ne peut jamais valider une action sensible (niveau 4 = clavier ou écran réels) ; les confirmations importantes exigent un pincement
+   maintenu 1,5 s, avec jauge visible. */
+import { h, bus, toast, clamp, icon } from './util.js';
+import { getSettings, patchSettings } from './storage.js';
+import { GestureEngine, DEFAULT_CALIBRATION } from './gestures.js';
+import { modal } from './modals.js';
+import { audioContext } from './audio.js';
+import { senseTarget, senseMove, senseSize, listWindows, focusWindow, arrange } from './windows.js';
+import { live } from './hud.js';
+
+export const GUARD_MS = 1500;
+const S = { gen: 0, detects: 0, delegate: '', tuned: false, state: 'off', stream: null, video: null, lm: null, engine: null, raf: 0, vfc: 0, lastTs: 0, cursor: null, disp: null, press: null, menu: null, preview: null, previewCv: null, hover: null, frame: 0, detectMs: 0, hands: 0, calib: null, overlay: null, startedAt: 0, hintZoom: false, cb: {} };
+const base = () => new URL('./', location.href).href;
+let lastState = 'off';
+const emit = () => { live.sense = S.state; bus.emit('sense', { state: S.state, hands: S.hands }); if (S.state !== lastState) { lastState = S.state; bus.emit('sense:state', S.state); } };
+export const senseState = () => S.state;
+export const senseActive = () => S.state !== 'off' && S.state !== 'error';
+export function initSense(callbacks = {}) { S.cb = callbacks; addEventListener('resize', () => S.engine?.setViewport(innerWidth, innerHeight)); document.addEventListener('visibilitychange', onVisibility); addEventListener('pagehide', () => stopCamera()); }
+
+/* ---------- Compatibilité : expliquer précisément, ne jamais simuler ---------- */
+export function senseSupport() {
+  if (!globalThis.isSecureContext) return { ok: false, why: 'La caméra n’est accessible qu’en HTTPS (ou sur localhost). Ouvrez G.E.N.I.S depuis son adresse https.' };
+  if (!navigator.mediaDevices?.getUserMedia) return { ok: false, why: 'Ce navigateur ne donne pas accès à la caméra (getUserMedia absent).' };
+  if (typeof WebAssembly !== 'object') return { ok: false, why: 'WebAssembly est indisponible : la détection des mains ne peut pas tourner sur cet appareil.' };
+  const framed = (() => { try { return globalThis.top !== globalThis.self; } catch { return true; } })();
+  const fp = document.permissionsPolicy || document.featurePolicy;
+  if (framed && fp?.allowsFeature && !fp.allowsFeature('camera')) return { ok: false, why: 'G.E.N.I.S est affiché dans un cadre intégré qui interdit la caméra (cas des aperçus et de certains environnements d’« artefacts »). Ouvrez l’application directement dans le navigateur, ou installez-la : le SENSE mode y fonctionnera.' };
+  return { ok: true, framed };
+}
+const CAM_ERR = { NotAllowedError: 'Accès à la caméra refusé. Autorisez-le dans les réglages du site (icône à gauche de l’adresse), puis réactivez SENSE.', PermissionDeniedError: 'Accès à la caméra refusé.', NotFoundError: 'Aucune caméra détectée sur cet appareil.', DevicesNotFoundError: 'Aucune caméra détectée.', OverconstrainedError: 'La caméra ne prend pas en charge le format demandé.', NotReadableError: 'La caméra est déjà utilisée par une autre application, ou bloquée par le système.', TrackStartError: 'La caméra n’a pas pu démarrer.', SecurityError: 'La caméra est bloquée par la politique de sécurité de cette page.', AbortError: 'Le démarrage de la caméra a été interrompu.' };
+
+/* ---------- Consentement ---------- */
+function consent() {
+  return new Promise(resolve => {
+    let m; const done = v => { resolve(v); m.close(); };
+    const remember = h('input', { type: 'checkbox', id: 'sense_rm' });
+    m = modal(() => h('div', { class: 'modal-body sense-consent' }, h('p', { class: 'modal-sub' }, 'SENSE mode · Caméra'), h('h2', {}, 'Piloter G.E.N.I.S avec vos mains'),
+      h('p', { class: 'lead' }, 'La webcam suit votre main pour déplacer un curseur : index levé pour pointer, pouce et index pincés pour cliquer, pincer-glisser pour déplacer, deux mains pour zoomer, main ouverte immobile pour le menu.'),
+      h('ul', { class: 'bul' }, h('li', {}, 'Les images restent sur cet appareil : analysées localement, jamais enregistrées ni envoyées (aucun serveur, aucune IA en ligne).'), h('li', {}, 'Un indicateur « Caméra active » reste visible tant qu’elle est allumée ; elle se coupe si vous quittez l’onglet.'), h('li', {}, 'Un geste ne peut jamais valider une action sensible ; les confirmations importantes demandent un pincement maintenu.'), h('li', {}, 'Souris, clavier, écran tactile et voix continuent de fonctionner.')),
+      h('label', { class: 'check' }, remember, h('span', {}, 'Ne plus afficher cette explication (la caméra restera à activer vous-même à chaque fois)')),
+      h('div', { class: 'modal-actions' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => done(false) }, 'Annuler'), h('button', { type: 'button', class: 'btn primary', autofocus: true, onclick: () => { if (remember.checked) patchSettings({ senseConsent: Date.now() }); done(true); } }, 'Activer la caméra'))), { label: 'Activer le SENSE mode', onClose: () => resolve(false) });
+  });
+}
+
+/* ---------- Démarrage ---------- */
+function bootOverlay() {
+  const steps = { cam: h('li', {}, h('i'), 'Caméra'), model: h('li', {}, h('i'), 'Modèle de vision (local)'), calib: h('li', {}, h('i'), 'Calibration') }, pct = h('b', {}, '');
+  const el = h('div', { class: 'sense-boot', role: 'status', 'aria-live': 'polite' }, h('div', { class: 'sense-boot-ring' }, h('span', {}, 'SENSE')), h('ol', {}, Object.values(steps)), pct);
+  document.body.append(el);
+  return { set(k, st, txt) { steps[k].dataset.s = st; if (txt) steps[k].lastChild.textContent = txt; }, progress(p) { pct.textContent = p == null ? '' : `${Math.round(p * 100)} %`; }, close() { el.classList.add('out'); setTimeout(() => el.remove(), 360); } };
+}
+async function fetchBytes(url, onProgress) {
+  const r = await fetch(url); if (!r.ok) throw new Error(`Fichier ${url.split('/').pop()} introuvable (${r.status}).`);
+  const total = +r.headers.get('content-length') || 0; if (!r.body || !total) return new Uint8Array(await r.arrayBuffer());
+  const out = new Uint8Array(total), rd = r.body.getReader(); let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length > out.length) return new Uint8Array(await new Response(new Blob([out.subarray(0, n), value])).arrayBuffer()); out.set(value, n); n += value.length; onProgress?.(n / total); }
+  return n === total ? out : out.subarray(0, n);
+}
+async function createLandmarker(boot) {
+  const { HandLandmarker } = await import('./vendor-mediapipe.js');
+  const b = base(), wasm = new URL('vendor-mediapipe.wasm', b).href;
+  let p1 = 0, p2 = 0; const prog = () => boot.progress(p1 * 0.65 + p2 * 0.35);
+  const [model] = await Promise.all([fetchBytes(new URL('vendor-hand-landmarker.task', b).href, p => { p2 = p; prog(); }), fetchBytes(wasm, p => { p1 = p; prog(); }).catch(() => null)]); // pré-chargement du moteur (mis en cache), avec progression
+  const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 });
+  const fileset = { wasmLoaderPath: new URL('vendor-mediapipe-wasm.js', b).href, wasmBinaryPath: wasm };
+  S.makeCpu = () => HandLandmarker.createFromOptions(fileset, opts('CPU')); // repli si le GPU s'avère lent (pilote logiciel, carte graphique faible)
+  try { const lm = await HandLandmarker.createFromOptions(fileset, opts('GPU')); S.delegate = 'GPU'; return lm; } catch (e) { console.warn('[SENSE] GPU indisponible, repli sur le processeur', e); S.delegate = 'CPU'; return S.makeCpu(); }
+}
+/* Choix automatique du moteur : si le GPU met plus de 60 ms par image, on mesure le processeur et on garde le plus rapide. */
+async function tuneDelegate() {
+  if (S.delegate !== 'GPU' || S.tuned || !S.makeCpu) return; S.tuned = true;
+  try {
+    const cpu = await S.makeCpu(), v = S.video; let total = 0, n = 0;
+    for (let i = 0; i < 8 && v?.readyState >= 2; i++) { await new Promise(r => setTimeout(r, 30)); let ts = performance.now(); if (ts <= S.lastTs) ts = S.lastTs + 1; S.lastTs = ts; const t0 = performance.now(); cpu.detectForVideo(v, ts); total += performance.now() - t0; n++; }
+    const cpuMs = n ? total / n : Infinity;
+    if (cpuMs < S.detectMs * 0.8 && senseActive()) { const old = S.lm; S.lm = cpu; S.delegate = 'CPU'; S.detectMs = cpuMs; try { old.close(); } catch {} console.info(`[SENSE] processeur retenu (${Math.round(cpuMs)} ms/image)`); }
+    else cpu.close();
+  } catch (e) { console.warn('[SENSE] comparaison des moteurs impossible', e); }
+}
+async function startCamera(gen = S.gen) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } });
+  if (gen !== S.gen) { stream.getTracks().forEach(t => t.stop()); throw Object.assign(new Error('Annulé.'), { name: 'Cancelled' }); } // désactivé pendant la demande : la caméra est rendue aussitôt
+  if (!S.video) { S.video = h('video', { class: 'sense-video', playsinline: true, muted: true, autoplay: true, 'aria-label': 'Aperçu de la caméra (local)', disablepictureinpicture: true }); S.video.muted = true; }
+  S.video.srcObject = stream; S.stream = stream; await S.video.play().catch(() => {});
+  stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (senseActive()) { toast('La caméra a été coupée par le système.', 'warn'); disableSense(); } });
+  return stream;
+}
+function stopCamera() { cancelLoop(); S.stream?.getTracks().forEach(t => t.stop()); S.stream = null; if (S.video) S.video.srcObject = null; }
+function onVisibility() { if (!senseActive()) return; if (document.hidden) { stopCamera(); S.suspended = true; } else if (S.suspended) { S.suspended = false; const gen = S.gen; startCamera(gen).then(() => { if (gen === S.gen) loop(); }).catch(e => { if (e?.name !== 'Cancelled') { toast(CAM_ERR[e?.name] || 'La caméra n’a pas pu redémarrer.', 'warn'); disableSense(); } }); } }
+
+/** Active SENSE, toujours à la suite d'une action de l'utilisateur. `forceConsent` : demande déclenchée par la voix, l'IA ou un lien
+    (jamais un clic direct) → la fenêtre de consentement s'affiche systématiquement et seul un vrai clic allume la caméra. */
+export async function enableSense({ forceConsent = false } = {}) {
+  if (senseActive() || S.state === 'starting') return;
+  const sup = senseSupport(); if (!sup.ok) { S.state = 'error'; emit(); modalInfo('SENSE mode indisponible', sup.why); S.state = 'off'; emit(); return; }
+  if ((forceConsent || !getSettings().senseConsent) && !(await consent())) return;
+  S.state = 'starting'; emit(); const boot = bootOverlay(), gen = ++S.gen, cancelled = () => gen !== S.gen;
+  try {
+    boot.set('cam', 'run'); await startCamera(gen); boot.set('cam', 'ok', 'Caméra active (image analysée localement)');
+    boot.set('model', 'run'); const lm = S.lm || await createLandmarker(boot);
+    if (cancelled()) { try { lm.close(); } catch {} boot.close(); return; } // SENSE coupé pendant le chargement : on n'allume rien
+    S.lm = lm; boot.progress(null); boot.set('model', 'ok', 'Modèle de vision chargé');
+    S.engine = new GestureEngine(engineOpts()); S.engine.setViewport(innerWidth, innerHeight);
+    buildCursor(); if (getSettings().sensePreview) showPreview(true);
+    S.state = 'tracking'; S.startedAt = Date.now(); document.documentElement.dataset.sense = 'on'; emit(); loop();
+    if (!getSettings().senseCalibration) { boot.set('calib', 'run'); boot.close(); await calibrate(); } else { boot.set('calib', 'ok', 'Calibration enregistrée'); setTimeout(() => boot.close(), 500); }
+    toast('SENSE actif : levez l’index pour pointer, pincez pour cliquer. Main ouverte immobile : menu.', 'info'); S.cb.onChange?.(S.state);
+  } catch (e) {
+    boot.close(); if (cancelled() || e?.name === 'Cancelled') return;
+    console.error('[SENSE]', e); const why = (e?.name === 'NotAllowedError' && senseSupport().framed ? 'La caméra a été refusée, probablement parce que G.E.N.I.S est affichée dans un cadre intégré (aperçu, « artefact »…) qui ne transmet pas l’autorisation. Ouvrez-la directement dans le navigateur ou installez-la. ' : '') + (CAM_ERR[e?.name] || (/wasm|WebAssembly|fetch|introuvable/i.test(e?.message || '') ? `Le moteur de vision n’a pas pu se charger : ${e.message}` : e?.message || 'Démarrage impossible.'));
+    disableSense({ silent: true }); S.state = 'error'; emit(); modalInfo('SENSE mode : démarrage impossible', why); S.state = 'off'; emit();
+  }
+}
+export function disableSense({ silent = false } = {}) {
+  const was = S.state; S.gen++; stopCamera(); closeMenu(); endCalibration(); clearHover(); S.press = null;
+  try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.cursor = null; showPreview(false);
+  S.state = 'off'; delete document.documentElement.dataset.sense; emit(); S.cb.onChange?.(S.state);
+  if (!silent && was !== 'off') toast('SENSE désactivé : caméra coupée.', 'info');
+}
+export const toggleSense = () => (senseActive() || S.state === 'starting' ? disableSense() : enableSense());
+function modalInfo(title, text) { let m; m = modal(() => h('div', { class: 'modal-body' }, h('h2', {}, title), h('p', { class: 'lead' }, text), h('div', { class: 'modal-actions' }, h('button', { type: 'button', class: 'btn primary', autofocus: true, onclick: () => m.close() }, 'Compris'))), { label: title }); }
+function engineOpts(s = getSettings()) { return { mirror: s.senseMirror !== false, calibration: s.senseCalibration || DEFAULT_CALIBRATION, smoothing: s.senseSmoothing, pinch: s.sensePinch, speed: s.senseSpeed, swipe: !!s.senseSwipe, twoHandZoom: s.senseTwoHandZoom !== false, pushPullZoom: !!s.sensePushPull, handedness: s.senseHand || 'auto' }; }
+export function applySenseSettings() { if (S.engine) S.engine.apply(engineOpts()); if (S.cursor) S.cursor.hidden = getSettings().senseCursor === false && S.state !== 'calibrating'; showPreview(senseActive() && !!getSettings().sensePreview); }
+bus.on('settings', () => applySenseSettings());
+
+/* ---------- Boucle de détection ---------- */
+function cancelLoop() { cancelAnimationFrame(S.raf); S.raf = 0; if (S.vfc && S.video?.cancelVideoFrameCallback) S.video.cancelVideoFrameCallback(S.vfc); S.vfc = 0; }
+function loop() {
+  cancelLoop(); const v = S.video; if (!v || !S.lm) return;
+  const step = () => {
+    if (!senseActive() || !S.stream) return;
+    S.frame++; const paused = S.state === 'paused', now = performance.now();
+    // Au plus ~50 % du temps du fil principal pour la détection : sur un appareil lent, on saute des images plutôt que de figer l'interface.
+    if (v.readyState >= 2 && (!paused || S.frame % 4 === 0) && now - (S.lastEnd || 0) >= Math.min(250, S.detectMs) && !S.tuning) {
+      let ts = performance.now(); if (ts <= S.lastTs) ts = S.lastTs + 1; S.lastTs = ts;
+      const t0 = performance.now(); let res = null; try { res = S.lm.detectForVideo(v, ts); } catch (e) { console.error('[SENSE] détection', e); }
+      S.detectMs = S.detects++ ? S.detectMs * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0; S.lastEnd = performance.now();
+      if (S.delegate === 'GPU' && !S.tuned && ((S.detects >= 4 && S.detectMs > 150) || (S.detects >= 15 && S.detectMs > 60))) { S.tuning = true; tuneDelegate().finally(() => { S.tuning = false; }); }
+      const hands = (res?.landmarks || []).map((lm, i) => ({ landmarks: lm, handedness: (res.handedness || res.handednesses)?.[i]?.[0]?.categoryName || '', score: (res.handedness || res.handednesses)?.[i]?.[0]?.score || 0 })).filter(x => x.score === 0 || x.score > 0.55);
+      const out = S.engine.update(hands, ts, (v.videoWidth || 4) / (v.videoHeight || 3));
+      if (out.hands !== S.hands) { S.hands = out.hands; emit(); }
+      handle(out, paused); drawPreview(hands);
+    }
+    S.vfc = v.requestVideoFrameCallback ? v.requestVideoFrameCallback(step) : 0; if (!S.vfc) S.raf = requestAnimationFrame(step);
+  };
+  S.vfc = v.requestVideoFrameCallback ? v.requestVideoFrameCallback(step) : 0; if (!S.vfc) S.raf = requestAnimationFrame(step);
+  renderCursorLoop();
+}
+
+/* ---------- Curseur ---------- */
+function buildCursor() {
+  if (S.cursor) return; S.cursor = h('div', { class: 'sense-cursor', id: 'senseCursor', 'aria-hidden': 'true', dataset: { st: 'lost' } }, h('i', { class: 'sc-halo' }), h('i', { class: 'sc-ring' }), h('i', { class: 'sc-core' }), h('span', { class: 'sc-tip' }));
+  S.cursor.hidden = getSettings().senseCursor === false; document.body.append(S.cursor);
+}
+let cursorRaf = 0, lastFrame = 0;
+function renderCursorLoop() {
+  cancelAnimationFrame(cursorRaf);
+  const tick = now => {
+    if (!S.cursor || !senseActive()) return; const c = S.engine?.s.cursor, dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
+    if (c?.visible) { if (!S.disp) S.disp = { x: c.x, y: c.y }; const k = 1 - Math.exp(-dt * 26); S.disp.x += (c.x - S.disp.x) * k; S.disp.y += (c.y - S.disp.y) * k; S.cursor.style.transform = `translate3d(${S.disp.x.toFixed(1)}px, ${S.disp.y.toFixed(1)}px, 0)`; }
+    cursorRaf = requestAnimationFrame(tick);
+  };
+  cursorRaf = requestAnimationFrame(tick);
+}
+function setCursor(st, p = 0, tip = '') { if (!S.cursor) return; S.cursor.dataset.st = st; S.cursor.style.setProperty('--p', String(clamp(p, 0, 1))); const t = S.cursor.lastChild; if (t.textContent !== tip) t.textContent = tip; }
+function pulse(kind = 'click') { if (!S.cursor) return; S.cursor.classList.remove('fx-click', 'fx-ok', 'fx-no'); void S.cursor.offsetWidth; S.cursor.classList.add(`fx-${kind}`); tick(kind); }
+function tick(kind) { if (!getSettings().senseSound) return; const c = audioContext(); if (!c || c.state !== 'running') return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = 'sine'; o.frequency.value = kind === 'no' ? 220 : kind === 'ok' ? 880 : 1320; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * (getSettings().volume ?? 1), t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.1); }
+
+/* ---------- Cibles ---------- */
+const INTERACTIVE = 'button, a[href], input, select, textarea, summary, label, [role="button"], [role="switch"], [role="tab"], [tabindex]:not([tabindex="-1"]), .hwin-bar, .hwin-resize, .m3d-stage canvas, .plot-cv';
+function elementAt(x, y) { const el = document.elementFromPoint(x, y); return el && !el.closest('.sense-cursor, .sense-preview') ? el : null; }
+function interactiveAt(x, y) { const el = elementAt(x, y); return el?.closest(INTERACTIVE) || null; }
+function clearHover() { S.hover?.classList.remove('sense-hover'); S.hover = null; }
+function setHover(el) { if (el === S.hover) return; clearHover(); if (el && getSettings().senseHighlight !== false) { el.classList.add('sense-hover'); S.hover = el; } }
+/** Éléments dont l'activation par geste exige un pincement maintenu (confirmations, suppressions, effacement). */
+export function isGuarded(el) { const b = el?.closest?.('button, a, [role="button"]'); return !!el?.closest?.('[data-sense-guard], .modal .btn.primary, .modal .btn.danger, .btn.danger') || !!b?.querySelector?.('use[href="#i-trash"]'); } // + toute icône « corbeille »
+const isPad = el => !!el?.closest('.pad, .modal-body.strong');
+function scrollParent(el) { for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 4) return e; } return null; }
+function activate(el, x, y) {
+  const wt = senseTarget(el); if (wt?.kind === 'content' && wt.sense.click && el.closest('.m3d-stage, .plot-cv')) { wt.sense.click(x, y); return true; }
+  const t = el.closest(INTERACTIVE) || el; if (!t || t.disabled) return false;
+  if (t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea')) { t.focus({ preventScroll: true }); toast('Champ sélectionné : écrivez au clavier ou dictez.', 'info'); return true; }
+  if (t.matches('select')) { t.focus({ preventScroll: true }); const n = t.options.length; if (n) { t.selectedIndex = (t.selectedIndex + 1) % n; t.dispatchEvent(new Event('change', { bubbles: true })); toast(`« ${t.options[t.selectedIndex].text} »`, 'info'); } return true; }
+  if (t.matches('input[type=file]')) { toast('Le navigateur exige un vrai clic pour choisir un fichier.', 'warn'); return false; }
+  try { t.focus?.({ preventScroll: true }); } catch {}
+  t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: globalThis })); return true;
+}
+function rangeAt(el, x) { const r = el.getBoundingClientRect(), min = +el.min || 0, max = +el.max || 1, step = +el.step || 0.01; let v = min + clamp((x - r.left) / r.width, 0, 1) * (max - min); v = Math.round(v / step) * step; el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+
+/* ---------- Événements gestuels ---------- */
+function handle({ events, cursor }, paused) {
+  if (S.state === 'calibrating') return calibrationStep(events, cursor);
+  if (paused) { for (const e of events) if (e.type === 'palm') resume(); setCursor('paused', cursor?.palm || 0, 'En pause · main ouverte pour reprendre'); return; }
+  if (!cursor) { setCursor('lost'); clearHover(); return; }
+  const target = S.press?.el || interactiveAt(cursor.x, cursor.y); setHover(S.press?.mode === 'drag' ? null : target);
+  for (const e of events) {
+    switch (e.type) {
+      case 'press': {
+        const el = elementAt(e.x, e.y), wt = el && senseTarget(el), sp = el && scrollParent(el);
+        S.press = { el: el?.closest(INTERACTIVE) || el, raw: el, wt, sp, x: e.x, y: e.y, guarded: isGuarded(el), done: false, mode: 'press' };
+        if (isPad(el)) { pulse('no'); toast('L’authentification forte exige le clavier ou l’écran : un geste ne peut pas la valider.', 'warn'); S.engine.consumePress(); S.press.done = true; }
+        break;
+      }
+      case 'hold': if (S.press?.guarded && !S.press.done && getSettings().senseGuard !== false) { const p = e.ms / GUARD_MS; if (p >= 1) { S.press.done = true; S.engine.consumePress(); pulse('ok'); activate(S.press.el, S.press.x, S.press.y); } } break;
+      case 'click': {
+        const p = S.press; S.press = null; if (!p || p.done) break;
+        if (p.guarded) { pulse('no'); toast(getSettings().senseGuard === false ? 'Les confirmations par geste sont désactivées : utilisez la souris, le clavier ou l’écran.' : 'Action importante : maintenez le pincement 1,5 s pour confirmer.', 'warn'); break; }
+        if (p.el) { pulse('click'); activate(p.raw || p.el, e.x, e.y); } else pulse('click');
+        break;
+      }
+      case 'release': case 'cancel': S.press = null; break;
+      case 'dragstart': {
+        const p = S.press; if (!p) break; p.mode = 'drag';
+        if (p.wt?.kind === 'move') senseMove.start(p.wt.win);
+        else if (p.raw?.matches?.('input[type=range]')) p.range = p.raw;
+        break;
+      }
+      case 'drag': {
+        const p = S.press; if (!p) break;
+        if (p.wt?.kind === 'move') senseMove.by(p.wt.win, e.dx, e.dy, e.x, e.y);
+        else if (p.wt?.kind === 'size') senseSize.by(p.wt.win, e.dx, e.dy);
+        else if (p.wt?.kind === 'content' && p.wt.sense.drag) p.wt.sense.drag(e.dx, e.dy, e.x, e.y);
+        else if (p.range) rangeAt(p.range, e.x);
+        else if (p.sp) p.sp.scrollTop -= e.dy * 1.4;
+        break;
+      }
+      case 'dragend': { const p = S.press; S.press = null; if (p?.wt?.kind === 'move') senseMove.end(p.wt.win, e.x, e.y); else if (p?.wt?.kind === 'size') senseSize.end(); break; }
+      case 'zoomstart': S.zoomEl = elementAt(e.x, e.y); S.zoomWt = S.zoomEl && senseTarget(S.zoomEl); if (!S.zoomWt?.sense?.zoom && !S.hintZoom) { S.hintZoom = true; toast('Le zoom à deux mains s’applique aux modèles 3D et aux graphiques : placez-vous au-dessus de l’un d’eux.', 'info'); } break;
+      case 'zoom': if (S.zoomWt?.sense?.zoom) S.zoomWt.sense.zoom(e.factor, e.x, e.y); else if (e.pushPull) { const wt = senseTarget(elementAt(e.x, e.y)); wt?.sense?.zoom?.(e.factor, e.x, e.y); } break;
+      case 'zoomend': S.zoomWt = null; S.zoomEl = null; break;
+      case 'swipe': if (getSettings().senseSwipe) navigate(e.dir); break;
+      case 'palm': S.menu ? closeMenu() : openMenu(e.x, e.y); break;
+    }
+  }
+  const p = S.press;
+  if (p?.guarded && !p.done && cursor.hold) setCursor('hold', cursor.hold / GUARD_MS, 'Maintenez pour confirmer');
+  else setCursor(cursor.pose === 'zoom' ? 'zoom' : p?.mode === 'drag' ? 'drag' : cursor.pinch ? 'pinch' : target ? 'hover' : cursor.pose === 'open' ? 'open' : 'track', cursor.palm || 0, cursor.palm > 0.15 ? 'Menu…' : '');
+}
+function navigate(dir) {
+  flashEdge(dir); const d = dir === 'left' ? 1 : -1; // balayer vers la gauche = élément suivant (comme on tourne une page)
+  const r = S.cb.navigate?.(d); if (r === false) { const l = listWindows().filter(w => !w.minimized); if (l.length > 1) { const i = l.findIndex(w => w.focused); focusWindow(l[(i + d + l.length) % l.length].id); } }
+}
+function flashEdge(dir) { const f = h('div', { class: `sense-swipe ${dir}`, 'aria-hidden': 'true' }); document.body.append(f); setTimeout(() => f.remove(), 520); }
+
+/* ---------- Menu rapide (main ouverte immobile) ---------- */
+function openMenu(x, y) {
+  closeMenu(); const items = [['Pause', 'pause', () => pause()], ['Micro', 'mic', () => S.cb.toggleMic?.()], ['Accueil', 'home', () => S.cb.home?.()], ['Ranger', 'tiles', () => arrange('tile')], ['Calibrer', 'target', () => calibrate()], ['Quitter', 'x', () => disableSense()]];
+  const r = 92, cx = clamp(x, r + 40, innerWidth - r - 40), cy = clamp(y, r + 40, innerHeight - r - 40);
+  S.menu = h('div', { class: 'sense-menu', role: 'menu', 'aria-label': 'Menu rapide SENSE', style: { left: cx + 'px', top: cy + 'px' } }, h('span', { class: 'sm-core' }, 'SENSE'),
+    items.map(([label, ic, fn], i) => { const a = -Math.PI / 2 + i / items.length * Math.PI * 2; return h('button', { type: 'button', role: 'menuitem', class: 'sm-item', style: { transform: `translate(${(Math.cos(a) * r).toFixed(1)}px, ${(Math.sin(a) * r).toFixed(1)}px)` }, onclick: () => { closeMenu(); fn(); } }, icon(ic), label); }));
+  document.body.append(S.menu); pulse('ok'); S.menuTimer = setTimeout(closeMenu, 7000);
+}
+function closeMenu() { clearTimeout(S.menuTimer); S.menu?.remove(); S.menu = null; }
+function pause() { if (S.state !== 'tracking') return; S.state = 'paused'; S.press = null; clearHover(); emit(); toast('SENSE en pause : la caméra reste active. Main ouverte immobile pour reprendre.', 'info'); }
+function resume() { if (S.state !== 'paused') return; S.state = 'tracking'; emit(); pulse('ok'); }
+export const pauseSense = () => (S.state === 'paused' ? resume() : pause());
+
+/* ---------- Aperçu caméra (local) avec squelette de la main ---------- */
+function showPreview(on) {
+  if (!on) { S.preview?.remove(); S.preview = null; return; }
+  if (S.preview || !S.video) return; S.previewCv = h('canvas', { width: 192, height: 144 });
+  S.preview = h('figure', { class: 'sense-preview', 'aria-label': 'Aperçu local de la caméra' }, S.video, S.previewCv, h('figcaption', {}, h('i'), 'Caméra active · local'));
+  document.body.append(S.preview);
+}
+const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+function drawPreview(hands) {
+  const cv = S.previewCv; if (!cv || !S.preview) return; const x = cv.getContext('2d'), W = cv.width, H = cv.height; x.clearRect(0, 0, W, H);
+  x.lineWidth = 1.5; x.strokeStyle = 'rgba(79,240,226,.9)'; x.fillStyle = '#f4f6f7';
+  for (const hnd of hands) { const P = i => [(1 - hnd.landmarks[i].x) * W, hnd.landmarks[i].y * H]; x.beginPath(); for (const [a, b] of BONES) { x.moveTo(...P(a)); x.lineTo(...P(b)); } x.stroke(); for (const i of [4, 8]) { const [px, py] = P(i); x.beginPath(); x.arc(px, py, 3, 0, Math.PI * 2); x.fill(); } }
+}
+
+/* ---------- Calibration ---------- */
+const TARGETS = [{ x: 0.08, y: 0.12, label: 'en haut à gauche' }, { x: 0.92, y: 0.88, label: 'en bas à droite' }];
+export async function calibrate() {
+  if (!senseActive()) return; closeMenu(); S.state = 'calibrating'; emit(); if (S.cursor) S.cursor.hidden = false;
+  S.engine.apply({ calibration: { x0: 0, y0: 0, x1: 1, y1: 1 }, speed: 1 }); S.calib = { i: 0, pts: [] };
+  S.overlay = h('div', { class: 'sense-calib', role: 'dialog', 'aria-label': 'Calibration SENSE' }, h('div', { class: 'sc-target' }), h('div', { class: 'sc-panel' }, h('h2', {}, 'Calibration'), h('p', { class: 'sc-msg', role: 'status', 'aria-live': 'polite' }), h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => finishCalibration(null) }, 'Réglages par défaut'), h('button', { type: 'button', class: 'btn ghost', onclick: () => finishCalibration('cancel') }, 'Annuler'))));
+  document.body.append(S.overlay); showTarget();
+  return new Promise(res => { S.calib.resolve = res; });
+}
+function showTarget() { const t = TARGETS[S.calib.i], el = S.overlay.querySelector('.sc-target'); el.style.left = `${t.x * 100}%`; el.style.top = `${t.y * 100}%`; S.overlay.querySelector('.sc-msg').textContent = `Étape ${S.calib.i + 1}/2 : pointez la cible ${t.label} avec l’index, à une distance confortable, puis pincez.`; }
+function calibrationStep(events, cursor) {
+  setCursor(cursor ? (cursor.pinch ? 'pinch' : 'track') : 'lost');
+  for (const e of events) if (e.type === 'press') {
+    const raw = { x: e.x / innerWidth, y: e.y / innerHeight }; S.calib.pts.push(raw); pulse('ok');
+    if (++S.calib.i < TARGETS.length) { showTarget(); continue; }
+    const [a, b] = S.calib.pts, sx = (b.x - a.x) / (TARGETS[1].x - TARGETS[0].x), sy = (b.y - a.y) / (TARGETS[1].y - TARGETS[0].y);
+    if (Math.abs(sx) < 0.12 || Math.abs(sy) < 0.1 || sx < 0 || sy < 0) { S.calib = { ...S.calib, i: 0, pts: [] }; S.overlay.querySelector('.sc-msg').textContent = 'Mouvement trop petit ou inversé : recommençons. Pointez bien les deux coins opposés.'; pulse('no'); showTarget(); return; }
+    // Pendant la calibration, l'écran couvre toute l'image (déjà mise en miroir par le moteur) : on extrapole la zone confortable qui couvrira tout l'écran.
+    const x0 = a.x - TARGETS[0].x * sx, y0 = a.y - TARGETS[0].y * sy;
+    finishCalibration({ x0: clamp(x0, -0.2, 0.9), y0: clamp(y0, -0.2, 0.9), x1: clamp(x0 + sx, 0.1, 1.2), y1: clamp(y0 + sy, 0.1, 1.2) }); return;
+  }
+}
+function finishCalibration(cal) {
+  if (!S.calib) return; const resolve = S.calib.resolve;
+  const def = cal === null; if (def) patchSettings({ senseCalibration: { ...DEFAULT_CALIBRATION } }); else if (cal !== 'cancel') patchSettings({ senseCalibration: cal });
+  endCalibration(); S.engine?.apply(engineOpts()); if (senseActive()) { S.state = 'tracking'; emit(); }
+  if (cal !== 'cancel') toast(def ? 'Calibration par défaut appliquée.' : 'Calibration enregistrée.', 'info'); resolve?.();
+}
+function endCalibration() { S.overlay?.remove(); S.overlay = null; S.calib = null; }
+export const senseStats = () => ({ state: S.state, hands: S.hands, detectMs: Math.round(S.detectMs), delegate: S.delegate, since: S.startedAt });
