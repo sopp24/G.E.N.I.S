@@ -22,7 +22,7 @@ function atelier(text, t) {
   // Pilotage du modèle affiché
   if (/^(?:eclate|explose|decompose)\b|vue eclatee/.test(t)) return hit([call('studio_model_update', { explode: 1 })], 0.88);
   if (/^(?:rassemble|regroupe|reassemble|remonte)\b/.test(t) && /(modele|pieces|tout|$)/.test(t)) return hit([call('studio_model_update', { explode: 0 })], 0.88);
-  if (/(?:mode|vue|rendu)\s+(filaire|holographique|hologramme|solide|plein)/.test(t)) { const k = t.match(/(filaire|holographique|hologramme|solide|plein)/)[1]; return hit([call('studio_model_update', { mode: k === 'filaire' ? 'wire' : /holo/.test(k) ? 'holo' : 'solid' })], 0.9); }
+  if (/(?:mode|vue|rendu)\s+(filaire|holographique|hologramme|ferrofluide|liquide|solide|plein)/.test(t)) { const k = t.match(/(filaire|holographique|hologramme|ferrofluide|liquide|solide|plein)/)[1]; return hit([call('studio_model_update', { mode: k === 'filaire' ? 'wire' : /holo|ferro|liquide/.test(k) ? 'holo' : 'solid' })], 0.9); }
   if (/^(?:arrete|stoppe|stop|coupe)\s+(?:la\s+)?rotation/.test(t)) return hit([call('studio_model_update', { auto_rotate: false })], 0.9);
   if (/^(?:fais(?:-le| le)? tourner|lance la rotation|rotation automatique)/.test(t)) return hit([call('studio_model_update', { auto_rotate: true })], 0.9);
   if (/^(?:recentre|reinitialise)\s+(?:la\s+)?vue/.test(t)) return hit([call('studio_model_update', { reset_view: true })], 0.9);

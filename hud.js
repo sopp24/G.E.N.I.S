@@ -1,6 +1,7 @@
-/* G.E.N.I.S — HUD façon « JARVIS » : anneaux holographiques autour de l'onde, télémétrie, séquence de démarrage et diagnostic système.
+/* G.E.N.I.S — HUD : télémétrie, séquence de démarrage et diagnostic système, autour de la matière ferrofluide.
+   Il n'y a plus d'anneaux décoratifs : orbite, réseau neuronal et champ magnétique sont faits de la même matière que l'onde (waveform.js + ferrofluid.js).
    Règle d'or : AUCUNE donnée décorative inventée. Chaque valeur affichée (réseau, stockage, IA, capteurs, batterie…) est mesurée ; si elle est inconnue, c'est écrit.
-   Performances : les anneaux sont des SVG statiques animés par CSS (rotation composée par le GPU) ; la télémétrie se met à jour toutes les 5 s, en pause si l'onglet est caché. */
+   Performances : la télémétrie se met à jour toutes les 5 s, en pause si l'onglet est caché. */
 import { h, bus, fmt } from './util.js';
 import { store, getSettings, usage } from './storage.js';
 import { allConnectors, statusOf, failedModules } from './connectors.js';
@@ -10,28 +11,21 @@ import { listRules } from './automations.js';
 import { unreadCount, listPending } from './notifications.js';
 import { isConfigured as strongConfigured } from './strong-auth.js';
 import { listWindows } from './windows.js';
+import { Waveform } from './waveform.js';
 
+let tele = null, teleTimer = 0;
 export const live = { gateway: { state: 'off', text: 'IA non configurée' }, mic: false, sense: 'off', state: 'idle', bootAt: Date.now(), fps: 0, lowQuality: false };
-const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); kids.forEach(k => e.append(k)); return e; };
-const arcPath = (r, a0, a1) => { const p = a => [Math.cos((a - 90) * Math.PI / 180) * r, Math.sin((a - 90) * Math.PI / 180) * r]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
 
-/* ---------- Anneaux ---------- */
-function ticks(r, n, long, len, longLen) { let d = ''; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, l = i % long === 0 ? longLen : len, c = Math.cos(a), s = Math.sin(a); d += `M${(c * r).toFixed(2)} ${(s * r).toFixed(2)}L${(c * (r - l)).toFixed(2)} ${(s * (r - l)).toFixed(2)}`; } return d; }
-function buildRings() {
-  const layer = (cls, ...kids) => svg('svg', { class: `ring ${cls}`, viewBox: '-100 -100 200 200', 'aria-hidden': 'true' }, ...kids);
-  const outer = layer('r-outer', svg('path', { d: ticks(98, 120, 10, 2.2, 5.5), class: 'tk' }), svg('circle', { r: 91.5, class: 'thin' }),
-    ...[0, 90, 180, 270].map(a => svg('path', { d: `M0 -101L-2.4 -104.8L2.4 -104.8Z`, class: 'mk', transform: `rotate(${a})` })));
-  const seg = layer('r-seg', ...[[8, 70], [96, 148], [170, 262], [284, 336]].map(([a, b], i) => svg('path', { d: arcPath(85, a, b), class: `arc a${i}` })));
-  const dash = layer('r-dash', svg('circle', { r: 79.5, class: 'dash' }), svg('path', { d: arcPath(76, 200, 330), class: 'lvl' }));
-  const id = 'hudText' + Math.random().toString(36).slice(2, 7);
-  const label = layer('r-text', svg('defs', {}, svg('path', { id, d: 'M -94 0 A 94 94 0 1 1 94 0 A 94 94 0 1 1 -94 0' })), svg('text', { class: 'ht' }, svg('textPath', { href: `#${id}`, startOffset: '2%' }, 'G.E.N.I.S · SYSTÈMES EN LIGNE · INTERFACE NEURONALE ACTIVE')));
-  return h('div', { class: 'hud-rings', 'aria-hidden': 'true' }, outer, seg, dash, label);
+/* ---------- Matière (démarrage) ---------- */
+/** Petite scène ferrofluide autonome : la matière se forme puis déploie son réseau. Retourne { el, stop }. */
+function ferroScene(state = 'thinking') {
+  const cv = h('canvas', { 'aria-hidden': 'true' }), el = h('div', { class: 'ferro-mini', 'aria-hidden': 'true' }, cv); let w = null;
+  requestAnimationFrame(() => { try { w = new Waveform(cv, { compact: true }); w.setMic(true); w.setState(state); w.start(); } catch {} });
+  return { el, set: s => w?.setState(s), pulse: a => w?.pulse(a), stop: () => w?.destroy() };
 }
-let rings = null, tele = null, teleTimer = 0;
-/** Positionne les anneaux sur l'onde (géométrie fournie par waveform.js à chaque redimensionnement). */
-export function placeRings({ cx, cy, r }) { if (!rings) return; const size = r * 3.25; Object.assign(rings.style, { width: size + 'px', height: size + 'px', left: cx - size / 2 + 'px', top: cy - size / 2 + 'px' }); }
-export function setHudState(state) { live.state = state; if (rings) rings.dataset.state = state; }
+/** Conservé pour compatibilité : l'onde publie sa géométrie, plus rien à aligner. */
+export function placeRings() {}
+export function setHudState(state) { live.state = state; }
 
 /* ---------- Télémétrie ---------- */
 const NET = () => { const c = navigator.connection; return navigator.onLine === false ? 'Hors ligne' : c?.effectiveType ? `En ligne · ${c.effectiveType}${c.rtt ? ` · ${c.rtt} ms` : ''}` : 'En ligne'; };
@@ -49,7 +43,6 @@ async function renderTele() {
     L('Durée', uptime()), L('Batterie', await readBattery()), L('Fenêtres', String(w)), L('Minuteurs', String(t), t ? 'ok' : ''), L('Souvenirs', String(listMemories().length))));
 }
 export function initHud({ hero, app }) {
-  rings = buildRings(); hero.prepend(rings); rings.dataset.state = live.state;
   tele = { left: h('div', { class: 'tele left', 'aria-hidden': 'true' }), right: h('div', { class: 'tele right', 'aria-hidden': 'true' }) };
   app.append(tele.left, tele.right); renderTele(); clearInterval(teleTimer); teleTimer = setInterval(renderTele, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderTele(); });
@@ -100,9 +93,9 @@ export function runBoot({ gatewayCheck } = {}) {
   if (!s.bootSequence || reduced || locked || !ss || ss.getItem('genis:booted')) return Promise.resolve(false);
   try { ss.setItem('genis:booted', '1'); } catch {}
   return new Promise(async resolve => {
-    const lines = h('ol', { class: 'boot-lines' }), bar = h('i'), ov = h('div', { class: 'boot', role: 'status', 'aria-live': 'polite', 'aria-label': 'Démarrage de G.E.N.I.S' },
-      h('div', { class: 'boot-core' }, buildRings(), h('p', { class: 'boot-title' }, 'G.E.N.I.S'), h('p', { class: 'boot-sub' }, 'Gestionnaire d’Environnement Numérique Intégré et Synchronisé'), h('div', { class: 'boot-bar' }, bar), lines), h('p', { class: 'boot-skip' }, 'Toucher pour passer'));
-    let done = false; const end = () => { if (done) return; done = true; ov.classList.add('out'); setTimeout(() => { ov.remove(); resolve(true); }, 420); removeEventListener('keydown', end, true); };
+    let fx = null; const lines = h('ol', { class: 'boot-lines' }), bar = h('i'), ov = h('div', { class: 'boot', role: 'status', 'aria-live': 'polite', 'aria-label': 'Démarrage de G.E.N.I.S' },
+      h('div', { class: 'boot-core' }, (fx = ferroScene()).el, h('p', { class: 'boot-title' }, 'G.E.N.I.S'), h('p', { class: 'boot-sub' }, 'Gestionnaire d’Environnement Numérique Intégré et Synchronisé'), h('div', { class: 'boot-bar' }, bar), lines), h('p', { class: 'boot-skip' }, 'Toucher pour passer'));
+    let done = false; const end = () => { if (done) return; done = true; ov.classList.add('out'); setTimeout(() => { fx?.stop(); ov.remove(); resolve(true); }, 420); removeEventListener('keydown', end, true); };
     ov.addEventListener('pointerdown', end); addEventListener('keydown', end, true); document.body.append(ov);
     const list = await collectDiagnostics().catch(() => []), pick = ['Stockage local', 'Connecteurs', 'Synthèse vocale', 'Reconnaissance vocale', 'Caméra (SENSE)', 'Accélération 3D', 'Contexte sécurisé (HTTPS)'];
     const items = pick.map(l => list.find(x => x.label === l)).filter(Boolean);
@@ -110,7 +103,7 @@ export function runBoot({ gatewayCheck } = {}) {
     for (const [i, x] of items.entries()) { if (done) return; lines.append(row(x.label, x.value.split(' · ')[0], x.s)); bar.style.width = `${(i + 1) / (items.length + 1) * 100}%`; await new Promise(r => setTimeout(r, 150)); }
     const gwRow = row('Passerelle IA', 'vérification…', 'info'); lines.append(gwRow);
     try { const g = await Promise.race([gatewayCheck?.(), new Promise(r => setTimeout(() => r(null), 1500))]); if (g) { gwRow.dataset.s = g.state === 'ok' ? 'ok' : g.state === 'off' ? 'info' : 'warn'; gwRow.lastChild.textContent = g.text; } else gwRow.lastChild.textContent = live.gateway.text; } catch {}
-    bar.style.width = '100%'; lines.append(h('li', { class: 'final' }, summarize(items))); setTimeout(end, 650);
+    bar.style.width = '100%'; fx?.set('speaking'); fx?.pulse(0.8); lines.append(h('li', { class: 'final' }, summarize(items))); setTimeout(end, 650);
   });
 }
 /** Salutation de démarrage, sobre et factuelle. */

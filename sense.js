@@ -286,7 +286,7 @@ function showPreview(on) {
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 function drawPreview(hands) {
   const cv = S.previewCv; if (!cv || !S.preview) return; const x = cv.getContext('2d'), W = cv.width, H = cv.height; x.clearRect(0, 0, W, H);
-  x.lineWidth = 1.5; x.strokeStyle = 'rgba(79,240,226,.9)'; x.fillStyle = '#f4f6f7';
+  x.lineWidth = 1.5; x.strokeStyle = 'rgba(223,229,232,.9)'; x.fillStyle = '#f4f6f7';
   for (const hnd of hands) { const P = i => [(1 - hnd.landmarks[i].x) * W, hnd.landmarks[i].y * H]; x.beginPath(); for (const [a, b] of BONES) { x.moveTo(...P(a)); x.lineTo(...P(b)); } x.stroke(); for (const i of [4, 8]) { const [px, py] = P(i); x.beginPath(); x.arc(px, py, 3, 0, Math.PI * 2); x.fill(); } }
 }
 

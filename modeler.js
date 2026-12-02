@@ -1,13 +1,13 @@
-/* G.E.N.I.S — Atelier 3D : visionneuse holographique (three.js auto-hébergé, chargé à la demande).
+/* G.E.N.I.S — Atelier 3D : visionneuse 3D, rendu « ferrofluide » par défaut (même matière que l'onde) (three.js auto-hébergé, chargé à la demande).
    Rend une scène validée par model-spec.js (préréglages, scènes construites par l'IA, surfaces z = f(x, y)) ou un fichier local GLB / glTF / OBJ / STL.
-   Interactions : orbite / zoom / panoramique (souris, tactile, gestes SENSE), éclatement des pièces, rotation automatique, modes holographique / solide / filaire,
+   Interactions : orbite / zoom / panoramique (souris, tactile, gestes SENSE), éclatement des pièces, rotation automatique, modes ferrofluide / solide / filaire (clé interne « holo » conservée pour compatibilité),
    sélection d'une pièce (nom affiché), capture PNG. Rendu à la demande (aucune image calculée quand rien ne bouge) et pause quand la fenêtre est cachée.
    Sécurité des fichiers : lus localement (jamais envoyés), taille et nombre de triangles bornés, aucune ressource externe autorisée dans un glTF. */
 import { h, icon, download, clamp, toast } from './util.js';
 import { validateScene, compileExpr, presetScene, presetList } from './model-spec.js';
 
 export const MAX_FILE = 60 * 1048576, MAX_TRIS = 3_000_000;
-const HOLO = '#4ff0e2', DEFAULT_COLOR = '#dfe7ea';
+const HOLO = '#e6ecef', DEFAULT_COLOR = '#dfe7ea';
 let THREE = null;
 const loadThree = async () => (THREE ||= await import('./vendor-three.js'));
 const deg = d => d * Math.PI / 180;
@@ -24,12 +24,13 @@ export function glbJson(buf) {
   return JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, len)));
 }
 
+/* Matière ferrofluide : métal liquide (reflet d'un studio, bande sombre à l'horizon, liseré), un lent courant parcourt la surface. */
 function holoMaterial(color, opacity) {
   return new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uOpacity: { value: opacity }, uHi: { value: 0 } },
     vertexShader: 'varying vec3 vN;varying vec3 vV;varying float vY;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);vY=(modelMatrix*vec4(position,1.)).y;gl_Position=projectionMatrix*mv;}',
-    fragmentShader: 'uniform vec3 uColor;uniform float uTime;uniform float uOpacity;uniform float uHi;varying vec3 vN;varying vec3 vV;varying float vY;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.2);float s=.86+.14*sin(vY*38.-uTime*3.5);float a=(.1+.9*f)*s*uOpacity;gl_FragColor=vec4(uColor*(.5+.9*f)+uHi*.35,clamp(a+uHi*.25,0.,1.));}',
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+    fragmentShader: 'uniform vec3 uColor;uniform float uTime;uniform float uOpacity;uniform float uHi;varying vec3 vN;varying vec3 vV;varying float vY;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 v=normalize(vV);vec3 r=reflect(-v,n);float sky=.44+.36*clamp(r.y*.9+.25,0.,1.);float key=smoothstep(.8,.97,dot(r,normalize(vec3(-.45,.62,.64))));float strip=smoothstep(.92,.99,dot(r,normalize(vec3(.82,.05,.57))));float hor=smoothstep(-.5,.25,r.z);float f=pow(1.-abs(dot(n,v)),3.);float flow=.05*sin(vY*12.-uTime*1.4+n.x*3.);float val=mix(.07,sky,hor)+key*1.2+strip*.5+f*.3+flow;vec3 tint=uColor/max(max(uColor.r,uColor.g),max(uColor.b,.001));vec3 c=vec3(val)*mix(vec3(1.),tint,.45)+uHi*.22;gl_FragColor=vec4(c,clamp(uOpacity+f*.25,0.,1.));}',
+    transparent: true, depthWrite: opacity >= 0.99, side: THREE.DoubleSide
   });
 }
 function gearGeometry(r, teeth, thick) {
@@ -45,7 +46,7 @@ function surfaceGeometry(o) {
   let lo = Infinity, hi = -Infinity; const zs = [];
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * j / n, z = f(x, y); zs.push(Number.isFinite(z) ? z : NaN); if (Number.isFinite(z)) { lo = Math.min(lo, z); hi = Math.max(hi, z); } }
   if (!Number.isFinite(lo)) throw new Error('La fonction n’est définie nulle part sur ce domaine.');
-  const span = Math.max(x1 - x0, y1 - y0), k = hi - lo > span * 1.5 ? span * 1.5 / (hi - lo) : 1, c1 = new THREE.Color('#4ff0e2'), c2 = new THREE.Color('#f4f6f7'), c3 = new THREE.Color('#f2c46d'), tmp = new THREE.Color();
+  const span = Math.max(x1 - x0, y1 - y0), k = hi - lo > span * 1.5 ? span * 1.5 / (hi - lo) : 1, c1 = new THREE.Color('#9bd7ff'), c2 = new THREE.Color('#f4f6f7'), c3 = new THREE.Color('#f2c46d'), tmp = new THREE.Color();
   zs.forEach((z, q) => { const i = q % (n + 1), j = Math.floor(q / (n + 1)), x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * j / n, zz = Number.isFinite(z) ? z : lo, t = hi > lo ? (zz - lo) / (hi - lo) : 0.5;
     pos.push(x, zz * k, -y); tmp.copy(t < 0.5 ? c1 : c2).lerp(t < 0.5 ? c2 : c3, t < 0.5 ? t * 2 : (t - 0.5) * 2); col.push(tmp.r, tmp.g, tmp.b); });
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if ([a, b, c, d].every(v => Number.isFinite(zs[v]))) idx.push(a, c, b, b, c, d); }
@@ -89,7 +90,7 @@ export async function mountModel(body, props = {}, api = {}) {
   const fileIn = h('input', { type: 'file', accept: '.glb,.gltf,.obj,.stl', hidden: true, 'aria-label': 'Ouvrir un modèle 3D' });
   const st = { mode: props.mode || 'holo', explode: 0, auto: props.autoRotate ?? true, grid: true, parts: [], scene: null, source: null, raf: 0, last: 0, dirty: true, paused: false, picked: null, t: 0, disposed: false };
   const mk = (label, ic, fn, extra = {}) => h('button', { type: 'button', class: 'm3d-btn', title: label, 'aria-label': label, onclick: fn, ...extra }, icon(ic));
-  const modeSel = h('select', { class: 'm3d-sel', 'aria-label': 'Mode de rendu', onchange: e => setMode(e.target.value) }, [['holo', 'Holographique'], ['solid', 'Solide'], ['wire', 'Filaire']].map(([v, l]) => h('option', { value: v, selected: v === st.mode }, l)));
+  const modeSel = h('select', { class: 'm3d-sel', 'aria-label': 'Mode de rendu', onchange: e => setMode(e.target.value) }, [['holo', 'Ferrofluide'], ['solid', 'Solide'], ['wire', 'Filaire']].map(([v, l]) => h('option', { value: v, selected: v === st.mode }, l)));
   const explode = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Éclater le modèle', class: 'm3d-range', oninput: e => setExplode(+e.target.value) });
   const autoBtn = mk('Rotation automatique', 'refresh', () => setAuto(!st.auto), { 'aria-pressed': String(st.auto) });
   const tools = h('div', { class: 'm3d-tools' }, modeSel, h('label', { class: 'm3d-lab' }, h('span', {}, 'Éclater'), explode), autoBtn, mk('Recentrer la vue', 'search', () => frame(true)), mk('Capture PNG', 'download', () => capture()), mk('Ouvrir un fichier 3D (GLB, glTF, OBJ, STL)', 'folder', () => fileIn.click()), fileIn);
@@ -102,7 +103,7 @@ export async function mountModel(body, props = {}, api = {}) {
   renderer.domElement.setAttribute('role', 'img'); renderer.domElement.setAttribute('aria-label', 'Modèle 3D interactif');
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(45, 1, 0.01, 5000), root = new T.Group(); scene.add(root);
   scene.add(new T.HemisphereLight(0xdff6ff, 0x0a0f12, 1.1)); const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 8, 6); scene.add(sun, new T.AmbientLight(0xffffff, 0.25));
-  const grid = new T.GridHelper(20, 40, 0x4ff0e2, 0x1b3a3a); grid.material.transparent = true; grid.material.opacity = 0.22; grid.material.depthWrite = false; scene.add(grid);
+  const grid = new T.GridHelper(20, 40, 0x8d979e, 0x24292d); grid.material.transparent = true; grid.material.opacity = 0.22; grid.material.depthWrite = false; scene.add(grid);
   const controls = new T.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.autoRotateSpeed = 1.2; controls.autoRotate = st.auto;
   controls.addEventListener('change', () => { st.dirty = true; });
   const ray = new T.Raycaster(), ndc = new T.Vector2();
@@ -113,7 +114,7 @@ export async function mountModel(body, props = {}, api = {}) {
   function makePart(mesh, spec = {}) {
     const color = spec.color && spec.color !== DEFAULT_COLOR ? spec.color : null, orig = mesh.material, opacity = spec.opacity ?? 1;
     const solid = orig && !Array.isArray(orig) && !spec.fromFile ? new T.MeshStandardMaterial({ color: color || DEFAULT_COLOR, metalness: 0.25, roughness: 0.45, transparent: opacity < 1, opacity, side: spec.shape === 'plane' || spec.shape === 'ring' ? T.DoubleSide : T.FrontSide, emissive: spec.emissive ? new T.Color(color || HOLO) : new T.Color(0), emissiveIntensity: spec.emissive ? 0.7 : 0, vertexColors: !!mesh.geometry.attributes.color, wireframe: !!spec.wireframe }) : orig;
-    const holo = holoMaterial(color || (mesh.geometry.attributes.color ? '#9ff7ee' : HOLO), Math.min(1, opacity * 1.1));
+    const holo = holoMaterial(color || (mesh.geometry.attributes.color ? '#ffffff' : HOLO), Math.min(1, opacity * 1.1));
     let edges = null; const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
     if (tris < 150000 && spec.shape !== 'surface') { edges = new T.LineSegments(new T.EdgesGeometry(mesh.geometry, 28), new T.LineBasicMaterial({ color: color || HOLO, transparent: true, opacity: 0.5, depthWrite: false })); mesh.add(edges); }
     const p = { mesh, solid, holo, edges, spec, base: mesh.position.clone(), name: spec.name || mesh.name || 'pièce', tris };
@@ -154,7 +155,7 @@ export async function mountModel(body, props = {}, api = {}) {
     for (const p of st.parts) {
       if (p.flat) continue; const m = p.mesh;
       m.material = st.mode === 'holo' ? p.holo : p.solid; m.visible = true;
-      if (st.mode === 'wire') { m.material = p.holo; p.holo.uniforms.uOpacity.value = 0.12; } else p.holo.uniforms.uOpacity.value = Math.min(1, (p.spec.opacity ?? 1) * 1.1);
+      if (st.mode === 'wire') { m.material = p.holo; p.holo.uniforms.uOpacity.value = 0.12; p.holo.depthWrite = false; } else { p.holo.uniforms.uOpacity.value = Math.min(1, (p.spec.opacity ?? 1) * 1.1); p.holo.depthWrite = p.holo.uniforms.uOpacity.value >= 0.99; }
       if (p.edges) { p.edges.visible = st.mode !== 'solid' || st.parts.length < 60; p.edges.material.opacity = st.mode === 'wire' ? 0.95 : st.mode === 'holo' ? 0.45 : 0.12; }
     }
     modeSel.value = st.mode; st.dirty = true;
@@ -269,7 +270,7 @@ export async function mountModel(body, props = {}, api = {}) {
       if (u.add?.length && st.source?.kind === 'scene') { const v = validateScene({ ...st.scene, objects: [...st.scene.objects, ...u.add] }); buildScene(v.scene); done.push(`${u.add.length} objet(s) ajouté(s)`); }
       if (u.remove && st.source?.kind === 'scene') { const n = String(u.remove).toLowerCase(), keep = st.scene.objects.filter(o => !o.name.toLowerCase().includes(n)); if (keep.length && keep.length < st.scene.objects.length) { buildScene({ ...st.scene, objects: keep }); done.push('objet(s) retiré(s)'); } }
       if (u.color) { const target = String(u.target || '').toLowerCase(), list = st.parts.filter(p => !target || p.name.toLowerCase().includes(target)); for (const p of list) { p.solid?.color?.set?.(u.color); p.holo?.uniforms.uColor.value.set(u.color); p.edges?.material.color.set(u.color); if (p.spec && !p.spec.fromFile) p.spec.color = u.color; } if (list.length) done.push(`couleur appliquée à ${list.length} pièce(s)`); }
-      if (u.mode) { setMode(u.mode); done.push(`mode ${u.mode === 'holo' ? 'holographique' : u.mode === 'solid' ? 'solide' : 'filaire'}`); }
+      if (u.mode) { setMode(u.mode); done.push(`mode ${u.mode === 'holo' ? 'ferrofluide' : u.mode === 'solid' ? 'solide' : 'filaire'}`); }
       if (u.explode != null) { setExplode(+u.explode); done.push(u.explode > 0 ? 'vue éclatée' : 'pièces rassemblées'); }
       if (u.auto_rotate != null) { setAuto(!!u.auto_rotate); done.push(u.auto_rotate ? 'rotation activée' : 'rotation arrêtée'); }
       if (u.zoom) { sense.zoom(clamp(+u.zoom, 0.2, 5)); done.push('zoom'); }

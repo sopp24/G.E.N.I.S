@@ -85,6 +85,20 @@ test('onde : réactive au spectre, bornée dans tous les états, sourde quand le
   w.setState('error'); const before = w.kick; assert.ok(before >= 0);
 });
 
+test('matière ferrofluide : gouttelettes bornées, réseau relié aux actions réelles, absorption', async () => {
+  const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : t[k] ?? (() => {})), set: () => true });
+  const { Waveform } = await import('./waveform.js'), w = new Waveform({ getContext: () => ctx, parentElement: { clientWidth: 900, clientHeight: 700 }, style: {}, width: 0, height: 0 });
+  assert.equal(w.renderer, 'canvas2d', 'sans WebGL2, repli Canvas 2D');
+  const run = (n = 240) => { for (let i = 0; i < n; i++) { w.time += 0.016; w.step(0.016); w.draw(); } }, visible = () => [...w.nr].filter(r => r > 0.01).length;
+  for (const st of ['idle', 'listening', 'understanding', 'thinking', 'speaking', 'error', 'confirm']) { w.setState(st); w.setSource(o => o.fill(200)); run(120); for (let i = 0; i < 16; i++) assert.ok([w.nx[i], w.ny[i], w.nr[i]].every(Number.isFinite) && Math.hypot(w.nx[i], w.ny[i]) < 4, `goutte ${i} hors bornes en état ${st}`); }
+  w.setState('thinking'); run(); assert.ok(visible() >= 12, 'en réflexion, le réseau neuronal se déploie'); assert.ok(w.edges.length >= 20, 'filaments du réseau');
+  assert.ok(Math.max(...w.nact) < 0.05, 'aucun nœud allumé sans action en cours');
+  w.setTask('step1', 'running'); run(120); assert.ok(Math.max(...w.nact) > 0.8, 'une action en cours allume un nœud');
+  w.setTask('step1', 'done'); run(240); assert.ok(Math.max(...w.nact) < 0.3, 'action terminée : le nœud s’éteint, le résultat revient au cœur');
+  w.setState('understanding'); run(200); assert.ok(visible() <= 1, 'en compréhension, la matière est absorbée par le cœur');
+  w.setState('confirm'); run(); assert.equal(w.edges.length, 14, 'confirmation : anneau liquide fermé');
+});
+
 test('calculatrice sûre', async () => {
   const { calculate } = await import('./connector-system.js');
   assert.equal(calculate('12*7'), 84); assert.equal(calculate('(2+3)^2/5'), 5); assert.equal(calculate('20% * 150'), 30); assert.equal(calculate('sqrt(16)+max(1,2)'), 6);

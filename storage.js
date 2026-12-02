@@ -54,7 +54,7 @@ export const DEFAULT_SETTINGS = {
   listenMode: 'conversation', wakeWord: false, micVisualizer: 'auto', voiceConfirm: false,
   learnHabits: 'ask', accent: 'white', motion: 'full', waveIntensity: 1, fontScale: 1,
   soppLanguageUrl: '', soppPharmaUrl: '',
-  addressAs: '', addressCustom: '', bootSequence: true, hudTelemetry: true, holo: 'turquoise', restoreWindows: true,
+  addressAs: '', addressCustom: '', bootSequence: true, hudTelemetry: true, holo: 'silver', restoreWindows: true,
   senseConsent: 0, senseCalibration: null, senseSmoothing: 5, sensePinch: 5, senseSpeed: 1, senseCursor: true, senseMirror: true, sensePreview: true, senseSwipe: true,
   senseTwoHandZoom: true, sensePushPull: false, senseHand: 'auto', senseGuard: true, senseSound: true, senseHighlight: true
 };

@@ -8,13 +8,24 @@ G.E.N.I.S n'est pas un chatbot : c'est un **orchestrateur**. Vous parlez ou vous
 
 C'est une application web installable (PWA) : ordinateur, téléphone, tablette. Une interface noire, une onde blanche vivante au centre qui réagit à la voix, un dock permanent.
 
-### Nouveau dans la v4 : G.E.N.I.S devient un JARVIS
+### Direction artistique (v4.1) : une seule matière, le ferrofluide
 
-- **HUD holographique** : anneaux turquoise autour de l'onde qui réagissent à chaque état (écoute, réflexion, réponse, confirmation, erreur), télémétrie discrète dans les coins (IA, réseau, stockage, micro, caméra, batterie, minuteurs… toutes **mesurées**, rien de décoratif inventé), séquence de démarrage qui affiche de vraies vérifications, salutation à la manière de JARVIS (« Bonsoir, Monsieur. Il est 21 h 04… » : la formule d'adresse se règle dans *Réglages › Profil*).
+Tout ce qui « vit » à l'écran est fait de la même matière : un **ferrofluide blanc/argent** sur fond noir, un métal liquide que le son et l'activité de G.E.N.I.S modèlent en temps réel (rendu WebGL2, `ferrofluid.js`).
+
+- **Le cœur** : une goutte de métal liquide dont la surface hérisse de pics (comme un vrai ferrofluide sous un aimant) au rythme des fréquences de votre voix ou de la sienne.
+- **L'orbite** : en veille, quelques gouttelettes tournent autour du cœur sur un anneau incliné ; à l'écoute et pendant la réponse, elles forment un égaliseur (une bande de fréquences par goutte) et la voix tire des filaments hors du cœur.
+- **Le réseau neuronal** : quand G.E.N.I.S réfléchit, les gouttes se détachent et se relient par des **filaments liquides** que parcourent des impulsions. Chaque action réellement en cours allume un nœud ; une fois terminée, son résultat redescend vers le cœur par le filament.
+- **États** : compréhension (les gouttes sont absorbées), confirmation (un **anneau liquide** fermé, reflets ambrés), erreur (elles se dispersent, reflets corail). La couleur ne sert qu'à signaler un état.
+- **Champ magnétique** : une limaille de fer discrète, alignée autour du cœur, se dresse avec le son ; des ondes de surface s'en échappent quand G.E.N.I.S écoute ou parle.
+- Le reste suit : palette noir/graphite/argent (plus de turquoise), fenêtres en verre fumé qui s'ouvrent comme une goutte qui s'étale, curseur SENSE en goutte de métal, Atelier 3D en rendu « Ferrofluide », démarrage où la matière se forme puis déploie son réseau. Sans WebGL2, la même chorégraphie est dessinée en Canvas 2D.
+
+### Nouveau dans la v4 : le fonctionnement d'un JARVIS
+
+- **HUD** : la matière ferrofluide réagit à chaque état (écoute, réflexion, réponse, confirmation, erreur), télémétrie discrète dans les coins (IA, réseau, stockage, micro, caméra, batterie, minuteurs… toutes **mesurées**, rien de décoratif inventé), séquence de démarrage qui affiche de vraies vérifications, salutation à la manière de JARVIS (« Bonsoir, Monsieur. Il est 21 h 04… » : la formule d'adresse se règle dans *Réglages › Profil*).
 - **Personnalité JARVIS** : calme, précise, vouvoiement, humour pince-sans-rire très léger, propose une seule suite utile, annonce ce qu'elle fait (« Rendu terminé. »). Toujours aucune réussite simulée.
-- **Fenêtres holographiques** : G.E.N.I.S ouvre de vraies fenêtres flottantes (déplacer, redimensionner, réduire, agrandir, organiser en mosaïque/cascade/colonne, **jeter dans la corbeille** en les glissant vers le bas, comme Tony Stark). Elles se restaurent au prochain lancement.
+- **Fenêtres flottantes** : G.E.N.I.S ouvre de vraies fenêtres flottantes (déplacer, redimensionner, réduire, agrandir, organiser en mosaïque/cascade/colonne, **jeter dans la corbeille** en les glissant vers le bas, comme Tony Stark). Elles se restaurent au prochain lancement.
 - **Atelier 3D et modélisation** : « Modélise une molécule d'eau », « Montre-moi le système solaire », « Dessine-moi une maison », « Surface z = sin(x)·cos(y) », « Trace sin(x) et x²/4 de −5 à 5 »… Visionneuse holographique interactive (rotation, zoom, **vue éclatée**, sélection des pièces, modes holographique / solide / filaire, capture PNG), ouverture de vos fichiers **GLB, glTF, OBJ, STL** (lus localement). Avec une IA connectée, G.E.N.I.S **construit des modèles sur mesure** (« modélise un pont suspendu », « une chaise de bureau ») et les modifie à la voix (« éclate le modèle », « passe la roue en rouge », « mode filaire »).
-- **SENSE mode** (le « JARVIS mode ») : pilotez l'interface avec les mains devant la webcam. Curseur turquoise qui suit l'index, pincer pour cliquer, pincer-glisser pour déplacer, deux mains pour zoomer, main ouverte pour le menu rapide et la pause, balayage pour naviguer. Calibration, sensibilité réglable, traitement **100 % local**, caméra jamais allumée sans votre clic.
+- **SENSE mode** (le « JARVIS mode ») : pilotez l'interface avec les mains devant la webcam. Curseur en goutte de métal liquide qui suit l'index, pincer pour cliquer, pincer-glisser pour déplacer, deux mains pour zoomer, main ouverte pour le menu rapide et la pause, balayage pour naviguer. Calibration, sensibilité réglable, traitement **100 % local**, caméra jamais allumée sans votre clic.
 - **Sécurité renforcée** : plus aucun script chargé depuis un CDN (toutes les bibliothèques sont auto-hébergées et vérifiées par empreinte), télémétrie MediaPipe neutralisée, bibliothèque XLSX vulnérable remplacée, CSP resserrée. Détails : `SECURITY.md`.
 
 ---
@@ -68,7 +79,7 @@ Touchez **SENSE** en haut à droite (ou *Réglages › SENSE mode*, ou `Alt+J`),
 
 | Geste | Comment | Effet |
 |---|---|---|
-| Pointer | Index levé, autres doigts repliés | Le curseur turquoise suit le bout de l'index ; l'élément visé s'illumine |
+| Pointer | Index levé, autres doigts repliés | Le curseur (goutte de métal) suit le bout de l'index ; l'élément visé s'illumine |
 | Pincer | Pouce et index se touchent, puis s'écartent | Clic sur l'élément visé (le clic part de là où vous visiez **avant** de pincer : pas de dérapage) |
 | Pincer-glisser | Pincer, déplacer, relâcher | Déplacer une fenêtre (par sa barre de titre), faire tourner un modèle 3D, déplacer un graphique, faire défiler une liste, régler un curseur |
 | Zoom | Les deux mains pincent puis s'écartent / se rapprochent | Zoom avant / arrière sur le modèle 3D ou le graphique visé |
@@ -115,7 +126,7 @@ Il n'y a **pas d'étape de build** : ce que vous voyez dans le dépôt est exact
 | Rôle | Fichiers |
 |---|---|
 | Interface | `index.html`, `styles.css`, `ui.js`, `panels.js`, `cards.js`, `modals.js`, `waveform.js`, `app.js` |
-| HUD JARVIS, fenêtres | `hud.js` (anneaux, télémétrie, démarrage, diagnostic), `windows.js` (gestionnaire de fenêtres), `atelier.js` (types de fenêtres) |
+| Matière ferrofluide, HUD, fenêtres | `waveform.js` (simulation : cœur, gouttelettes, réseau), `ferrofluid.js` (rendu WebGL2), `hud.js` (télémétrie, démarrage, diagnostic), `windows.js` (gestionnaire de fenêtres), `atelier.js` (types de fenêtres) |
 | Atelier 3D / graphiques | `model-spec.js` (langage de scène et expressions sûres), `modeler.js` (visionneuse three.js), `plotter.js`, `connector-studio.js` |
 | SENSE mode | `gestures.js` (reconnaissance des gestes, module pur et testé), `sense.js` (caméra, consentement, curseur, calibration, menu) |
 | Bibliothèques auto-hébergées | `vendor-*`, `tesseract-core-*`, `*.traineddata`, `vendor-manifest.json`, `vendor-build.mjs`, `THIRD_PARTY_NOTICES.md` |

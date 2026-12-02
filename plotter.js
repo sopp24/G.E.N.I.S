@@ -2,7 +2,7 @@
    Panoramique (glisser), zoom (molette, pincement tactile, gestes SENSE), réticule avec lecture des valeurs, export PNG. Les données viennent de model-spec.validatePlot. */
 import { h, icon, clamp, toast } from './util.js';
 import { validatePlot, compileExpr } from './model-spec.js';
-const COLORS = ['#4ff0e2', '#f4f6f7', '#f2c46d', '#86dba6', '#f2766d', '#9bd7ff'];
+const COLORS = ['#f4f6f7', '#9bd7ff', '#f2c46d', '#86dba6', '#f2766d', '#9bd7ff'];
 const nice = span => { const p = Math.pow(10, Math.floor(Math.log10(span))), m = span / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
 const fmtN = (v, step = 0) => { if (step && Math.abs(v) < step * 1e-6) v = 0; return (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : +v.toFixed(4)).toString().replace('.', ','); };
 
@@ -24,7 +24,7 @@ export function mountPlot(body, props = {}, api = {}) {
   function draw() {
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); x.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
     const gx = nice((v.x1 - v.x0) / Math.max(3, Math.min(8, W / 110))), gy = nice((v.y1 - v.y0) / Math.max(3, Math.min(6, H / 70)));
-    x.strokeStyle = 'rgba(79,240,226,.09)'; x.lineWidth = 1; x.fillStyle = 'rgba(163,173,179,.8)';
+    x.strokeStyle = 'rgba(223,229,232,.07)'; x.lineWidth = 1; x.fillStyle = 'rgba(163,173,179,.8)';
     for (let k = Math.ceil(v.x0 / gx); k * gx <= v.x1; k++) { const t = k * gx, px = Math.round(X(t)) + 0.5; x.beginPath(); x.moveTo(px, 0); x.lineTo(px, H); x.stroke(); x.fillText(fmtN(t, gx), px + 3, H - 4); }
     for (let k = Math.ceil(v.y0 / gy); k * gy <= v.y1; k++) { const t = k * gy, py = Math.round(Y(t)) + 0.5; x.beginPath(); x.moveTo(0, py); x.lineTo(W, py); x.stroke(); x.fillText(fmtN(t, gy), 4, py - 3); }
     x.strokeStyle = 'rgba(244,246,247,.35)'; if (v.y0 < 0 && v.y1 > 0) { x.beginPath(); x.moveTo(0, Y(0)); x.lineTo(W, Y(0)); x.stroke(); } if (v.x0 < 0 && v.x1 > 0) { x.beginPath(); x.moveTo(X(0), 0); x.lineTo(X(0), H); x.stroke(); }
@@ -39,7 +39,7 @@ export function mountPlot(body, props = {}, api = {}) {
       else if (spec.kind === 'scatter') s.points.forEach(p => { x.beginPath(); x.arc(X(p[0]), Y(p[1]), 2.6, 0, Math.PI * 2); x.fill(); });
       else { x.beginPath(); s.points.slice().sort((a, b) => a[0] - b[0]).forEach((p, i) => (i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1])))); x.stroke(); }
     });
-    if (cross) { x.strokeStyle = 'rgba(79,240,226,.55)'; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(cross.px, 0); x.lineTo(cross.px, H); x.stroke(); x.setLineDash([]); fns.forEach((f, i) => { const y = f(IX(cross.px)); if (Number.isFinite(y)) { x.fillStyle = COLORS[i % COLORS.length]; x.beginPath(); x.arc(cross.px, Y(y), 4, 0, Math.PI * 2); x.fill(); } }); }
+    if (cross) { x.strokeStyle = 'rgba(223,229,232,.5)'; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(cross.px, 0); x.lineTo(cross.px, H); x.stroke(); x.setLineDash([]); fns.forEach((f, i) => { const y = f(IX(cross.px)); if (Number.isFinite(y)) { x.fillStyle = COLORS[i % COLORS.length]; x.beginPath(); x.arc(cross.px, Y(y), 4, 0, Math.PI * 2); x.fill(); } }); }
   }
   function readout(px) { const xv = IX(px); read.textContent = `x = ${fmtN(xv)}` + fns.map((f, i) => ` · y${fns.length > 1 ? i + 1 : ''} = ${Number.isFinite(f(xv)) ? fmtN(f(xv)) : 'indéfini'}`).join(''); }
   function resize() { const r = cv.parentElement.getBoundingClientRect(); W = Math.max(120, r.width); H = Math.max(100, r.height); dpr = Math.min(globalThis.devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; draw(); }

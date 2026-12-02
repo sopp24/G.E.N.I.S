@@ -40,13 +40,14 @@
 | Responsive (ordinateur, tablette, mobile), accessibilité | Réel | `styles.css`, `ui.js` |
 | Réglages complets, PWA installable, hors ligne partiel | Réel | `panels.js`, `sw.js`, `manifest.webmanifest` |
 | Dépôt prêt pour GitHub (plat), vérifications locales (`npm run verify`), variables d'environnement, docs | Réel | ce dépôt |
-| **v4 — HUD JARVIS** (anneaux réactifs aux états, télémétrie mesurée, démarrage avec vraies vérifications, salutation, formule d'adresse) | Réel | `hud.js`, `styles.css` |
+| **v4.1 — DA ferrofluide** (une seule matière blanche/argent : cœur à pics réactif au son, orbite de gouttelettes, réseau neuronal liquide relié aux actions réellement en cours, anneau liquide de confirmation, limaille et ondes de surface ; WebGL2 avec repli Canvas 2D) | Réel | `waveform.js`, `ferrofluid.js`, `styles.css` |
+| **v4 — HUD** (matière réactive aux états, télémétrie mesurée, démarrage avec vraies vérifications, salutation, formule d'adresse) | Réel | `hud.js`, `styles.css` |
 | **v4 — Personnalité JARVIS** (majordome numérique, propositions de suite, annonces sobres) | Réel (avec IA) | `brain.js` |
-| **v4 — Fenêtres holographiques** (ouvrir, déplacer, redimensionner, réduire, agrandir, organiser, corbeille, restauration) | Réel | `windows.js`, `atelier.js` |
+| **v4 — Fenêtres flottantes** (ouvrir, déplacer, redimensionner, réduire, agrandir, organiser, corbeille, restauration) | Réel | `windows.js`, `atelier.js` |
 | **v4 — Modélisation 3D** (préréglages, scènes sur mesure par l'IA, surfaces z = f(x, y), fichiers GLB/glTF/OBJ/STL, vue éclatée, sélection, modes, capture) | Réel (sur mesure : avec IA) | `model-spec.js`, `modeler.js`, `connector-studio.js` |
 | **v4 — Graphiques** (fonctions, séries, zoom, lecture des valeurs, export PNG) | Réel | `plotter.js` |
 | **v4 — Diagnostic système** (mesures réelles, fenêtre et carte) | Réel | `hud.js`, `connector-studio.js` |
-| **v4 — SENSE mode** : activation optionnelle, consentement, démarrage animé, indicateur, curseur turquoise (halo, détection, réaction), 7 gestes, calibration, sensibilité, anti-déclenchements, menu rapide, pause, aperçu local | Réel (testé dans Chrome : vidéos de mains réelles et mains simulées) | `gestures.js`, `sense.js` |
+| **v4 — SENSE mode** : activation optionnelle, consentement, démarrage animé, indicateur, curseur en goutte de métal (halo, détection, réaction), 7 gestes, calibration, sensibilité, anti-déclenchements, menu rapide, pause, aperçu local | Réel (testé dans Chrome : vidéos de mains réelles et mains simulées) | `gestures.js`, `sense.js` |
 | **v4 — Bibliothèques auto-hébergées, CSP sans CDN, télémétrie neutralisée, XLSX sans SheetJS** | Réel | `vendor-*`, `files.js`, `index.html`, `sw.js` |
 
 ## Non fait volontairement

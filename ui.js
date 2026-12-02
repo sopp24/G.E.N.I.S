@@ -192,7 +192,7 @@ function wireKeys() {
 }
 function wireBus() {
   bus.on('visual', e => { if (e.spaceId && e.spaceId !== activeSpace()?.id) return; if (['confirm', 'error', 'speaking', 'thinking', 'understanding', 'listening', 'idle'].includes(e.state)) setVisual(e.state); });
-  bus.on('step', s => { if (s.spaceId && s.spaceId !== activeSpace()?.id) return; railSteps.set(s.id, { ...railSteps.get(s.id), ...s, label: s.label || railSteps.get(s.id)?.label, detail: s.detail || railSteps.get(s.id)?.detail }); renderRail(); fadeRail(); });
+  bus.on('step', s => { if (s.spaceId && s.spaceId !== activeSpace()?.id) return; wave.setTask(s.id, s.status); railSteps.set(s.id, { ...railSteps.get(s.id), ...s, label: s.label || railSteps.get(s.id)?.label, detail: s.detail || railSteps.get(s.id)?.detail }); renderRail(); fadeRail(); });
   bus.on('plan', p => { if (p.spaceId !== activeSpace()?.id) return; railPlan = p.steps; renderRail(); });
   bus.on('chats', scheduleThread); bus.on('spaces', () => { scheduleThread(); syncDock(); });
   bus.on('toast', ({ message, kind }) => { const t = h('div', { class: 'toast', dataset: { kind } }, message); $('toasts').append(t); setTimeout(() => t.classList.add('out'), kind === 'error' ? 8000 : 4500); setTimeout(() => t.remove(), kind === 'error' ? 8400 : 4900); });
@@ -201,6 +201,6 @@ function wireBus() {
   for (const ev of new Set(Object.values(PANEL_EVENTS).flat())) bus.on(ev, e => { if (S.panel && (PANEL_EVENTS[S.panel] || []).includes(ev)) scheduleRefresh(); });
 }
 export function applyAppearance(s = getSettings()) {
-  const root = document.documentElement; root.dataset.accent = s.accent; root.dataset.motion = s.motion; root.dataset.holo = s.holo || 'turquoise'; root.dataset.tele = s.hudTelemetry ? '1' : '0'; root.style.setProperty('--fs', s.fontScale);
+  const root = document.documentElement; root.dataset.accent = s.accent; root.dataset.motion = s.motion; root.dataset.holo = ['ice', 'amber'].includes(s.holo) ? s.holo : 'silver'; /* anciennes valeurs (turquoise, blanc) → argent */ root.dataset.tele = s.hudTelemetry ? '1' : '0'; root.style.setProperty('--fs', s.fontScale);
   wave?.setIntensity(s.waveIntensity); wave?.setReduced(s.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches);
 }

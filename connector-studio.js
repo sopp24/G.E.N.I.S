@@ -21,7 +21,7 @@ export default {
   id: 'studio', name: 'Atelier', icon: 'cube', category: 'Création', agent: 'studio', auth: { type: 'none' }, status: 'ready',
   limits: ['Rendu 3D : nécessite WebGL (presque tous les navigateurs récents).', 'Fichiers 3D : GLB, glTF autonome, OBJ, STL ; 60 Mo et 3 millions de triangles maximum ; lus localement, jamais envoyés.', 'Les fenêtres affichent des contenus locaux : elles n’agissent sur aucun service extérieur.'],
   capabilities: {
-    model_preset: { label: 'Modèle 3D', progress: 'Rendu du modèle…', description: `Affiche un modèle 3D prêt à l’emploi dans une fenêtre holographique interactive. Modèles : ${Object.entries(PRESETS).map(([k, v]) => `${k} (${v.label})`).join(', ')}.`, level: 1,
+    model_preset: { label: 'Modèle 3D', progress: 'Rendu du modèle…', description: `Affiche un modèle 3D prêt à l’emploi dans une fenêtre 3D interactive (rendu ferrofluide par défaut). Modèles : ${Object.entries(PRESETS).map(([k, v]) => `${k} (${v.label})`).join(', ')}.`, level: 1,
       params: { preset: { type: 'string', enum: Object.keys(PRESETS) }, title: { type: 'string', maxLength: 80 }, mode: { type: 'string', enum: ['holo', 'solid', 'wire'] } }, required: ['preset'],
       run: async ({ preset, title, mode }) => { const r = await show('model3d', title || PRESETS[preset].label, { preset, mode }); return r.error || { ...ok(`Rendu terminé : ${PRESETS[preset].label}.`, { window: r.w.id, preset }), brief: true }; } },
     model_scene: { label: 'Modélisation 3D', progress: 'Construction du modèle…', description: `Construit et affiche un modèle 3D sur mesure (objet, machine, bâtiment, molécule, schéma spatial…) à partir de primitives. ${OBJ_DOC}`, level: 1,
@@ -38,7 +38,7 @@ export default {
         let v; try { v = validateScene({ title: title || `z = ${cleanExpr(expression, ['x', 'y'])}`, objects: [{ shape: 'surface', name: 'surface', expression, range: [x_min, x_max, y_min, y_max] }] }); } catch (e) { return fail('BAD_INPUT', e.message); }
         const r = await show('model3d', v.scene.title, { scene: v.scene }); return r.error || ok(`Surface ${v.scene.title} tracée.`, { window: r.w.id });
       } },
-    model_update: { label: 'Modifier le modèle', description: 'Agit sur la visionneuse 3D ouverte : mode (holo, solid, wire), explode 0–1 (vue éclatée), auto_rotate, color (+ target = nom de pièce), add (objets à ajouter, même format que model_scene), remove (nom), zoom (facteur), reset_view, select (nom).', level: 1,
+    model_update: { label: 'Modifier le modèle', description: 'Agit sur la visionneuse 3D ouverte : mode (holo = ferrofluide, solid, wire), explode 0–1 (vue éclatée), auto_rotate, color (+ target = nom de pièce), add (objets à ajouter, même format que model_scene), remove (nom), zoom (facteur), reset_view, select (nom).', level: 1,
       params: { mode: { type: 'string', enum: ['holo', 'solid', 'wire'] }, explode: { type: 'number' }, auto_rotate: { type: 'boolean' }, color: { type: 'string', maxLength: 20 }, target: { type: 'string', maxLength: 60 }, add: { type: 'array', items: { type: 'object' } }, remove: { type: 'string', maxLength: 60 }, zoom: { type: 'number' }, reset_view: { type: 'boolean' }, select: { type: 'string', maxLength: 60 } },
       run: ({ color, ...u }) => {
         const w = lastModelWindow(); if (!w?.inst?.update) return fail('NOT_FOUND', 'Aucun modèle 3D n’est ouvert : demandez d’abord un modèle.');

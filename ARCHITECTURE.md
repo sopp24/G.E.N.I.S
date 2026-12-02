@@ -60,7 +60,7 @@ Niveau 1 lecture · 2 préparation · 3 action (confirmation, configurable par p
 
 ## HUD, fenêtres et Atelier
 
-`hud.js` dessine les anneaux holographiques (SVG statiques, rotation CSS composée par le GPU, alignés sur l'onde grâce à la géométrie que `waveform.js` publie), la télémétrie (mesures réelles toutes les 5 s, en pause si l'onglet est caché), la séquence de démarrage (vraies vérifications) et le diagnostic. `windows.js` est un petit gestionnaire de fenêtres : ouverture animée, déplacement/redimensionnement à la souris, au doigt, au clavier ou au geste, mosaïque/cascade/colonne, corbeille, persistance des contenus sérialisables, mode compact sur téléphone. Chaque type de fenêtre (`atelier.js`) fournit `mount()` et, s'il le souhaite, `serialize`, `update`, `sense` (réactions aux gestes), `beforeClose`.
+`hud.js` affiche la télémétrie (mesures réelles toutes les 5 s, en pause si l'onglet est caché), la séquence de démarrage (vraies vérifications, avec une petite scène ferrofluide) et le diagnostic ; il n'y a plus d'anneaux décoratifs : tout ce qui vit est fait de la matière de l'onde. `windows.js` est un petit gestionnaire de fenêtres : ouverture animée, déplacement/redimensionnement à la souris, au doigt, au clavier ou au geste, mosaïque/cascade/colonne, corbeille, persistance des contenus sérialisables, mode compact sur téléphone. Chaque type de fenêtre (`atelier.js`) fournit `mount()` et, s'il le souhaite, `serialize`, `update`, `sense` (réactions aux gestes), `beforeClose`.
 
 ```
 « modélise une molécule d'eau » ─► nlu-local (hors ligne) ou IA ─► studio_model_preset / studio_model_scene
@@ -82,9 +82,16 @@ caméra (après clic) ─► <video> ─► MediaPipe detectForVideo (≤ 30 i/s
 
 `memory.js` : souvenirs typés (préférence, information, projet, tâche, habitude, lieu, important, style), importance, épinglage, source (utilisateur / appris), quotas (300 souvenirs, 1 200 caractères chacun, 600 messages par conversation). Recherche pondérée (BM25 simplifié, accents ignorés, récence). « Hier », « lundi dernier » → rappel par date. « Comme la dernière fois » → dernières actions réussies (arguments conservés). Les habitudes observées 3 fois sont **proposées**, jamais retenues sans accord (sauf mode « automatique » choisi). Tout est visible, modifiable, supprimable dans le panneau Mémoire.
 
-## Voix et onde
+## Voix et onde (matière ferrofluide)
 
-`tts.js` : `cleanForSpeech` → `planProsody` (rythme, hauteur, pauses selon info / réussite / confirmation / erreur / urgence) → moteur (`browser` ou `gateway`). L'onde (`waveform.js`) reçoit un spectre : réel (AnalyserNode) pour le micro et la voix neuronale, simulé à partir des événements de mots pour la voix du navigateur (qui n'expose pas son audio). États : veille, écoute, compréhension, réflexion, réponse, erreur, confirmation ; le micro coupé est visuellement distinct (forme plus petite et atténuée, pastille « Micro coupé ») et le flux audio est réellement fermé.
+`tts.js` : `cleanForSpeech` → `planProsody` (rythme, hauteur, pauses selon info / réussite / confirmation / erreur / urgence) → moteur (`browser` ou `gateway`). L'onde reçoit un spectre : réel (AnalyserNode) pour le micro et la voix neuronale, simulé à partir des événements de mots pour la voix du navigateur (qui n'expose pas son audio).
+
+L'onde est séparée en deux :
+
+- `waveform.js` — **simulation**, sans dépendance au rendu (testée sous Node) : contour du cœur en ressorts amortis piloté par le spectre ; 16 gouttelettes et leurs filaments, dont la disposition dépend de l'état (veille : orbite ; écoute/réponse : égaliseur ; compréhension : absorption ; réflexion : réseau neuronal ; confirmation : anneau liquide ; erreur : dispersion). `setTask(id, status)` relie le réseau aux événements `step` de l'exécuteur : une action en cours allume un nœud, son résultat revient au cœur.
+- `ferrofluid.js` — **rendu WebGL2** : un triangle plein écran, champ de distance « liquide » (cœur + pics de Rosensweig, gouttes, ponts qui s'amincissent, perles-impulsions) fusionné par union douce, éclairage de métal liquide, limaille et ondes de surface. Si WebGL2 manque ou refuse le shader, `waveform.js` dessine la même chorégraphie en Canvas 2D.
+
+États : veille, écoute, compréhension, réflexion, réponse, erreur, confirmation ; le micro coupé est visuellement distinct (matière plus petite et atténuée, pastille « Micro coupé ») et le flux audio est réellement fermé. La couleur (glace, ambre, corail) ne teinte que les reflets, pour signaler un état.
 
 ## Multitâche
 
@@ -92,7 +99,7 @@ caméra (après clic) ─► <video> ─► MediaPipe detectForVideo (≤ 30 i/s
 
 ## Performance
 
-Une seule animation canvas (ressorts amortis, un `Path2D` par image, qualité adaptative si les images dépassent ~26 ms, pause si l'onglet est masqué, réduction automatique avec « animations réduites »), modules préchargés (`modulepreload`), bibliothèques lourdes (PDF, Office, OCR) chargées à la demande, aucune dépendance.
+Une seule animation (shader WebGL2 évalué à résolution plafonnée — 1,5× au plus, 0,75× en mode économe —, zone de calcul bornée autour de la matière ; repli Canvas 2D), qualité adaptative si les images dépassent ~26 ms, pause si l'onglet est masqué, réduction automatique avec « animations réduites »), modules préchargés (`modulepreload`), bibliothèques lourdes (PDF, Office, OCR) chargées à la demande, aucune dépendance.
 
 ## Évolutions prévues (l'architecture ne les bloque pas)
 
