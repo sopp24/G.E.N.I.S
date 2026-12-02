@@ -53,18 +53,35 @@ function bootOverlay() {
   document.body.append(el);
   return { set(k, st, txt) { steps[k].dataset.s = st; if (txt) steps[k].lastChild.textContent = txt; }, progress(p) { pct.textContent = p == null ? '' : `${Math.round(p * 100)} %`; }, close() { el.classList.add('out'); setTimeout(() => el.remove(), 360); } };
 }
-async function fetchBytes(url, onProgress) {
-  const r = await fetch(url); if (!r.ok) throw new Error(`Fichier ${url.split('/').pop()} introuvable (${r.status}).`);
-  const total = +r.headers.get('content-length') || 0; if (!r.body || !total) return new Uint8Array(await r.arrayBuffer());
-  const out = new Uint8Array(total), rd = r.body.getReader(); let n = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length > out.length) return new Uint8Array(await new Response(new Blob([out.subarray(0, n), value])).arrayBuffer()); out.set(value, n); n += value.length; onProgress?.(n / total); }
-  return n === total ? out : out.subarray(0, n);
+/* Lit tout le flux, quelle que soit la taille annoncée : Content-Length peut être celle de la version compressée (gzip/br),
+   plus petite que les données reçues. L'ancienne version s'arrêtait alors en cours de route et rendait un fichier tronqué. */
+async function fetchBytes(url, onProgress, { reload = false } = {}) {
+  const r = await fetch(url, reload ? { cache: 'reload' } : undefined); if (!r.ok) throw new Error(`Fichier ${url.split('/').pop()} introuvable (${r.status}).`);
+  const total = +r.headers.get('content-length') || 0; if (!r.body) return new Uint8Array(await r.arrayBuffer());
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (total) onProgress?.(Math.min(1, n / total)); }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+/* Le modèle MediaPipe (.task) est une archive zip : on vérifie la présence de sa fin de répertoire (EOCD) avant de le donner au moteur. */
+function isZip(b) {
+  if (!b || b.length < 22) return false;
+  for (let i = b.length - 22, end = Math.max(0, b.length - 65557); i >= end; i--) if (b[i] === 0x50 && b[i + 1] === 0x4b && b[i + 2] === 5 && b[i + 3] === 6) return true;
+  return false;
+}
+/* Copie corrompue (cache du service worker, téléchargement interrompu…) : on la purge et on retélécharge une fois depuis le réseau. */
+async function loadModel(url, onProgress) {
+  const m = await fetchBytes(url, onProgress); if (isZip(m)) return m;
+  console.warn(`[SENSE] modèle de vision invalide (${m.length} octets) : purge du cache et nouveau téléchargement`);
+  try { for (const k of await caches.keys()) if (k.startsWith('genis-')) await (await caches.open(k)).delete(url); } catch {}
+  const again = await fetchBytes(url, onProgress, { reload: true }); if (isZip(again)) return again;
+  throw new Error(`le fichier du modèle (vendor-hand-landmarker.task) reçu est incomplet ou corrompu (${again.length} octets au lieu de 7 819 105). Rechargez la page ; si le problème persiste, vérifiez que ce fichier est bien publié tel quel sur le site.`);
 }
 async function createLandmarker(boot) {
   const { HandLandmarker } = await import('./vendor-mediapipe.js');
   const b = base(), wasm = new URL('vendor-mediapipe.wasm', b).href;
   let p1 = 0, p2 = 0; const prog = () => boot.progress(p1 * 0.65 + p2 * 0.35);
-  const [model] = await Promise.all([fetchBytes(new URL('vendor-hand-landmarker.task', b).href, p => { p2 = p; prog(); }), fetchBytes(wasm, p => { p1 = p; prog(); }).catch(() => null)]); // pré-chargement du moteur (mis en cache), avec progression
+  const [model] = await Promise.all([loadModel(new URL('vendor-hand-landmarker.task', b).href, p => { p2 = p; prog(); }), fetchBytes(wasm, p => { p1 = p; prog(); }).catch(() => null)]); // pré-chargement du moteur (mis en cache), avec progression
   const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 });
   const fileset = { wasmLoaderPath: new URL('vendor-mediapipe-wasm.js', b).href, wasmBinaryPath: wasm };
   S.makeCpu = () => HandLandmarker.createFromOptions(fileset, opts('CPU')); // repli si le GPU s'avère lent (pilote logiciel, carte graphique faible)
