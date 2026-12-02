@@ -52,7 +52,7 @@ export const DEFAULT_SETTINGS = {
   userName: '', defaultCity: '', lang: 'fr-FR',
   voiceEnabled: true, speakReplies: 'voice', ttsEngine: 'auto', voiceName: '', speechRate: 1, speechPitch: 1, volume: 1, emotion: true,
   listenMode: 'conversation', wakeWord: false, micVisualizer: 'auto', voiceConfirm: false,
-  learnHabits: 'ask', accent: 'white', motion: 'full', waveIntensity: 1, fontScale: 1,
+  learnHabits: 'ask', accent: 'white', theme: 'light', motion: 'full', waveIntensity: 1, fontScale: 1,
   soppLanguageUrl: '', soppPharmaUrl: '',
   addressAs: '', addressCustom: '', bootSequence: true, hudTelemetry: true, holo: 'silver', restoreWindows: true,
   senseConsent: 0, senseCalibration: null, senseSmoothing: 5, sensePinch: 5, senseSpeed: 1, senseCursor: true, senseMirror: true, sensePreview: true, senseSwipe: true,

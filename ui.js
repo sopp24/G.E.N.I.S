@@ -29,7 +29,7 @@ export function initUI(callbacks) {
   // la matière se place au-dessus du bloc de texte, quelle que soit sa hauteur (légende, actions en cours, suggestions)
   const narrow = matchMedia('(max-width: 560px)'), ph = () => { $('prompt').placeholder = narrow.matches ? 'Que voulez-vous faire ?' : 'Dites ou écrivez ce que vous voulez faire…'; }; ph(); narrow.addEventListener?.('change', ph);
   const ht = $('heroText'), fitWave = () => { wave.reservePx = ht.offsetHeight ? ht.offsetHeight + 34 : null; }; fitWave(); globalThis.ResizeObserver && new ResizeObserver(fitWave).observe(ht);
-  buildDock(); wireComposer(); wireTopbar(); wireKeys(); wireBus(); applyAppearance(); renderTabs(); renderThread(); setVisual(baseState()); updateBadges(); clock(); setInterval(clock, 30000);
+  buildDock(); syncDock(); wireComposer(); wireTopbar(); wireKeys(); wireBus(); applyAppearance(); renderTabs(); renderThread(); setVisual(baseState()); updateBadges(); clock(); setInterval(clock, 30000);
 }
 export const setSources = s => Object.assign(S.sources, s);
 export const baseState = () => (S.mic ? 'listening' : 'idle');
@@ -159,7 +159,8 @@ export function openPlayer(c) {
 export function closePlayer() { $('mediaFrame').removeAttribute('src'); $('media').hidden = true; }
 
 /* ---------- Composer ---------- */
-const updateSend = () => { $('sendBtn').disabled = !S.busy && !$('prompt').value.trim() && !S.attachments.length; };
+/** Un seul bouton principal à la fois : micro quand le champ est vide, envoi dès qu'il y a du texte ou une pièce jointe, arrêt pendant une action. */
+const updateSend = () => { const has = !!$('prompt').value.trim() || S.attachments.length > 0; $('sendBtn').disabled = !S.busy && !has; $('composer').dataset.mode = S.busy ? 'busy' : has ? 'text' : 'voice'; };
 export function addAttachment(a) { S.attachments.push(a); renderAttachments(); }
 export const getAttachments = () => S.attachments.slice();
 export function clearAttachments() { S.attachments = []; renderAttachments(); }
@@ -210,7 +211,12 @@ function wireBus() {
   bus.on('settings', applyAppearance); bus.on('sense', setSense);
   for (const ev of new Set(Object.values(PANEL_EVENTS).flat())) bus.on(ev, e => { if (S.panel && (PANEL_EVENTS[S.panel] || []).includes(ev)) scheduleRefresh(); });
 }
+const darkMq = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+/** Thème effectif : clair (défaut), sombre, ou automatique (réglage de l'appareil). */
+export const themeOf = (s = getSettings()) => (s.theme === 'dark' || (s.theme === 'auto' && darkMq?.matches) ? 'dark' : 'light');
 export function applyAppearance(s = getSettings()) {
-  const root = document.documentElement; root.dataset.accent = s.accent; root.dataset.motion = s.motion; root.dataset.holo = ['ice', 'amber'].includes(s.holo) ? s.holo : 'silver'; /* anciennes valeurs (turquoise, blanc) → argent */ root.dataset.tele = s.hudTelemetry ? '1' : '0'; root.style.setProperty('--fs', s.fontScale);
+  const root = document.documentElement, theme = themeOf(s); root.dataset.theme = theme; wave?.setTheme?.(theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#eef0f3' : '#050607'); document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
+  if (!applyAppearance.wired) { applyAppearance.wired = true; darkMq?.addEventListener?.('change', () => applyAppearance()); } root.dataset.accent = s.accent; root.dataset.motion = s.motion; root.dataset.holo = ['ice', 'amber'].includes(s.holo) ? s.holo : 'silver'; /* anciennes valeurs (turquoise, blanc) → argent */ root.dataset.tele = s.hudTelemetry ? '1' : '0'; root.style.setProperty('--fs', s.fontScale);
   wave?.setIntensity(s.waveIntensity); wave?.setReduced(s.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches);
 }

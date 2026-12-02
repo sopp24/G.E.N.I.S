@@ -62,6 +62,10 @@ Niveau 1 lecture · 2 préparation · 3 action (confirmation, configurable par p
 
 Une grille CSS unique (`styles.css`, section « MISE EN PAGE ») : barre supérieure · navigation · scène. Sur ordinateur, la navigation est un rail vertical et la scène un panneau encadré dont la grille interne place la matière, la barre de commande et la conversation (colonne de droite). Sous 900 px, la navigation passe en barre d'onglets ; sous 560 px, les onglets secondaires se regroupent derrière « Plus ». La télémétrie dépend de la taille de la scène (requête de conteneur), pas de celle de la fenêtre. La matière se place au-dessus du bloc de texte grâce à `wave.reservePx`, mesuré en continu (`ResizeObserver`) : elle ne recouvre jamais la légende, quelle que soit sa hauteur.
 
+## Thèmes
+
+Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`, `--panel-rgb`, `--shadow-rgb`…). Le thème sombre définit les valeurs de base ; `:root[data-theme=light]` (fin de `styles.css`) les redéfinit. `ui.applyAppearance` résout le réglage (`light` par défaut, `dark`, `auto` = `prefers-color-scheme`) et le transmet à l'onde (`wave.setTheme`) : le shader passe ses effets de lumière à encre (`uLight`) et reflète un studio adapté au fond. Les graphiques (`plotter.js`) lisent le thème à chaque tracé.
+
 ## HUD, fenêtres et Atelier
 
 `hud.js` affiche la télémétrie (mesures réelles toutes les 5 s, en pause si l'onglet est caché), la séquence de démarrage (vraies vérifications, avec une petite scène ferrofluide) et le diagnostic ; il n'y a plus d'anneaux décoratifs : tout ce qui vit est fait de la matière de l'onde. `windows.js` est un petit gestionnaire de fenêtres : ouverture animée, déplacement/redimensionnement à la souris, au doigt, au clavier ou au geste, mosaïque/cascade/colonne, corbeille, persistance des contenus sérialisables, mode compact sur téléphone. Chaque type de fenêtre (`atelier.js`) fournit `mount()` et, s'il le souhaite, `serialize`, `update`, `sense` (réactions aux gestes), `beforeClose`.

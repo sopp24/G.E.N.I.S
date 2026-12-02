@@ -20,6 +20,8 @@ const $ = s => w.document.querySelector(s), $$ = s => [...w.document.querySelect
 const until = async (fn, label, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch {} await wait(25); } assert.fail('délai dépassé : ' + label); };
 await import('./app.js');
 await until(() => $$('#dock .dock-item').length === 9 && $$('#spaceTabs .tab').length >= 2, 'démarrage de l’interface');
+assert.equal(w.document.documentElement.dataset.theme, 'light', 'thème clair par défaut'); assert.equal($('#composer').dataset.mode, 'voice', 'champ vide : le micro est l’action principale');
+$('#prompt').value = 'Bonjour'; $('#prompt').dispatchEvent(new w.Event('input')); assert.equal($('#composer').dataset.mode, 'text', 'texte saisi : l’envoi devient l’action principale'); $('#prompt').value = ''; $('#prompt').dispatchEvent(new w.Event('input'));
 assert.equal($('.brand').textContent, 'G.E.N.I.S'); assert.equal(w.document.title, 'G.E.N.I.S'); assert.ok($('.sopp-home-float'), 'le raccourci SOPP Agents est conservé');
 assert.equal($('#micChip').textContent, 'Micro coupé'); assert.match($('#stateLabel').textContent, /En veille/); assert.equal($('#app').dataset.mic, 'off');
 // 1. une commande locale de bout en bout : saisie → orchestrateur → exécuteur → minuteur réel → légende, fil et rail d'actions
