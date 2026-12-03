@@ -2,15 +2,15 @@
    Chaque résultat est VÉRIFIÉ : une fenêtre annoncée comme ouverte existe réellement dans l'interface, sinon l'outil échoue et le dit. */
 import { ok, fail } from './connectors.js';
 import { PRESETS, validateScene, validatePlot, compileExpr, cleanExpr, parseColor, EXPR_HELP } from './model-spec.js';
-import { available, openWindow, getWindow, listWindows, closeWindow, closeAll, arrange } from './windows.js';
+import { available, openWindow, getWindow, listWindows, closeWindow, closeAll, arrange, setWindowMaximized } from './windows.js';
 import { lastModelWindow } from './atelier.js';
 import { collectDiagnostics, summarize } from './hud.js';
 import { addFindings, getReport, SEVERITIES } from './findings.js';
 
 const NO_UI = () => fail('UNSUPPORTED', 'L’affichage des fenêtres n’est pas disponible dans ce contexte.');
-async function show(kind, title, props) {
+async function show(kind, title, props, { max = false } = {}) {
   if (!available()) return { error: NO_UI() };
-  let w; try { w = await openWindow({ kind, title, props }); } catch (e) { return { error: fail('FAILED', e.message || 'Ouverture impossible.') }; }
+  let w; try { w = await openWindow({ kind, title, props, max }); } catch (e) { return { error: fail('FAILED', e.message || 'Ouverture impossible.') }; }
   if (!getWindow(w.id)) return { error: fail('FAILED', 'La fenêtre ne s’est pas ouverte.') };
   if (w.error) { closeWindow(w.id, { silent: true }); return { error: fail('FAILED', w.error) }; }
   return { w };
@@ -24,21 +24,21 @@ export default {
   limits: ['Rendu 3D : nécessite WebGL (presque tous les navigateurs récents).', 'Fichiers 3D : GLB, glTF autonome, OBJ, STL ; 60 Mo et 3 millions de triangles maximum ; lus localement, jamais envoyés.', 'Les fenêtres affichent des contenus locaux : elles n’agissent sur aucun service extérieur.'],
   capabilities: {
     model_preset: { label: 'Modèle 3D', progress: 'Rendu du modèle…', description: `Affiche un modèle 3D prêt à l’emploi dans une fenêtre 3D interactive (rendu ferrofluide par défaut). Modèles : ${Object.entries(PRESETS).map(([k, v]) => `${k} (${v.label})`).join(', ')}.`, level: 1,
-      params: { preset: { type: 'string', enum: Object.keys(PRESETS) }, title: { type: 'string', maxLength: 80 }, mode: { type: 'string', enum: ['holo', 'solid', 'wire'] } }, required: ['preset'],
-      run: async ({ preset, title, mode }) => { const r = await show('model3d', title || PRESETS[preset].label, { preset, mode }); return r.error || { ...ok(`Rendu terminé : ${PRESETS[preset].label}.`, { window: r.w.id, preset }), brief: true }; } },
+      params: { preset: { type: 'string', enum: Object.keys(PRESETS) }, title: { type: 'string', maxLength: 80 }, mode: { type: 'string', enum: ['holo', 'solid', 'wire'] }, max: { type: 'boolean', description: 'Ouvrir en plein écran avec la transition circulaire.' } }, required: ['preset'],
+      run: async ({ preset, title, mode, max }) => { const r = await show('model3d', title || PRESETS[preset].label, { preset, mode }, { max: !!max }); return r.error || { ...ok(`Rendu terminé : ${PRESETS[preset].label}.`, { window: r.w.id, preset }), brief: true }; } },
     model_scene: { label: 'Modélisation 3D', progress: 'Construction du modèle…', description: `Construit et affiche un modèle 3D sur mesure (objet, machine, bâtiment, molécule, schéma spatial…) à partir de primitives. ${OBJ_DOC}`, level: 1,
-      params: { title: { type: 'string', maxLength: 80 }, objects: { type: 'array', items: { type: 'object' }, description: OBJ_DOC }, camera: { type: 'object', description: '{ position [x,y,z], target [x,y,z] } facultatif.' }, units: { type: 'string', maxLength: 16 }, notes: { type: 'string', maxLength: 400 }, mode: { type: 'string', enum: ['holo', 'solid', 'wire'] } }, required: ['objects'],
-      run: async ({ title, objects, camera, units, notes, mode }) => {
+      params: { title: { type: 'string', maxLength: 80 }, objects: { type: 'array', items: { type: 'object' }, description: OBJ_DOC }, camera: { type: 'object', description: '{ position [x,y,z], target [x,y,z] } facultatif.' }, units: { type: 'string', maxLength: 16 }, notes: { type: 'string', maxLength: 400 }, mode: { type: 'string', enum: ['holo', 'solid', 'wire'] }, max: { type: 'boolean', description: 'Ouvrir en plein écran avec la transition circulaire.' } }, required: ['objects'],
+      run: async ({ title, objects, camera, units, notes, mode, max }) => {
         let v; try { v = validateScene({ title, objects, camera, units, notes }); } catch (e) { return fail('BAD_INPUT', e.message); }
-        const r = await show('model3d', v.scene.title, { scene: v.scene, mode }); if (r.error) return r.error;
+        const r = await show('model3d', v.scene.title, { scene: v.scene, mode }, { max: !!max }); if (r.error) return r.error;
         return ok(`Modèle « ${v.scene.title} » assemblé : ${v.scene.objects.length} pièce${v.scene.objects.length > 1 ? 's' : ''}. Vue éclatée et sélection des pièces disponibles.${v.warnings.length ? ' ' + v.warnings.slice(0, 3).join(' ') : ''}`, { window: r.w.id, parts: v.scene.objects.length, warnings: v.warnings });
       } },
     model_surface: { label: 'Surface 3D', progress: 'Calcul de la surface…', description: `Trace en 3D la surface z = f(x, y). ${EXPR_HELP}`, level: 1,
-      params: { expression: { type: 'string', maxLength: 200 }, x_min: { type: 'number' }, x_max: { type: 'number' }, y_min: { type: 'number' }, y_max: { type: 'number' }, title: { type: 'string', maxLength: 80 } }, required: ['expression'],
-      run: async ({ expression, x_min = -3, x_max = 3, y_min = -3, y_max = 3, title }) => {
+      params: { expression: { type: 'string', maxLength: 200 }, x_min: { type: 'number' }, x_max: { type: 'number' }, y_min: { type: 'number' }, y_max: { type: 'number' }, title: { type: 'string', maxLength: 80 }, max: { type: 'boolean', description: 'Ouvrir en plein écran avec la transition circulaire.' } }, required: ['expression'],
+      run: async ({ expression, x_min = -3, x_max = 3, y_min = -3, y_max = 3, title, max }) => {
         try { compileExpr(expression, ['x', 'y']); } catch (e) { return fail('BAD_INPUT', e.message); }
         let v; try { v = validateScene({ title: title || `z = ${cleanExpr(expression, ['x', 'y'])}`, objects: [{ shape: 'surface', name: 'surface', expression, range: [x_min, x_max, y_min, y_max] }] }); } catch (e) { return fail('BAD_INPUT', e.message); }
-        const r = await show('model3d', v.scene.title, { scene: v.scene }); return r.error || ok(`Surface ${v.scene.title} tracée.`, { window: r.w.id });
+        const r = await show('model3d', v.scene.title, { scene: v.scene }, { max: !!max }); return r.error || ok(`Surface ${v.scene.title} tracée.`, { window: r.w.id });
       } },
     model_update: { label: 'Modifier le modèle', description: `Agit sur la visionneuse 3D ouverte. ÉDITION : edits (déplacer, pivoter, redimensionner, colorer, renommer, dupliquer, supprimer, ajouter des pièces), undo / redo (nombre de pas). Vue : mode (holo = ferrofluide ou hologramme selon le thème, solid, wire), explode 0–1 (vue éclatée), auto_rotate, zoom (facteur), reset_view, select (nom). Raccourcis : color (+ target = nom de pièce), add (objets, même format que model_scene), remove (nom). ${EDIT_DOC}`, level: 1,
       params: { edits: { type: 'array', items: { type: 'object' }, description: EDIT_DOC }, undo: { type: 'number', description: 'Nombre de modifications à annuler.' }, redo: { type: 'number' }, mode: { type: 'string', enum: ['holo', 'solid', 'wire'] }, explode: { type: 'number' }, auto_rotate: { type: 'boolean' }, color: { type: 'string', maxLength: 20 }, target: { type: 'string', maxLength: 60 }, add: { type: 'array', items: { type: 'object' } }, remove: { type: 'string', maxLength: 60 }, zoom: { type: 'number' }, reset_view: { type: 'boolean' }, select: { type: 'string', maxLength: 60 } },
@@ -49,10 +49,10 @@ export default {
         return done.length ? { ...ok(`Modèle mis à jour : ${done.join(', ')}.`, { window: w.id, info: w.inst.info?.() }), brief: true } : fail('BAD_INPUT', 'Aucune modification reconnue.');
       } },
     plot: { label: 'Graphique', progress: 'Tracé du graphique…', description: `Trace des fonctions y = f(x) et/ou des séries de points dans une fenêtre interactive (zoom, déplacement, lecture des valeurs). ${EXPR_HELP}`, level: 1,
-      params: { functions: { type: 'array', items: { type: 'string' }, description: 'Ex. ["sin(x)", "x^2/4"].' }, expression: { type: 'string', maxLength: 200 }, series: { type: 'array', items: { type: 'object' }, description: '[{ name, points: [[x, y], …] }] ; 6 séries, 5 000 points maximum.' }, x_min: { type: 'number' }, x_max: { type: 'number' }, kind: { type: 'string', enum: ['line', 'scatter', 'bar'] }, title: { type: 'string', maxLength: 80 }, x_label: { type: 'string' }, y_label: { type: 'string' } },
+      params: { functions: { type: 'array', items: { type: 'string' }, description: 'Ex. ["sin(x)", "x^2/4"].' }, expression: { type: 'string', maxLength: 200 }, series: { type: 'array', items: { type: 'object' }, description: '[{ name, points: [[x, y], …] }] ; 6 séries, 5 000 points maximum.' }, x_min: { type: 'number' }, x_max: { type: 'number' }, kind: { type: 'string', enum: ['line', 'scatter', 'bar'] }, title: { type: 'string', maxLength: 80 }, x_label: { type: 'string' }, y_label: { type: 'string' }, max: { type: 'boolean', description: 'Ouvrir en plein écran avec la transition circulaire.' } },
       run: async args => {
         let spec; try { spec = validatePlot(args); } catch (e) { return fail('BAD_INPUT', e.message); }
-        const r = await show('plot', spec.title, args); return r.error || { ...ok(`Tracé terminé : ${spec.title}.`, { window: r.w.id }), brief: true };
+        const r = await show('plot', spec.title, args, { max: !!args.max }); return r.error || { ...ok(`Tracé terminé : ${spec.title}.`, { window: r.w.id }), brief: true };
       } },
     model_inspect: { label: 'Mesurer le modèle', progress: 'Mesure du modèle…', description: 'Mesure réellement le modèle 3D ouvert (boîtes englobantes de chaque pièce) : dimensions, nombre de triangles, chevauchements, pièces isolées ou minuscules, noms en double. Renvoie des constats chiffrés ; report = true les ajoute au rapport « Constats ». À utiliser avant d’affirmer quoi que ce soit sur le modèle.', level: 1,
       params: { report: { type: 'boolean', description: 'Ajouter les constats automatiques au rapport.' } },
@@ -71,11 +71,32 @@ export default {
       } },
     report_open: { label: 'Ouvrir le rapport', description: 'Ouvre la fenêtre « Constats » (le rapport de l’utilisateur) et renvoie le nombre de constats par gravité.', level: 1, params: {},
       run: async () => { const s = await show('report', 'Constats', {}); if (s.error) return s.error; const r = getReport(); return { ...ok(`Rapport « ${r.title} » ouvert : ${r.items.length} constat${r.items.length > 1 ? 's' : ''}.`, { window: s.w.id, count: r.items.length, titles: r.items.slice(-10).map(x => x.title) }), brief: true }; } },
-    window_open: { label: 'Ouvrir une fenêtre', description: 'Ouvre une fenêtre holographique : note (texte libre, enregistré sur l’appareil), diagnostics (état réel du système), launcher (Atelier : modèles, fichiers 3D, graphiques), report (constats). Pour une page web : web_open_page.', level: 1,
-      params: { kind: { type: 'string', enum: ['note', 'diagnostics', 'launcher', 'report'] }, title: { type: 'string', maxLength: 80 }, text: { type: 'string', maxLength: 20000 } }, required: ['kind'],
-      run: async ({ kind, title, text }) => { const r = await show(kind, title || { note: 'Note', diagnostics: 'Diagnostic système', launcher: 'Atelier', report: 'Constats' }[kind], kind === 'note' ? { text: text || '' } : {}); return r.error || { ...ok(`Fenêtre « ${r.w.title} » ouverte.`, { window: r.w.id }), brief: true }; } },
+    window_open: { label: 'Ouvrir une fenêtre', description: 'Ouvre une fenêtre holographique : note (texte libre), diagnostics, launcher (Atelier), report (constats), ou card (carte de résultat déjà obtenue, par exemple météo). Le paramètre max ouvre directement en plein écran avec l’animation d’entrée dans l’orbe. Pour une page web : web_open_page.', level: 1,
+      params: { kind: { type: 'string', enum: ['note', 'diagnostics', 'launcher', 'report', 'card'] }, title: { type: 'string', maxLength: 80 }, text: { type: 'string', maxLength: 20000 }, card: { type: 'object', description: 'Objet de carte de résultat déjà obtenu (par ex. { type: "weather", place, current, days }). Requis pour kind=card.' }, max: { type: 'boolean', description: 'Ouvrir directement en plein écran avec la transition circulaire.' } }, required: ['kind'],
+      run: async ({ kind, title, text, card, max }) => {
+        if (kind === 'card' && (!card || typeof card !== 'object' || Array.isArray(card))) return fail('BAD_INPUT', 'Fournissez les données d’une carte de résultat pour kind=card.');
+        const props = kind === 'note' ? { text: text || '' } : kind === 'card' ? { card } : {};
+        const fallback = kind === 'note' ? 'Note' : kind === 'diagnostics' ? 'Diagnostic système' : kind === 'launcher' ? 'Atelier' : kind === 'report' ? 'Constats' : card?.place ? `Météo — ${card.place}` : card?.title || 'Résultat';
+        const r = await show(kind, title || fallback, props, { max: !!max });
+        return r.error || { ...ok(`Fenêtre « ${r.w.title} » ouverte${max ? ' en plein écran' : ''}.`, { window: r.w.id, maximized: !!max }), brief: true };
+      } },
     window_list: { label: 'Fenêtres ouvertes', description: 'Liste les fenêtres holographiques ouvertes.', level: 1, params: {},
       run: () => { const l = listWindows(); return ok(l.length ? `${l.length} fenêtre(s) : ${l.map(w => w.title).join(', ')}.` : 'Aucune fenêtre ouverte.', { windows: l }); } },
+    window_maximize: { label: 'Mettre une fenêtre en plein écran', description: 'Agrandit une fenêtre déjà ouverte avec la transition circulaire qui donne l’impression d’entrer dans l’orbe. Peut aussi restaurer la fenêtre si maximized=false. Cible par id, titre, kind ou fenêtre au premier plan.', level: 1,
+      params: { id: { type: 'string' }, title: { type: 'string', maxLength: 80 }, kind: { type: 'string' }, focused: { type: 'boolean' }, maximized: { type: 'boolean', description: 'true = plein écran ; false = restaurer la taille précédente (true par défaut).' } },
+      run: ({ id, title, kind, focused, maximized = true } = {}) => {
+        const all = listWindows();
+        let candidates;
+        if (id) candidates = all.filter(w => w.id === id);
+        else if (title) candidates = all.filter(w => w.title.toLocaleLowerCase().includes(title.toLocaleLowerCase()));
+        else if (kind) candidates = all.filter(w => w.kind === kind);
+        else candidates = all.filter(w => w.focused || focused);
+        if (!candidates.length) return fail('NOT_FOUND', 'Aucune fenêtre ouverte ne correspond à cette demande.');
+        if (candidates.length > 1) return fail('BAD_INPUT', 'Plusieurs fenêtres correspondent : précisez son titre exact ou son identifiant.');
+        const w = candidates[0];
+        if (!setWindowMaximized(w.id, maximized)) return fail('FAILED', 'La fenêtre n’a pas pu être agrandie.');
+        return { ...ok(`Fenêtre « ${w.title} » ${maximized ? 'ouverte en plein écran avec la transition circulaire' : 'restaurée'}.`, { window: w.id, maximized: !!maximized }), brief: true };
+      } },
     window_close: { label: 'Fermer des fenêtres', description: 'Ferme une fenêtre (id, focused = celle au premier plan, ou kind : model3d, plot, note, diagnostics, launcher, card, web, report) ou toutes (all).', level: 1,
       params: { id: { type: 'string' }, kind: { type: 'string' }, focused: { type: 'boolean' }, all: { type: 'boolean' } },
       run: ({ id, kind, focused, all }) => {
