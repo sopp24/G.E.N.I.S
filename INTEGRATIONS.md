@@ -23,7 +23,7 @@
 
 ### Modèles 3D du catalogue
 
-Les quatre entrées GLB sont déclarées dans le catalogue de l'interface **Atelier > Modèles** ; leurs fichiers statiques sont rangés séparément dans le dossier technique `models/` à la racine du dépôt. Le chargeur les récupère uniquement à l'ouverture, sur la même origine que l'application, sans connexion IA. Les quatre binaires (`Cerveau.glb`, `ADN.glb`, `Cœur.glb`, `Réacteur ARC.glb`) sont versionnés dans le dépôt. Le nom du dossier technique ne représente pas un emplacement supplémentaire dans l'interface.
+Les quatre entrées GLB sont déclarées dans le catalogue de l'interface **Atelier > Modèles** ; leurs fichiers statiques sont rangés séparément dans le dossier technique `models/` à la racine du dépôt. Le chargeur les récupère uniquement à l'ouverture, sur la même origine que l'application, sans connexion IA. Les quatre binaires (`Cerveau.glb`, `DNA (2).glb`, `Cœur.glb`, `Réacteur ARC.glb`) sont versionnés dans le dépôt. Le nom du dossier technique ne représente pas un emplacement supplémentaire dans l'interface.
 
 ## Configuration requise (via la passerelle)
 
