@@ -91,7 +91,7 @@ Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `mod
 ```
 « modélise une molécule d'eau » / « ouvre le Cerveau » ─► nlu-local (hors ligne) ou IA ─► studio_model_preset / studio_model_scene
      ─► executor (niveau 1, aucune permission) ─► windows.openWindow('model3d') ─► modeler (three.js à la demande)
-     ─► preset procédural : model-spec.presetScene ; preset GLB : model-spec.presetFile ─► models/ (ressources statiques) (chargement à l'ouverture)
+     ─► preset procédural : model-spec.presetScene ; preset GLB : model-spec.presetFile ─► models/ (ressources statiques chargées à l'ouverture)
      ─► vérification : la fenêtre existe et le rendu a démarré, sinon échec dit clairement (ex. pas de WebGL ou GLB manquant)
 ```
 
