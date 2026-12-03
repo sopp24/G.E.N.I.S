@@ -291,8 +291,10 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
   assert.equal(sph.radius, 1); assert.equal(sph.color, '#dfe7ea', 'couleur invalide → couleur par défaut'); assert.deepEqual(cyl.to, [0, 3, 0]);
   assert.throws(() => M.validateScene({ objects: [{ shape: 'virus' }] }), /Aucun objet/); assert.throws(() => M.validateScene('{pas du json'), /JSON/);
   const many = M.validateScene({ objects: Array.from({ length: 900 }, () => ({ shape: 'sphere' })) }); assert.equal(many.scene.objects.length, M.LIMITS.objects); assert.ok(many.warnings[0].includes('300'));
-  for (const { id } of M.presetList()) { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); }
-  assert.equal(M.findPreset("modélise une molécule d'eau"), 'water'); assert.equal(M.findPreset('le système solaire'), 'solar'); assert.equal(M.findPreset('une double hélice'), 'dna'); assert.equal(M.findPreset('mon agenda'), null);
+  for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^Ateliers\/Modèles\/.+\.glb$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
+  assert.equal(M.presetFile('brainHologram'), 'Ateliers/Modèles/Cerveau.glb'); assert.equal(M.presetFile('dnaHologram'), 'Ateliers/Modèles/DNA (2).glb'); assert.equal(M.presetFile('heartHologram'), 'Ateliers/Modèles/Cœur.glb'); assert.equal(M.presetFile('arcReactor'), 'Ateliers/Modèles/Réacteur ARC.glb');
+  assert.throws(() => M.presetScene('brainHologram'), /fichier GLB/);
+  assert.equal(M.findPreset("modélise une molécule d'eau"), 'water'); assert.equal(M.findPreset('le système solaire'), 'solar'); assert.equal(M.findPreset('une double hélice'), 'dna'); assert.equal(M.findPreset('ouvre le Cerveau'), 'brainHologram'); assert.equal(M.findPreset('montre le cœur'), 'heartHologram'); assert.equal(M.findPreset('DNA (2)'), 'dnaHologram'); assert.equal(M.findPreset('Réacteur ARC'), 'arcReactor'); assert.equal(M.findPreset('mon agenda'), null);
   assert.equal(M.parseColor('turquoise'), '#4ff0e2'); assert.equal(M.parseColor('#ABC'), '#aabbcc'); assert.equal(M.parseColor('url(x)'), '');
   const p = M.validatePlot({ functions: ['sin(x)', 'x^2'], x_min: 5, x_max: 1 }); assert.equal(p.xMin, -10, 'domaine inversé → domaine par défaut'); assert.equal(p.functions.length, 2);
   assert.throws(() => M.validatePlot({ functions: ['alert(1)'] })); assert.throws(() => M.validatePlot({}), /au moins une fonction/);
