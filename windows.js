@@ -47,7 +47,7 @@ export async function openWindow({ kind, title, icon: ic, props = {}, id, x, y, 
   if (!layer) throw Object.assign(new Error('Affichage des fenêtres indisponible ici.'), { code: 'UNSUPPORTED' });
   let def = kinds.get(kind); if (!def) throw new Error(`Type de fenêtre inconnu : ${kind}.`);
   if (def.load) { def = { ...def, ...(await def.load()) }; }
-  if (def.singleton) { const ex = [...wins.values()].find(x => x.kind === kind); if (ex) { if (ex.inst?.update) ex.inst.update(props); focusWindow(ex.id); return ex; } }
+  if (def.singleton) { const ex = [...wins.values()].find(x => x.kind === kind); if (ex) { if (ex.inst?.update) ex.inst.update(props); if (max) setWindowMaximized(ex.id, true); else focusWindow(ex.id); return ex; } }
   if (wins.size >= MAX_WINDOWS) { const victim = [...wins.values()].find(x => x.min) || [...wins.values()][0]; closeWindow(victim.id, { silent: true }); }
   const b = bounds(), win = { id: id || uid('win'), kind, title: String(title || def.title || 'Fenêtre').slice(0, 80), icon: ic || def.icon || 'tiles', props, min: false, max: !!max, w: w || Math.min(def.w || 520, b.w - 24), h: hh || Math.min(def.h || 400, b.h - 24) };
   const side = b.w > 1100 ? b.w * 0.56 : (b.w - win.w) / 2; cascade = (cascade + 1) % 6;
@@ -58,16 +58,15 @@ export async function openWindow({ kind, title, icon: ic, props = {}, id, x, y, 
     h('button', { type: 'button', class: 'hwin-btn', 'aria-label': 'Agrandir', title: 'Agrandir / restaurer', onclick: () => toggleMax(win.id) }, h('i', { class: 'g-max' })),
     h('button', { type: 'button', class: 'hwin-btn close', 'aria-label': 'Fermer', title: 'Fermer', onclick: () => requestClose(win.id) }, icon('x')));
   const grip = h('i', { class: 'hwin-resize', 'aria-hidden': 'true' });
-  win.el = h('section', { class: win.max ? 'hwin max hwin-enter-orb' : 'hwin hwin-in', role: 'dialog', 'aria-modal': 'false', 'aria-label': win.title, dataset: { kind, id: win.id } }, h('i', { class: 'hwin-corner tl' }), h('i', { class: 'hwin-corner br' }), bar, body, grip);
+  win.el = h('section', { class: win.max ? 'hwin max' : 'hwin hwin-in', role: 'dialog', 'aria-modal': 'false', 'aria-label': win.title, dataset: { kind, id: win.id } }, h('i', { class: 'hwin-corner tl' }), h('i', { class: 'hwin-corner br' }), bar, body, grip);
   win.titleEl = titleEl; win.meta = meta; win.body = body; wins.set(win.id, win);
   layer.append(win.el); place(win); keepInside(win);
   wireDrag(win, bar, grip);
   win.el.addEventListener('pointerdown', () => focusWindow(win.id), { capture: true });
-  if (win.max) win.orbTimer = setTimeout(() => win.el?.classList.remove('hwin-enter-orb'), 820);
-  else setTimeout(() => win.el.classList.remove('hwin-in'), 420);
   const api = { id: win.id, setTitle: t => { win.title = String(t).slice(0, 80); titleEl.textContent = win.title; win.el.setAttribute('aria-label', win.title); renderTray(); persist(); }, setMeta: t => { meta.textContent = t || ''; }, close: () => closeWindow(win.id), persist, get el() { return win.el; } };
   try { win.inst = (await def.mount(body, props, api)) || {}; }
   catch (e) { body.replaceChildren(h('p', { class: 'hwin-err' }, icon('alert'), e?.message || 'Contenu indisponible.')); win.inst = {}; win.error = e?.message || 'Contenu indisponible.'; }
+  if (win.max) playOrbEntry(win); else setTimeout(() => win.el.classList.remove('hwin-in'), 420);
   if (min) minimizeWindow(win.id); else if (focus) focusWindow(win.id);
   renderTray(); persist(); return win;
 }
@@ -78,7 +77,7 @@ export function focusWindow(id) {
   if (z > 9000) { z = 10; [...wins.values()].sort((a, b) => (+a.el.style.zIndex || 0) - (+b.el.style.zIndex || 0)).forEach(x => { x.el.style.zIndex = String(++z); }); }
   w.el.style.zIndex = String(++z); renderTray();
 }
-export function minimizeWindow(id) { const w = wins.get(id); if (!w) return; w.min = true; w.el.hidden = true; w.el.classList.remove('focused'); w.inst?.pause?.(); const next = [...wins.values()].reverse().find(x => !x.min); if (next) focusWindow(next.id); renderTray(); persist(); }
+export function minimizeWindow(id) { const w = wins.get(id); if (!w) return; clearTimeout(w.orbTimer); w.el.classList.remove('hwin-enter-orb'); w.min = true; w.el.hidden = true; w.el.classList.remove('focused'); w.inst?.pause?.(); const next = [...wins.values()].reverse().find(x => !x.min); if (next) focusWindow(next.id); renderTray(); persist(); }
 export function setWindowMaximized(id, maximized = true) {
   const w = wins.get(id); if (!w) return false;
   const next = !!maximized;
