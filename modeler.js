@@ -322,7 +322,7 @@ export async function mountModel(body, props = {}, api = {}) {
     try {
       const url = new URL(path.split('/').map(encodeURIComponent).join('/'), import.meta.url);
       const response = await fetch(url, { credentials: 'same-origin' });
-      if (!response.ok) throw new Error(`Modèle « ${label} » introuvable dans Ateliers/Modèles (${response.status}).`);
+      if (!response.ok) throw new Error(`Modèle « ${label} » introuvable dans les ressources 3D du dépôt (${response.status}).`);
       const blob = await response.blob();
       if (blob.size > MAX_FILE) throw new Error(`Le modèle « ${label} » dépasse la taille maximale autorisée.`);
       return await loadFile(new File([blob], `${label}.glb`, { type: 'model/gltf-binary' }), label);
