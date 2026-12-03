@@ -29,9 +29,17 @@ export function initUI(callbacks) {
   // la matière se place au-dessus du bloc de texte, quelle que soit sa hauteur (légende, actions en cours, suggestions)
   const narrow = matchMedia('(max-width: 560px)'), ph = () => { $('prompt').placeholder = narrow.matches ? 'Que voulez-vous faire ?' : 'Dites ou écrivez ce que vous voulez faire…'; }; ph(); narrow.addEventListener?.('change', ph);
   const ht = $('heroText'), fitWave = () => { wave.reservePx = ht.offsetHeight ? ht.offsetHeight + 34 : null; }; fitWave(); globalThis.ResizeObserver && new ResizeObserver(fitWave).observe(ht);
-  buildDock(); syncDock(); wireComposer(); wireTopbar(); wireKeys(); wireBus(); applyAppearance(); renderTabs(); renderThread(); setVisual(baseState()); updateBadges(); clock(); setInterval(clock, 30000);
+  buildDock(); syncDock(); wireComposer(); wireTopbar(); wireKeys(); wireBus(); applyAppearance(); renderTabs(); renderThread(); setVisual(baseState()); updateBadges(); clock(); everyMinute(clock);
 }
 export const setSources = s => Object.assign(S.sources, s);
+/** Appelle `fn` à chaque changement de minute (pas toutes les N secondes : l'heure affichée ne retarde jamais) et dès que l'onglet redevient visible
+    (les minuteurs sont ralentis en arrière-plan). Retourne une fonction d'arrêt. */
+export function everyMinute(fn) {
+  let t = 0; const run = () => { try { fn(); } catch (e) { console.error('[G.E.N.I.S] horloge', e); } }, plan = () => { t = setTimeout(() => { run(); plan(); }, 60000 - (Date.now() % 60000) + 40); };
+  const vis = () => { if (!document.hidden) { run(); clearTimeout(t); plan(); } };
+  plan(); document.addEventListener('visibilitychange', vis);
+  return () => { clearTimeout(t); document.removeEventListener('visibilitychange', vis); };
+}
 export const baseState = () => (S.mic ? 'listening' : 'idle');
 export function setVisual(state) {
   if (state) S.state = state; const app = $('app'); app.dataset.state = S.state; $('stateLabel').textContent = LABELS[S.state] || ''; wave.setState(S.state); setHudState(S.state);

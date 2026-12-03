@@ -121,6 +121,13 @@ async function main() {
   if (getSettings().restoreWindows) restoreWindows().catch(e => console.error('[G.E.N.I.S] fenêtres', e));
   handleLaunchParams();
   await runBoot({ gatewayCheck: () => gw }).catch(() => {});
-  if (!interacted && !UI.S.busy) UI.setCaption(greeting(), 'genis');
+  if (!interacted && !UI.S.busy) showGreeting();
+}
+/** La salutation (« Bonjour. Il est 15 h 01… ») reste exacte : elle est recomposée à chaque minute tant qu'elle est encore affichée
+    (si une réponse ou une autre phrase l'a remplacée, on n'y touche pas). */
+let greetingText = '';
+function showGreeting() {
+  greetingText = greeting(); UI.setCaption(greetingText, 'genis');
+  UI.everyMinute(() => { const c = document.getElementById('caption'); if (!greetingText || UI.S.busy || c?.textContent !== greetingText) return; const g = greeting(); if (g !== greetingText) { greetingText = g; UI.setCaption(g, 'genis'); } });
 }
 main().catch(e => { console.error('[G.E.N.I.S] démarrage', e); document.getElementById('boot-error')?.removeAttribute('hidden'); });
