@@ -51,8 +51,9 @@ export default {
     plot: { label: 'Graphique', progress: 'Tracé du graphique…', description: `Trace des fonctions y = f(x) et/ou des séries de points dans une fenêtre interactive (zoom, déplacement, lecture des valeurs). ${EXPR_HELP}`, level: 1,
       params: { functions: { type: 'array', items: { type: 'string' }, description: 'Ex. ["sin(x)", "x^2/4"].' }, expression: { type: 'string', maxLength: 200 }, series: { type: 'array', items: { type: 'object' }, description: '[{ name, points: [[x, y], …] }] ; 6 séries, 5 000 points maximum.' }, x_min: { type: 'number' }, x_max: { type: 'number' }, kind: { type: 'string', enum: ['line', 'scatter', 'bar'] }, title: { type: 'string', maxLength: 80 }, x_label: { type: 'string' }, y_label: { type: 'string' }, max: { type: 'boolean', description: 'Ouvrir en plein écran avec la transition circulaire.' } },
       run: async args => {
-        let spec; try { spec = validatePlot(args); } catch (e) { return fail('BAD_INPUT', e.message); }
-        const r = await show('plot', spec.title, args, { max: !!args.max }); return r.error || { ...ok(`Tracé terminé : ${spec.title}.`, { window: r.w.id }), brief: true };
+        const { max = false, ...plotArgs } = args;
+        let spec; try { spec = validatePlot(plotArgs); } catch (e) { return fail('BAD_INPUT', e.message); }
+        const r = await show('plot', spec.title, plotArgs, { max: !!max }); return r.error || { ...ok(`Tracé terminé : ${spec.title}.`, { window: r.w.id, maximized: !!max }), brief: true };
       } },
     model_inspect: { label: 'Mesurer le modèle', progress: 'Mesure du modèle…', description: 'Mesure réellement le modèle 3D ouvert (boîtes englobantes de chaque pièce) : dimensions, nombre de triangles, chevauchements, pièces isolées ou minuscules, noms en double. Renvoie des constats chiffrés ; report = true les ajoute au rapport « Constats ». À utiliser avant d’affirmer quoi que ce soit sur le modèle.', level: 1,
       params: { report: { type: 'boolean', description: 'Ajouter les constats automatiques au rapport.' } },
