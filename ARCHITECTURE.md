@@ -72,7 +72,7 @@ Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`,
 - **`web-url.js`** (pur) : validation d'adresses (https public, pas d'IP ni de réseau local, même origine signalée). **`web-read.js`** : lecture de texte (Wikipédia en direct par l'API, le reste par `gateway.page` → route `/proxy/page` du Worker, qui extrait le texte sans DOM et revalide chaque redirection). **`webview.js`** : fenêtre (iframe `sandbox` ou mode lecture). **`connector-web.js`** : `web_open_page` (permission `web.open`), `web_read_page` (permission `web.read`, *Demander*).
 - **`findings.js`** : rapport local borné (200 constats), textes nettoyés, sources validées, export Markdown. **`report.js`** : la fenêtre. Alimenté par l'utilisateur, par `analyze()` du modèle (`studio_model_inspect`) ou par `studio_finding_add`.
 
-### Catalogue de modèles GLB locaux (v4.14)
+### Catalogue de modèles GLB locaux (v4.14.3)
 
 Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `model-spec.js`. Il contient des scènes procédurales ainsi que quatre entrées fichier : **Cerveau**, **ADN**, **Cœur** et **Réacteur ARC**. `presetFile(id)` associe ces entrées aux chemins `models/Cerveau.glb`, `models/DNA (2).glb`, `models/Cœur.glb` et `models/Réacteur ARC.glb`.
 

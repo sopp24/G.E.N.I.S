@@ -312,6 +312,23 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
       assert.ok(gltf.nodes?.length >= 80 && gltf.meshes?.length >= 80, 'Réacteur ARC composé de pièces séparées');
       const centers = gltf.meshes.map(mesh => { const a = gltf.accessors[mesh.primitives[0].attributes.POSITION]; return (a.min[2] + a.max[2]) / 2; });
       assert.ok(Math.max(...centers) - Math.min(...centers) > 1.8, 'les couches du Réacteur ARC sont séparées sur l’axe de montage');
+      const binStart = 20 + bin.readUInt32LE(12) + 8;
+      const readVec = (accessor, index) => {
+        const view = gltf.bufferViews[accessor.bufferView], stride = view.byteStride || 12, off = binStart + (view.byteOffset || 0) + (accessor.byteOffset || 0) + index * stride;
+        return [bin.readFloatLE(off), bin.readFloatLE(off + 4), bin.readFloatLE(off + 8)];
+      };
+      let inverted = 0, oriented = 0;
+      for (const mesh of gltf.meshes) {
+        const prim = mesh.primitives[0], pos = gltf.accessors[prim.attributes.POSITION], nor = gltf.accessors[prim.attributes.NORMAL], idx = gltf.accessors[prim.indices], iv = gltf.bufferViews[idx.bufferView], is = iv.byteStride || 2, io = binStart + (iv.byteOffset || 0) + (idx.byteOffset || 0);
+        for (let k = 0; k + 2 < idx.count; k += 3) {
+          const ids = [0, 1, 2].map(j => bin.readUInt16LE(io + (k + j) * is)), p = ids.map(n => readVec(pos, n)), v = ids.map(n => readVec(nor, n));
+          const a = p[1].map((x, j) => x - p[0][j]), b = p[2].map((x, j) => x - p[0][j]), cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], normal = [0, 1, 2].map(j => v[0][j] + v[1][j] + v[2][j]), dot = cross.reduce((sum, x, j) => sum + x * normal[j], 0);
+          if (cross.reduce((sum, x) => sum + x * x, 0) < 1e-14) continue;
+          oriented++; if (dot < -1e-7) inverted++;
+        }
+      }
+      assert.ok(oriented > 20000, 'la majorité des faces du Réacteur ARC est testée');
+      assert.equal(inverted, 0, 'les faces du Réacteur ARC sont orientées dans le sens de leurs normales');
     }
   }
   assert.throws(() => M.presetScene('dna'), /fichier GLB/);
