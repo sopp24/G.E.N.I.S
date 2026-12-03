@@ -438,6 +438,7 @@ test('Curseurs G.E.N.I.S : flèche, main et saisie sur les appareils à pointeur
   assert.match(css, /--genis-cursor-hand:\s*url\("data:image\/svg\+xml,/);
   assert.match(css, /--genis-cursor-text:\s*url\("data:image\/svg\+xml,/);
   assert.match(css, /html, body \{ cursor: var\(--genis-cursor-arrow\); \}/);
+  assert.match(css, /\.trace summary, \.web-links summary/, 'les éléments de détail et les liens de lecture utilisent aussi la main GENIS');
   assert.match(css, /a\[href\], button:not\(:disabled\)[\s\S]*?cursor: var\(--genis-cursor-hand\)/);
   assert.match(css, /textarea, \[contenteditable="true"\][\s\S]*?cursor: var\(--genis-cursor-text\)/);
   assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)/, 'les curseurs personnalisés sont réservés aux appareils avec souris ou pavé tactile');
