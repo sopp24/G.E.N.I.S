@@ -157,7 +157,7 @@ export const PRESETS = {
 };
 /** Retrouve un préréglage à partir d'un mot (« molécule d'eau », « ADN », « système solaire »…). */
 export function findPreset(words) {
-  const t = ` ${norm(words).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const t = ` ${norm(words).replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, ' ').trim()} `;
   let best = null, len = 0;
   for (const [id, p] of Object.entries(PRESETS)) for (const w of [id, ...p.words]) if (t.includes(` ${w} `) && w.length > len) { best = id; len = w.length; }
   return best;
