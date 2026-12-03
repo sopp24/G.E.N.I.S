@@ -606,3 +606,33 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
 .rep-src{display:flex;align-items:center;gap:6px;font-size:.76rem;color:var(--dim)}.rep-src .i{width:1em;height:1em;flex:none}.rep-src .lnk{font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-theme=jarvis] .m3d-edit{border-color:rgba(var(--holo-rgb),.4);border-radius:8px}[data-theme=jarvis] .web-bar{background:linear-gradient(90deg,rgba(var(--holo-rgb),.1),transparent)}[data-theme=jarvis] .rep-sev{font-family:var(--mono)}
 [data-theme=jarvis] .rep-item{border-radius:6px;border-color:rgba(var(--holo-rgb),.25);border-left-color:var(--sev)}
+
+
+/* ---------- Curseurs G.E.N.I.S : flèche, main d'action et outil de saisie ---------- */
+@media (hover:hover) and (pointer:fine) {
+  :root {
+    --genis-cursor-arrow: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2236%22%20viewBox%3D%220%200%2032%2036%22%3E%3Cpath%20d%3D%22M3%202v27l7.2-7%205.2%2011%205.2-2.5-5.2-11H28L3%202Z%22%20fill%3D%22%23071522%22%20stroke%3D%22%239bd7ff%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22m6%207%2015.5%209.5h-8l4.3%209.2%22%20fill%3D%22none%22%20stroke%3D%22%23f2c46d%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%223%22%20cy%3D%222%22%20r%3D%221.6%22%20fill%3D%22%23f2c46d%22%2F%3E%3C%2Fsvg%3E") 3 2, auto;
+    --genis-cursor-hand: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2234%22%20viewBox%3D%220%200%2032%2034%22%3E%3Cpath%20d%3D%22M10.5%2015V7.2a2.3%202.3%200%200%201%204.6%200V15%2010.1a2.2%202.2%200%200%201%204.4%200V16%2012.5a2.1%202.1%200%200%201%204.2%200v5-2a2%202%200%200%201%204%200v5.1c0%205.2-3.5%209-8.5%209h-3.4c-2.4%200-4.1-1-5.6-3L4.9%2021a2.2%202.2%200%200%201%203.3-2.8l2.3%202.3V15Z%22%20fill%3D%22%23071522%22%20stroke%3D%22%239bd7ff%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12.8%207.3v6.8m4.5-3.9v5.2%22%20fill%3D%22none%22%20stroke%3D%22%23f2c46d%22%20stroke-width%3D%221.1%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2212.8%22%20cy%3D%227.2%22%20r%3D%221%22%20fill%3D%22%23f2c46d%22%2F%3E%3C%2Fsvg%3E") 12 7, pointer;
+    --genis-cursor-text: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2230%22%20viewBox%3D%220%200%2024%2030%22%3E%3Cpath%20d%3D%22M12%203v24M5%203h14M5%2027h14%22%20fill%3D%22none%22%20stroke%3D%22%23071522%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%203v24M5%203h14M5%2027h14%22%20fill%3D%22none%22%20stroke%3D%22%239bd7ff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%208v14%22%20fill%3D%22none%22%20stroke%3D%22%23f2c46d%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%223%22%20r%3D%221.6%22%20fill%3D%22%23f2c46d%22%2F%3E%3C%2Fsvg%3E") 12 15, text;
+  }
+  html, body { cursor: var(--genis-cursor-arrow); }
+  a[href], button:not(:disabled), [role="button"], [role="tab"], [role="switch"], summary,
+  label[for], label:has(input), input[type="checkbox"], input[type="radio"], select,
+  .icon-btn, .chip-btn, .chip, .dock-item, .tab, .tile, .space-card.new,
+  .lnk, .wchip, .hwin-btn, .m3d-btn, .sk-key, .hero canvas {
+    cursor: var(--genis-cursor-hand);
+  }
+  input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea, [contenteditable="true"], [role="textbox"], .web-addr {
+    cursor: var(--genis-cursor-text);
+  }
+  input[type="range"] { cursor: var(--genis-cursor-hand); }
+  .hwin-bar { cursor: grab; }
+  .windows-layer.moving .hwin-bar { cursor: grabbing; }
+  .hwin-resize { cursor: nwse-resize; }
+  .m3d-stage canvas { cursor: grab; }
+  .m3d-stage.editing canvas { cursor: var(--genis-cursor-arrow); }
+  .plot-cv { cursor: crosshair; }
+  [draggable="true"] { cursor: grab; }
+  :disabled, [aria-disabled="true"] { cursor: not-allowed; }
+}
