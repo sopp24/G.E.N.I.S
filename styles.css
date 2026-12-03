@@ -152,7 +152,22 @@ input[type=range]{width:160px;accent-color:var(--accent)}.acc{border-bottom:1px 
 .m3d-lab{display:flex;align-items:center;gap:6px;font:.66rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}.m3d-range{width:96px}
 .m3d-info{padding:0 12px 8px;font:.66rem var(--mono);letter-spacing:.04em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m3d-pick{position:absolute;left:12px;top:48px;padding:4px 10px;border-radius:8px;background:rgba(var(--panel-rgb),.75);border:1px solid rgba(var(--holo-rgb),.4);font:.7rem var(--mono);color:var(--holo);pointer-events:none}
-.plot-cv{display:block;touch-action:none;cursor:crosshair}.plot-legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 12px 0;font:.68rem var(--mono);color:var(--mist)}.plot-legend i{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle}
+.plot-editor{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-bottom:1px solid rgba(var(--holo-rgb),.14);background:rgba(var(--panel-rgb),.34);flex:none}
+.plot-editor-head{display:flex;align-items:center;gap:10px;font:.6rem var(--mono);letter-spacing:.14em;color:var(--holo)}
+.plot-editor-hint{font:500 .62rem var(--font);letter-spacing:0;color:var(--dim);text-transform:none}
+.plot-expression-list{display:flex;flex-direction:column;gap:5px;min-width:0}
+.plot-expression-row{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.plot-expression-name{flex:none;min-width:24px;color:var(--holo);font:.68rem var(--mono)}
+.plot-expression-input{flex:1 1 150px;min-width:70px;width:100px;height:31px;padding:5px 8px;border:1px solid rgba(var(--holo-rgb),.2);border-radius:7px;background:rgba(var(--field-rgb),.78);color:var(--paper);font:.76rem var(--mono);outline:none}
+.plot-expression-input:focus{border-color:rgba(var(--holo-rgb),.7);box-shadow:0 0 0 2px rgba(var(--holo-rgb),.1)}
+.plot-expression-input[aria-invalid=true]{border-color:var(--coral)}
+.plot-expression-apply,.plot-expression-remove,.plot-add{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:5px 9px;border:1px solid rgba(var(--holo-rgb),.23);border-radius:7px;color:var(--holo);font:.65rem var(--mono);white-space:nowrap}
+.plot-expression-apply:hover,.plot-expression-remove:hover,.plot-add:hover{background:rgba(var(--holo-rgb),.1);border-color:rgba(var(--holo-rgb),.5)}
+.plot-expression-remove{width:30px;padding:5px;color:var(--dim)}
+.plot-expression-apply:disabled,.plot-expression-remove:disabled,.plot-add:disabled{opacity:.35;cursor:not-allowed}
+.plot-expression-error{flex:1 0 100%;padding-left:30px;color:var(--coral);font:.64rem var(--font)}
+.plot-add{align-self:flex-start;border-style:dashed}
+.plot-legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 12px 0;font:.68rem var(--mono);color:var(--mist)}.plot-legend i{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle}
 .note-ta{flex:1;min-height:120px;resize:none;background:transparent;border:0;outline:0;padding:2px;color:var(--paper);font:.92rem/1.55 var(--font)}
 .hwin-body.note{padding:12px 14px}
 .diag{display:flex;flex-direction:column;gap:12px}.diag-sum{font:600 .78rem var(--mono);letter-spacing:.08em;color:var(--holo)}
