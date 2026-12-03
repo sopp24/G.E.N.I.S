@@ -11,12 +11,59 @@ const nice = span => { const p = Math.pow(10, Math.floor(Math.log10(span))), m =
 const fmtN = (v, step = 0) => { if (step && Math.abs(v) < step * 1e-6) v = 0; return (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : +v.toFixed(4)).toString().replace('.', ','); };
 
 export function mountPlot(body, props = {}, api = {}) {
-  const spec = validatePlot(props), fns = spec.functions.map(e => compileExpr(e, ['x']));
+  const spec = validatePlot(props); let fns = spec.functions.map(e => compileExpr(e, ['x']));
   const cv = h('canvas', { class: 'plot-cv', role: 'img', 'aria-label': spec.title }), read = h('p', { class: 'm3d-info', role: 'status' }), legend = h('div', { class: 'plot-legend' });
+  const curveList = h('div', { class: 'plot-expression-list' });
+  const curveEditor = h('section', { class: 'plot-editor', 'aria-label': 'Édition des fonctions' }, h('div', { class: 'plot-editor-head' }, h('span', {}, 'FONCTIONS'), h('span', { class: 'plot-editor-hint' }, 'Modifiez et comparez les courbes')), curveList,
+    h('button', { type: 'button', class: 'plot-add', onclick: addCurve, disabled: spec.functions.length >= 6 }, icon('plus'), ' Ajouter une courbe'));
   const tools = h('div', { class: 'm3d-tools' }, h('button', { type: 'button', class: 'm3d-btn', title: 'Recentrer', 'aria-label': 'Recentrer', onclick: () => { fit(); draw(); } }, icon('search')), h('button', { type: 'button', class: 'm3d-btn', title: 'Capture PNG', 'aria-label': 'Capture PNG', onclick: () => capture() }, icon('download')));
-  [...spec.functions.map(f => `y = ${f}`), ...spec.series.map(s => s.name)].forEach((n, i) => legend.append(h('span', {}, h('i', { style: { background: COLORS[i % COLORS.length] } }), n)));
-  body.classList.add('plot'); body.append(h('div', { class: 'm3d-stage' }, cv), legend, tools, read);
+  body.classList.add('plot'); if (spec.kind === 'line') body.append(curveEditor); body.append(h('div', { class: 'm3d-stage' }, cv), legend, tools, read);
   const x = cv.getContext('2d'), v = { x0: spec.xMin, x1: spec.xMax, y0: -1, y1: 1 }; let W = 300, H = 200, dpr = 1, cross = null;
+  function renderLegend() {
+    legend.replaceChildren();
+    [...spec.functions.map((f, i) => `y${i + 1} = ${f}`), ...spec.series.map(s => s.name)].forEach((n, i) => legend.append(h('span', {}, h('i', { style: { background: COLORS[i % COLORS.length] } }), n)));
+  }
+  function applyExpressions(expressions) {
+    const next = validatePlot({ title: spec.title, functions: expressions, series: spec.series, x_min: spec.xMin, x_max: spec.xMax, kind: spec.kind, x_label: spec.xLabel, y_label: spec.yLabel });
+    spec.functions = next.functions; fns = spec.functions.map(e => compileExpr(e, ['x']));
+    renderCurveEditor(); renderLegend(); fit(); draw(); if (cross) readout(cross.px);
+    api.setMeta?.(spec.functions.length ? `${spec.functions.length} fonction(s)` : `${spec.series.length} série(s)`);
+  }
+  function applyCurve(index, input, error) {
+    const expression = input.value.trim();
+    if (!expression) { error.textContent = 'Saisissez une expression, par exemple cos(x).'; error.hidden = false; input.setAttribute('aria-invalid', 'true'); return; }
+    try {
+      const next = [...spec.functions]; next[index] = expression; applyExpressions(next);
+      toast(`Courbe y${index + 1} actualisée.`, 'info');
+    } catch (e) {
+      error.textContent = e.message || 'Expression invalide.'; error.hidden = false; input.setAttribute('aria-invalid', 'true');
+    }
+  }
+  function removeCurve(index) {
+    if (spec.functions.length <= 1 && !spec.series.length) return toast('Conservez au moins une fonction dans le graphique.', 'info');
+    const next = spec.functions.filter((_, i) => i !== index); applyExpressions(next);
+  }
+  function addCurve() {
+    if (spec.functions.length >= 6) return toast('Six courbes maximum par graphique.', 'info');
+    const next = [...spec.functions, 'cos(x)']; applyExpressions(next);
+    toast('Courbe ajoutée : vous pouvez modifier son expression.', 'info');
+  }
+  function renderCurveEditor() {
+    if (spec.kind !== 'line') return;
+    curveList.replaceChildren();
+    spec.functions.forEach((expression, index) => {
+      const input = h('input', { class: 'plot-expression-input', type: 'text', value: expression, maxlength: '200', spellcheck: false, 'aria-label': `Expression de la courbe y${index + 1}`, placeholder: 'Ex. sin(x) + x/2',
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); applyCurve(index, input, error); } } });
+      const error = h('span', { class: 'plot-expression-error', hidden: true, role: 'status' });
+      const row = h('div', { class: 'plot-expression-row' },
+        h('label', { class: 'plot-expression-name' }, `y${index + 1}`), input,
+        h('button', { type: 'button', class: 'plot-expression-apply', title: 'Appliquer cette expression', onclick: () => applyCurve(index, input, error) }, 'Appliquer'),
+        h('button', { type: 'button', class: 'plot-expression-remove', title: 'Retirer cette courbe', 'aria-label': `Retirer la courbe y${index + 1}`, disabled: spec.functions.length <= 1 && !spec.series.length, onclick: () => removeCurve(index) }, icon('x')),
+        error);
+      curveList.append(row);
+    });
+    const add = curveEditor.querySelector('.plot-add'); if (add) add.disabled = spec.functions.length >= 6;
+  }
   function fit() {
     v.x0 = spec.xMin; v.x1 = spec.xMax; let lo = Infinity, hi = -Infinity;
     for (const f of fns) for (let i = 0; i <= 300; i++) { const y = f(v.x0 + (v.x1 - v.x0) * i / 300); if (Number.isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); } }
@@ -59,13 +106,13 @@ export function mountPlot(body, props = {}, api = {}) {
   const up = e => { pts.delete(e.pointerId); pinch0 = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { cross = null; draw(); });
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
   const ro = globalThis.ResizeObserver ? new ResizeObserver(resize) : null; ro?.observe(cv.parentElement);
-  fit(); requestAnimationFrame(resize); api.setMeta?.(spec.kind === 'bar' ? 'histogramme' : spec.functions.length ? `${spec.functions.length} fonction(s)` : `${spec.series.length} série(s)`);
+  renderCurveEditor(); renderLegend(); fit(); requestAnimationFrame(resize); api.setMeta?.(spec.kind === 'bar' ? 'histogramme' : spec.functions.length ? `${spec.functions.length} fonction(s)` : `${spec.series.length} série(s)`);
   read.textContent = 'Glissez pour déplacer, molette ou pincement pour zoomer.';
   const local = (cx, cy) => { const r = cv.getBoundingClientRect(); return { px: cx - r.left, py: cy - r.top }; };
   return {
     resize, destroy() { ro?.disconnect(); },
-    serialize: () => props,
+    serialize: () => ({ ...props, title: spec.title, functions: [...spec.functions], x_min: spec.xMin, x_max: spec.xMax, kind: spec.kind, x_label: spec.xLabel, y_label: spec.yLabel }),
     sense: { drag(dx, dy) { pan(dx, dy); }, zoom(f, cx, cy) { const p = local(cx, cy); zoomAt(f, p.px, p.py); }, click(cx, cy) { const p = local(cx, cy); cross = { px: p.px }; readout(p.px); draw(); } },
-    info: () => ({ title: spec.title, functions: spec.functions, series: spec.series.length, x: [v.x0, v.x1], y: [v.y0, v.y1] })
+    info: () => ({ title: spec.title, functions: [...spec.functions], series: spec.series.length, x: [v.x0, v.x1], y: [v.y0, v.y1] })
   };
 }
