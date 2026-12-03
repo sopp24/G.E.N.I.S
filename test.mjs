@@ -301,13 +301,19 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
 
 test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements involontaires', async () => {
   const { GestureEngine, synthHand, analyzeHand, OneEuro, swipeSuggestions } = await import('./gestures.js');
+  const senseSource = readFileSync('sense.js', 'utf8');
+  assert.match(senseSource, /function beginMousePress/); assert.match(senseSource, /function releaseMousePress/);
+  assert.match(senseSource, /new PointerEvent\(`pointer\\$\\{phase\\}`/); assert.match(senseSource, /new MouseEvent\(down \? 'mousedown' : up \? 'mouseup'/);
+  assert.match(senseSource, /case 'click': \{[\\s\\S]*?releaseMousePress\(p, e\.x, e\.y\)/, 'l’appui se termine à l’ouverture des doigts');
   assert.equal(swipeSuggestions('bonjor', 'fr')[0]?.word, 'bonjour', 'correction glissée locale : bonjor → bonjour');
   assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');
   for (const pose of ['point', 'open', 'fist']) assert.equal(analyzeHand(synthHand(pose), 1).pose, pose);
   assert.ok(analyzeHand(synthHand('pinch'), 1).pinchRatio < 0.3); assert.equal(analyzeHand(synthHand('fist'), 1).pinchRatio, 9, 'un poing fermé n’est jamais un pincement');
   const run = (g, seq) => { const out = []; let t = g.__t || 0; for (const [pose, n, cx = 0.5, cy = 0.45, hands] of seq) for (let i = 0; i < n; i++) { t += 33; const r = g.update(hands || [{ landmarks: synthHand(pose, typeof cx === 'function' ? cx(i) : cx, cy), handedness: 'Left' }], t, 1); out.push(...r.events.map(e => e.type + (e.dir ? ':' + e.dir : ''))); } g.__t = t; return out; };
   let g = new GestureEngine({ width: 1000, height: 800 });
-  assert.deepEqual(run(g, [['point', 6], ['pinch', 6], ['point', 4]]).filter(e => !['hold', 'found'].includes(e)), ['press', 'click'], 'pointer puis pincer = un seul clic');
+  const heldClick = run(g, [['point', 6], ['pinch', 15], ['point', 4]]);
+  assert.deepEqual(heldClick.filter(e => !['hold', 'found'].includes(e)), ['press', 'click'], 'un pincement donne un seul appui et un seul clic au relâchement');
+  assert.ok(heldClick.filter(e => e === 'hold').length >= 10, 'le clic reste maintenu pendant toute la durée du pincement');
   g = new GestureEngine({ width: 1000, height: 800 }); const fist = run(g, [['point', 4], ['fist', 10], ['point', 4]]); assert.equal(fist.includes('click') || fist.includes('press'), false, 'fermer le poing ne clique pas');
   g = new GestureEngine({ width: 1000, height: 800 }); const drag = run(g, [['point', 4], ['pinch', 3], ['pinch', 10, i => 0.5 - 0.02 * i], ['point', 3]]);
   assert.ok(drag.includes('dragstart') && drag.includes('dragend')); assert.equal(drag.includes('click'), false, 'un glisser ne produit pas de clic');
