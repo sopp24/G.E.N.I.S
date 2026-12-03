@@ -416,10 +416,8 @@ function buildKeyboardKey(label, key, kind = '') {
 }
 function openSenseKeyboard(target) {
   if (!senseActive() || !textEntryTarget(target)) return;
-  if (S.keyboard) {
-    if (S.keyboard.target === target) return;
-    S.keyboard.target = target; target.focus({ preventScroll: true }); updateKeyboardSuggestions(S.keyboard); return;
-  }
+  if (S.keyboard?.target === target) return;
+  if (S.keyboard) closeSenseKeyboard();
   const hadInputMode = target.hasAttribute('inputmode'), inputMode = target.getAttribute('inputmode');
   const hadSpellcheck = target.hasAttribute('spellcheck'), spellcheck = target.getAttribute('spellcheck');
   if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') target.setAttribute('inputmode', 'none');
@@ -474,8 +472,10 @@ function keyboardPointerStep(cursor) {
   const keyEl = pointing ? keyboardKeyAt(cursor.x, cursor.y) : null, key = keyEl?.dataset.k || '';
   let stroke = kb.stroke;
   if (pointing && key) {
-    if (!stroke) stroke = kb.stroke = { letters: [], last: key, startedAt: now, lastAt: now, releaseAt: 0, done: false };
-    else { stroke.lastAt = now; stroke.releaseAt = 0; }
+    if (!stroke) {
+      const letter = /^[a-z]$/i.test(key);
+      stroke = kb.stroke = { letters: letter ? [key] : [], action: letter ? '' : key, last: key, startedAt: now, lastAt: now, releaseAt: 0, done: false };
+    } else { stroke.lastAt = now; stroke.releaseAt = 0; }
     if (stroke.last !== key) {
       stroke.last = key;
       if (/^[a-z]$/i.test(key)) stroke.letters.push(key);
