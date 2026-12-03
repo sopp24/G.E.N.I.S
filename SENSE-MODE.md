@@ -87,6 +87,7 @@ Les gestes sont reconnus à partir de la main détectée. Pour éviter les décl
 | **Glisser** | Pincez, maintenez le pincement, déplacez la main, puis relâchez. | Déplace une fenêtre depuis sa barre de titre, fait glisser un élément compatible, fait défiler une zone ou règle un curseur. |
 | **Redimensionner** | Pincez la poignée de redimensionnement d'une fenêtre et faites glisser. | Modifie la taille de la fenêtre. |
 | **Manipuler un modèle ou un graphique** | Pincez puis déplacez la main au-dessus du contenu. | Transmet le déplacement au contenu lorsqu'il prend en charge cette interaction : rotation d'un modèle 3D (y compris les modèles GLB du catalogue de l'Atelier) ou déplacement d'un graphique, par exemple. |
+| **Vue éclatée / assemblée** | Formez un **V** avec l'index et le majeur, repliez l'annulaire et l'auriculaire, puis maintenez la main stable **0,7 seconde** au-dessus du modèle. | Bascule entre les pièces assemblées et la vue éclatée. Le geste ne clique pas et ne déplace pas le modèle ; il ne s'active que sur un modèle 3D composé de plusieurs pièces. |
 | **Zoom à deux mains** | Pincez avec les deux mains en même temps. Écartez-les pour agrandir ; rapprochez-les pour réduire. | Change le zoom d'un modèle 3D ou d'un graphique compatible. Cela ne zoome pas toute la page. |
 | **Zoom « pousser-tirer »** | Avec une main pincée, avancez ou reculez la main pour modifier la profondeur apparente. | Zoom expérimental sur un contenu compatible. Cette option est désactivée par défaut. |
 | **Balayer / naviguer** | Ouvrez la main et effectuez un mouvement horizontal rapide. | Balayez vers la gauche pour passer à l'espace ou au panneau suivant ; vers la droite pour revenir au précédent. |
@@ -108,6 +109,8 @@ Les gestes sont reconnus à partir de la main détectée. Pour éviter les décl
 - Fermer simplement le poing n'est pas un clic.
 - Le balayage est activable ou désactivable dans les réglages. Le sens du balayage est celui du mouvement de la main à l'écran.
 - Le zoom à deux mains nécessite deux pincements détectés simultanément ; il prend pour cible le modèle 3D ou le graphique situé sous le centre du geste.
+- Le **geste V** est réservé à la vue éclatée : index et majeur levés, annulaire et auriculaire repliés, main stable pendant 700 ms. Il ne se déclenche qu'une fois par maintien ; relâchez le V avant de recommencer. Placez le curseur au-dessus d'un modèle 3D multi-pièces. Le geste bascule entre « Éclater » et « Rassembler ».
+- Dans la barre d'outils du modèle 3D, le bouton **Éclater / Rassembler** est volontairement plus grand, aimanté par le curseur SENSE comme les autres boutons interactifs et animé lorsque la vue éclatée est active. Le curseur **Amplitude** permet ensuite de régler finement l'écartement.
 
 ## 5. Les six commandes du menu rapide
 
@@ -200,7 +203,7 @@ Les confirmations sensibles ne doivent pas être déclenchées par inadvertance 
 3. **Détection** — MediaPipe fonctionne en mode vidéo, avec un maximum de deux mains et des seuils de confiance pour la détection, la présence et le suivi.
 4. **Analyse des mains** — `gestures.js` reçoit les 21 points de chaque main et calcule les poses, la position du poignet, le bout de l'index et le rapport de distance pouce-index.
 5. **Filtrage et calibration** — le filtre One Euro stabilise le curseur, puis la transformation applique le miroir, la calibration et l'amplitude.
-6. **Interprétation** — le moteur émet des événements comme `press`, `click`, `drag`, `zoom`, `swipe` ou `palm`.
+6. **Interprétation** — le moteur émet des événements comme `press`, `click`, `drag`, `zoom`, `swipe`, `palm` ou `twoHold` (geste V maintenu).
 7. **Action** — `sense.js` transmet l'événement au contrôle visé, au gestionnaire de fenêtres ou au contenu 3D/graphique.
 
 ### Performances
