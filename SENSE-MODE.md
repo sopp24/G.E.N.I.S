@@ -261,3 +261,79 @@ Ce mode est une aide de pilotage facultative. La souris, le clavier, l'écran ta
 - **Anticipation** : entre deux images analysées, le curseur prolonge le mouvement en cours (au plus 70 ms, jamais pendant un pincement, pour ne pas fausser un clic).
 - **Aide** : si aucune main n'est détectée pendant quelques secondes, G.E.N.I.S indique comment se placer (main face à la caméra, paume visible, 40 à 80 cm, bon éclairage).
 
+## 12. Navigateur complet dans la fenêtre « Page Web » — évolution demandée
+
+> **Statut : cahier des charges, pas encore une fonctionnalité livrée.** Dans la version actuelle, `webview.js` ouvre l'adresse dans un nouvel onglet du navigateur avec `window.open()`. Cette section décrit le comportement attendu pour la prochaine évolution.
+
+### Objectif
+
+La tuile **Atelier › Page Web** doit devenir un véritable espace de navigation utilisable **à l'intérieur d'une fenêtre G.E.N.I.S**. L'utilisateur ne doit pas être envoyé dans un onglet Chrome extérieur pour consulter un site.
+
+La fenêtre doit afficher les vraies pages web, et pas seulement leur texte extrait en mode lecture. Elle doit permettre de naviguer librement sur Internet, comme dans un navigateur classique :
+
+- Saisir une adresse URL ou des mots-clés dans une barre de recherche.
+- Effectuer une recherche web générale (Google par défaut, ou moteur choisi dans les préférences).
+- Ouvrir les résultats, suivre les liens, revenir en arrière, avancer, actualiser et revenir à la page d'accueil.
+- Consulter des sites différents, et pas uniquement Wikipédia.
+- Conserver la navigation dans la fenêtre G.E.N.I.S ; l'ouverture d'un lien ne doit pas provoquer systématiquement l'ouverture d'un onglet externe.
+
+### Recherches et fenêtres G.E.N.I.S
+
+La navigation web doit pouvoir travailler avec les capacités de G.E.N.I.S :
+
+- Une demande comme **« cherche les dernières informations sur … »** lance une recherche web réelle.
+- Les résultats utiles peuvent être présentés dans des fenêtres flottantes G.E.N.I.S, avec leur titre, leur source, un aperçu et un accès à la page complète.
+- L'utilisateur peut demander d'ouvrir un résultat, un article ou plusieurs sources dans des fenêtres distinctes, sans quitter l'espace de travail.
+- Une recherche lancée depuis la barre de commande de G.E.N.I.S et une recherche saisie dans la barre du navigateur doivent rester deux entrées compatibles vers le même espace de navigation.
+- Les fenêtres ouvertes doivent rester déplaçables, redimensionnables, maximisables et organisables avec le gestionnaire de fenêtres existant.
+
+Exemples de demandes attendues :
+
+| Demande | Résultat attendu |
+|---|---|
+| « Ouvre Wikipédia » | Wikipédia s'affiche dans la fenêtre Page Web de G.E.N.I.S. |
+| « Cherche les actualités de l'intelligence artificielle » | Une vraie recherche web est lancée ; les résultats peuvent être consultés dans G.E.N.I.S. |
+| « Ouvre ce résultat dans une fenêtre » | La page complète s'ouvre dans une fenêtre flottante G.E.N.I.S. |
+| « Ouvre ces trois sources dans trois fenêtres » | Trois fenêtres distinctes sont créées, chacune avec sa page. |
+| « Va sur Google et cherche … » | Le moteur de recherche s'affiche dans la fenêtre Page Web et la requête est exécutée. |
+
+### Connexion Google et mémorisation de session
+
+L'objectif est que l'utilisateur puisse se connecter une seule fois à Google depuis l'espace de navigation, puis retrouver sa session lors des utilisations suivantes.
+
+- La session doit être conservée par le profil du moteur de navigation, sur l'appareil de l'utilisateur.
+- Les cookies, jetons et données d'authentification restent dans le stockage privé du navigateur ; ils ne sont pas copiés dans la mémoire, le stockage applicatif, les conversations ou le cloud de G.E.N.I.S.
+- G.E.N.I.S ne demande jamais le mot de passe Google et ne tente pas de le mémoriser.
+- La fermeture puis la réouverture de la fenêtre Page Web ne doit pas déconnecter l'utilisateur. Une commande explicite de déconnexion ou l'effacement des données du profil doit rester possible.
+- Le comportement doit être expliqué clairement si l'utilisateur utilise plusieurs appareils : une session conservée localement n'est pas automatiquement synchronisée entre eux.
+
+### Architecture et limites à respecter
+
+G.E.N.I.S est actuellement une PWA servie depuis GitHub Pages. Une page web exécutée dans Chrome ne peut pas intégrer l'interface native de Chrome ni accéder librement au profil Chrome de l'utilisateur. `window.open()` ouvre un onglet extérieur ; une iframe ne constitue pas un navigateur complet et certains sites la refusent ou limitent leur connexion, notamment à cause de leurs règles d'intégration et de cookies.
+
+Une vraie expérience de navigation intégrée nécessite donc une architecture dédiée, à choisir avant l'implémentation :
+
+1. **Conteneur de bureau avec moteur Chromium** et profil persistant propre à G.E.N.I.S. C'est l'approche adaptée pour afficher les vrais sites dans les fenêtres flottantes de l'application et conserver une session Google dans ce profil.
+2. **Intégration via une extension Chrome** si la priorité est d'utiliser le navigateur Chrome déjà installé et son profil existant. L'extension doit fournir un canal contrôlé entre les pages/onglets Chrome et G.E.N.I.S ; elle ne doit pas exposer les cookies ou mots de passe au code de l'application.
+
+Un moteur Chromium intégré avec son propre profil conserve une session d'une utilisation à l'autre, mais **ne réutilise pas automatiquement le profil Chrome habituel**. Pour retrouver exactement le profil Chrome déjà connecté, l'intégration doit passer par un mécanisme Chrome explicitement autorisé, par exemple une extension. Ne pas promettre le partage du profil avec une simple iframe ou une PWA.
+
+### Sécurité du navigateur intégré
+
+- Le contenu d'un site externe est considéré comme non fiable.
+- Une page consultée ne reçoit jamais un accès direct aux fonctions internes de G.E.N.I.S, à ses fichiers, à sa mémoire ou à ses connecteurs.
+- Les actions qui créent des fenêtres ou déclenchent des recherches passent par une interface contrôlée et une liste d'actions autorisées.
+- Les permissions caméra, microphone, fichiers et presse-papiers restent séparées et ne sont jamais accordées automatiquement à une page visitée.
+- Les données d'authentification restent dans le profil privé du navigateur et ne sont jamais incluses dans les journaux, les rapports ou les appels à l'IA.
+- Le mode lecture textuelle peut rester disponible comme solution de repli, mais il ne doit pas remplacer le navigateur complet.
+
+### Compatibilité SENSE
+
+Quand SENSE est actif, le navigateur intégré doit être utilisable avec les mêmes gestes que le reste de G.E.N.I.S :
+
+- Pointer un champ d'adresse, une zone de recherche, un lien ou un bouton.
+- Pincer pour appuyer, maintenir le pincement pour garder le bouton enfoncé, puis ouvrir les doigts pour relâcher.
+- Glisser pour sélectionner ou déplacer lorsque le site le permet ; faire défiler une page avec le geste de défilement prévu.
+- Afficher le clavier virtuel SENSE lors de la sélection d'un champ de texte.
+- Respecter les pages de connexion et les étapes de sécurité : SENSE ne doit pas contourner les contrôles d'authentification.
+
