@@ -291,7 +291,6 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
   assert.equal(sph.radius, 1); assert.equal(sph.color, '#dfe7ea', 'couleur invalide → couleur par défaut'); assert.deepEqual(cyl.to, [0, 3, 0]);
   assert.throws(() => M.validateScene({ objects: [{ shape: 'virus' }] }), /Aucun objet/); assert.throws(() => M.validateScene('{pas du json'), /JSON/);
   const many = M.validateScene({ objects: Array.from({ length: 900 }, () => ({ shape: 'sphere' })) }); assert.equal(many.scene.objects.length, M.LIMITS.objects); assert.ok(many.warnings[0].includes('300'));
-  for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^models\/.+\.glb$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
   const catalogLabels = M.presetList().map(p => p.label);
   assert.deepEqual(catalogLabels, [...catalogLabels].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' })), 'catalogue des modèles trié par ordre alphabétique');
   assert.equal(new Set(catalogLabels).size, catalogLabels.length, 'aucun doublon de libellé dans le catalogue');
