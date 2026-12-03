@@ -114,8 +114,8 @@ export class GestureEngine {
    */
   update(raw = [], t = 0, aspect = 4 / 3) {
     const ev = [], s = this.s, o = this.opts, W = o.width, H = o.height, slop = o.clickSlop * Math.hypot(W, H);
-    // MediaPipe suppose une image miroir pour « gauche/droite » : on lui donne l'image brute, donc on inverse l'étiquette.
-    const hands = raw.filter(h => h?.landmarks?.length === 21).map(h => ({ ...h, a: analyzeHand(h.landmarks, aspect), side: /left/i.test(h.handedness || '') ? 'right' : /right/i.test(h.handedness || '') ? 'left' : '' })).filter(h => h.a.palm > 0.035);
+    // Conserver la latéralité renvoyée par MediaPipe : réglage et étiquettes SENSE suivent le même côté physique.
+    const hands = raw.filter(h => h?.landmarks?.length === 21).map(h => ({ ...h, a: analyzeHand(h.landmarks, aspect), side: /left/i.test(h.handedness || '') ? 'left' : /right/i.test(h.handedness || '') ? 'right' : '' })).filter(h => h.a.palm > 0.035);
     if (!hands.length) {
       if (s.seen && !s.lostAt) s.lostAt = t;
       if (s.seen && t - s.lostAt > 260) {
