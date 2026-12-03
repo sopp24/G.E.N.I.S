@@ -150,10 +150,10 @@ export const PRESETS = {
   crystal: { label: 'Cristal', words: ['cristal', 'crystal'], build: () => ({ title: 'Cristal', objects: [O('octahedron', { name: 'cristal', radius: 1.3, scale: [0.8, 1.6, 0.8], color: '#9bd7ff', opacity: 0.55, spin: [0, 18, 0] }), O('octahedron', { name: 'arêtes', radius: 1.31, scale: [0.8, 1.6, 0.8], color: '#dfe5e8', wireframe: true, emissive: true, spin: [0, 18, 0] })] }) },
   surface: { label: 'Surface mathématique', words: ['surface', 'surface mathematique'], build: () => ({ title: 'z = sin(x)·cos(y)', objects: [O('surface', { expression: 'sin(x)*cos(y)', range: [-3.2, 3.2, -3.2, 3.2] })] }) },
   terrain: { label: 'Terrain', words: ['terrain', 'relief', 'montagne', 'paysage'], build: () => ({ title: 'Terrain procédural', objects: [O('surface', { name: 'terrain', expression: '0.6*sin(0.8x)*cos(0.6y)+0.3*sin(2.1x+1.3y)+0.15*cos(3.7y-1.1x)', range: [-5, 5, -5, 5], resolution: 110 })] }) },
-  brainHologram: { label: 'Cerveau', words: ['cerveau', 'brain'], file: 'Ateliers/Modèles/Cerveau.glb' },
-  dnaHologram: { label: 'DNA (2)', words: ['dna 2', 'adn holographique', 'dna holographique'], file: 'Ateliers/Modèles/DNA (2).glb' },
-  heartHologram: { label: 'Cœur', words: ['coeur', 'heart'], file: 'Ateliers/Modèles/Cœur.glb' },
-  arcReactor: { label: 'Réacteur ARC', words: ['reacteur arc', 'arc reactor'], file: 'Ateliers/Modèles/Réacteur ARC.glb' }
+  brainHologram: { label: 'Cerveau', words: ['cerveau', 'brain'], file: 'models/Cerveau.glb' },
+  dnaHologram: { label: 'DNA (2)', words: ['dna 2', 'adn holographique', 'dna holographique'], file: 'models/DNA (2).glb' },
+  heartHologram: { label: 'Cœur', words: ['coeur', 'heart'], file: 'models/Cœur.glb' },
+  arcReactor: { label: 'Réacteur ARC', words: ['reacteur arc', 'arc reactor'], file: 'models/Réacteur ARC.glb' }
 };
 /** Retrouve un préréglage à partir d'un mot (« molécule d'eau », « ADN », « système solaire »…). */
 export function findPreset(words) {
