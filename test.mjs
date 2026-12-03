@@ -300,7 +300,9 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
 });
 
 test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements involontaires', async () => {
-  const { GestureEngine, synthHand, analyzeHand, OneEuro } = await import('./gestures.js');
+  const { GestureEngine, synthHand, analyzeHand, OneEuro, swipeSuggestions } = await import('./gestures.js');
+  assert.equal(swipeSuggestions('bonjor', 'fr')[0]?.word, 'bonjour', 'correction glissée locale : bonjor → bonjour');
+  assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');
   for (const pose of ['point', 'open', 'fist']) assert.equal(analyzeHand(synthHand(pose), 1).pose, pose);
   assert.ok(analyzeHand(synthHand('pinch'), 1).pinchRatio < 0.3); assert.equal(analyzeHand(synthHand('fist'), 1).pinchRatio, 9, 'un poing fermé n’est jamais un pincement');
   const run = (g, seq) => { const out = []; let t = g.__t || 0; for (const [pose, n, cx = 0.5, cy = 0.45, hands] of seq) for (let i = 0; i < n; i++) { t += 33; const r = g.update(hands || [{ landmarks: synthHand(pose, typeof cx === 'function' ? cx(i) : cx, cy), handedness: 'Left' }], t, 1); out.push(...r.events.map(e => e.type + (e.dir ? ':' + e.dir : ''))); } g.__t = t; return out; };
@@ -316,6 +318,8 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   g = new GestureEngine({ width: 1000, height: 800, swipe: false }); assert.equal(run(g, [['open', 3, 0.7], ['open', 12, i => 0.7 - 0.04 * i]]).some(e => e.startsWith('swipe')), false, 'balayage désactivable');
   g = new GestureEngine({ width: 1000, height: 800 }); const two = []; for (let i = 0; i < 8; i++) { g.__t = (g.__t || 0) + 33; two.push(...g.update([{ landmarks: synthHand('pinch', 0.4 - 0.01 * i, 0.45) }, { landmarks: synthHand('pinch', 0.6 + 0.01 * i, 0.45) }], g.__t, 1).events); }
   assert.equal(two.find(e => e.type !== 'found').type, 'zoomstart'); assert.ok(two.filter(e => e.type === 'zoom').every(e => e.factor > 1), 'mains qui s’écartent = zoom avant'); assert.equal(two.some(e => e.type === 'click'), false);
+  const dual = new GestureEngine({ width: 1000, height: 800 }).update([{ landmarks: synthHand('point', 0.32, 0.44), handedness: 'Right' }, { landmarks: synthHand('point', 0.68, 0.44), handedness: 'Left' }], 33, 1);
+  assert.deepEqual(Object.keys(dual.handCursors).sort(), ['left', 'right'], 'deux repères indépendants sont fournis'); assert.equal(dual.handCursors.left.side, 'left'); assert.equal(dual.handCursors.right.side, 'right');
   const h1 = new GestureEngine({ width: 1000, height: 800, handedness: 'right' }); h1.update([{ landmarks: synthHand('point', 0.3, 0.4), handedness: 'Right' }, { landmarks: synthHand('point', 0.7, 0.4), handedness: 'Left' }], 10, 1);
   assert.ok(h1.s.cursor.x < 500, 'MediaPipe étiquette « Left » la main droite sur une image non inversée : on suit bien la main droite (à droite à l’écran)');
   const fl = new OneEuro({ minCutoff: 1, beta: 0 }); let jitter = 0, prev = 0.5; for (let i = 0; i < 60; i++) { const v = fl.filter(0.5 + (i % 2 ? 0.01 : -0.01), i * 33); if (i > 10) jitter = Math.max(jitter, Math.abs(v - prev)); prev = v; } assert.ok(jitter < 0.01, 'le filtre lisse le tremblement');
@@ -351,9 +355,9 @@ test('Sécurité : bibliothèques auto-hébergées intègres, CSP sans CDN, tél
   assert.match(readFileSync('sw.js', 'utf8'), /BLOCKED = .*odml/);
   const csp = readFileSync('index.html', 'utf8').match(/Content-Security-Policy" content="([^"]+)"/)[1], dir = n => (csp.match(new RegExp(`${n} ([^;]+)`)) || [])[1] || '';
   assert.equal(/esm\.sh|jsdelivr|cdnjs|unpkg/.test(csp), false, 'plus aucun CDN'); assert.equal(/'unsafe-eval'/.test(csp), false); assert.equal(/blob:/.test(dir('script-src')), false);
-  assert.equal(dir('worker-src'), "'self'"); /* frame-src élargi à https: pour les fenêtres « Page web » (v4.7). Contreparties vérifiées ici : seuls https et aucune autre source (pas http:, data:, blob:, *), cadre isolé SANS allow-same-origin
-     par défaut, jamais allow-top-navigation, adresses validées, adresse de même origine refusée. */
-  assert.equal(dir('frame-src'), 'https:', 'frame-src : https uniquement'); { const wv = readFileSync('webview.js', 'utf8'); assert.match(wv, /const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox'/); assert.equal(/allow-top-navigation|allow-modals|allow-downloads/.test(wv), false, 'le site ne peut pas piloter G.E.N.I.S.'); assert.match(wv, /\(st\.storage \? ' allow-same-origin' : ''\)/, 'allow-same-origin : seulement sur demande explicite'); assert.match(wv, /referrerpolicy: 'no-referrer'/); assert.match(wv, /safeWebUrl\(/); assert.match(wv, /v\.sameOrigin/); } assert.match(csp, /object-src 'none'/);
+  assert.equal(dir('worker-src'), "'self'"); /* frame-src reste limité à https: pour les intégrations média ; les pages de l'Atelier s'ouvrent dans un onglet du navigateur, sans iframe. */
+  assert.equal(dir('frame-src'), 'https:', 'frame-src : https uniquement'); { const wv = readFileSync('webview.js', 'utf8'); assert.equal(/<iframe|web-frame|const SANDBOX/.test(wv), false, 'aucune page web distante intégrée dans G.E.N.I.S'); assert.match(wv, /globalThis\.open\(st\.url, '_blank', 'noopener,noreferrer'\)/, 'ouverture dans le profil du navigateur courant'); assert.match(wv, /safeWebUrl\(/); assert.match(wv, /v\.sameOrigin/); } assert.match(csp, /object-src 'none'/);
+  const senseUi = readFileSync('sense.js', 'utf8'), styles = readFileSync('styles.css', 'utf8'); assert.match(senseUi, /function keyboardPointerStep/); assert.match(senseUi, /swipeSuggestions/); assert.match(styles, /sense-keyboard/); assert.match(styles, /data-hand=left/);
   const files = readFileSync('files.js', 'utf8'); assert.equal(/https?:\/\//.test(files.replace(/https:\/\/localhost\/|http:\/\/schemas\.openxmlformats\.org/g, '')), false, 'lecture de fichiers : aucun téléchargement externe'); assert.match(files, /isEvalSupported: false/);
   const { JSDOM } = await import('jsdom'); globalThis.DOMParser = new JSDOM('').window.DOMParser;
   const JSZip = (await import('./vendor-jszip.js')).default, z = new JSZip();
