@@ -432,6 +432,18 @@ test('thème JARVIS : repli Canvas 2D dans tous les états, filaments bornés et
   r.n = 0; r.line(0, 0, 0, 0, { ...o, bead: 2, jit: 0 }); assert.equal(r.n, 0, 'ligne de longueur nulle : rien');
 });
 
+test('Curseurs G.E.N.I.S : flèche, main et saisie sur les appareils à pointeur précis', async () => {
+  const css = readFileSync('styles.css', 'utf8');
+  assert.match(css, /--genis-cursor-arrow:\s*url\("data:image\/svg\+xml,/);
+  assert.match(css, /--genis-cursor-hand:\s*url\("data:image\/svg\+xml,/);
+  assert.match(css, /--genis-cursor-text:\s*url\("data:image\/svg\+xml,/);
+  assert.match(css, /html, body \{ cursor: var\(--genis-cursor-arrow\); \}/);
+  assert.match(css, /a\[href\], button:not\(:disabled\)[\s\S]*?cursor: var\(--genis-cursor-hand\)/);
+  assert.match(css, /textarea, \[contenteditable="true"\][\s\S]*?cursor: var\(--genis-cursor-text\)/);
+  assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)/, 'les curseurs personnalisés sont réservés aux appareils avec souris ou pavé tactile');
+  assert.match(css, /html\.sense-nocursor,html\.sense-nocursor \*\{cursor:none!important\}/, 'le curseur SENSE reste prioritaire');
+});
+
 test('Fenêtres plein écran : entrée circulaire dans l’orbe', async () => {
   const windows = readFileSync('windows.js', 'utf8'), styles = readFileSync('styles.css', 'utf8'), studio = readFileSync('connector-studio.js', 'utf8');
   assert.match(windows, /function playOrbEntry/); assert.match(windows, /setWindowMaximized/); assert.match(windows, /max = false/);
