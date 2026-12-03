@@ -4,13 +4,13 @@
 
 | Sujet | Choix | Pourquoi |
 |---|---|---|
-| Interface | **JavaScript natif, modules ES, sans build** | Le site GitHub n'accepte pas l'envoi de dossiers : un dépôt plat chargé tel quel par Pages est le plus robuste. Zéro dépendance, démarrage rapide, ce qui est dans le dépôt est ce qui tourne. React/Vite/TypeScript auraient imposé un build et une arborescence, sans bénéfice pour un seul développeur. La modularité vient des fichiers, pas d'un framework. |
+| Interface | **JavaScript natif, modules ES, sans build** | Les modules applicatifs restent principalement à la racine et GitHub Pages sert directement le dépôt, sans étape de build. Les ressources qui gagnent à être regroupées peuvent utiliser des sous-dossiers (par exemple `Ateliers/Modèles/`). React/Vite/TypeScript imposeraient un build sans bénéfice nécessaire à cette application. |
 | Application | **PWA** (manifest + service worker) | Une base pour Windows, macOS, Linux, iOS, Android ; installable ; hors ligne partiel. |
 | Backend | **Un Cloudflare Worker** (`worker.js`, sans dépendance) | Il faut un endroit pour les secrets, OAuth et les appels refusant le navigateur (CORS). Gratuit, collable dans l'éditeur Cloudflare, ou `wrangler deploy`. Séparation nette : **frontend = GitHub Pages, backend = Worker**. |
 | Stockage | **IndexedDB** + cache mémoire synchrone, coffre **AES-GCM** pour les secrets | Plus de 5 Mo (localStorage), lectures synchrones dans l'interface, écritures différées. |
 | Voix | **Web Speech API** + moteur neuronal serveur interchangeable | Gratuit et immédiat ; la voix neuronale (OpenAI/ElevenLabs) apporte l'expressivité. Le moteur se change en une fonction (`tts.js › pickEngine`). |
 | Bureau | **PWA installable, pas d'Electron/Tauri** | Même code sur ordinateur, téléphone et tablette ; fenêtre dédiée, icône sur le bureau, barre de titre intégrée (`window-controls-overlay`), mises à jour automatiques. Caméra, micro, WebGL et WebAssembly y sont aussi performants qu'en natif. Une app native ajouterait une surface d'attaque (Node.js, système de fichiers) et des binaires à signer, sans gain fonctionnel. Le vrai enjeu de sécurité, l'**origine dédiée**, se règle côté hébergement (voir `SECURITY.md`). |
-| 3D | **three.js auto-hébergé, chargé à la demande** (`vendor-three.js`) | Standard du WebGL, chargeurs glTF/OBJ/STL éprouvés ; aucun coût tant que l'Atelier n'est pas ouvert. Les modèles sont décrits par un **langage de scène déclaratif** (`model-spec.js`) validé avant rendu : l'IA ne produit jamais de code. |
+| 3D | **three.js auto-hébergé, chargé à la demande** (`vendor-three.js`) | Les scènes procédurales et les scènes de l'IA passent par le langage déclaratif validé de `model-spec.js`. Les modèles GLB du catalogue sont des ressources statiques rangées dans `Ateliers/Modèles/` et chargées à leur ouverture par `modeler.js` ; les fichiers importés ou intégrés restent soumis aux limites et contrôles du chargeur. L'IA ne produit jamais de code exécuté pour le rendu. |
 | Gestes | **MediaPipe Hand Landmarker** (WebAssembly + modèle auto-hébergés) + **moteur de gestes maison** (`gestures.js`) | Détection des 21 points de la main en local, GPU ou processeur (choix automatique du plus rapide). La reconnaissance des gestes est un module pur, testé avec des mains simulées ; le moteur de vision est interchangeable. |
 | IA | **Boucle d'outils pilotée par le modèle, exécutée côté navigateur** | La plupart des actions sont locales (ouvrir une page, minuteur, mémoire) ou demandent la confirmation de l'utilisateur : l'exécution doit se faire là où la sécurité s'applique. Le Worker ne fait que relayer le modèle (Claude, ChatGPT, Gemini, format normalisé). |
 
@@ -72,6 +72,14 @@ Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`,
 - **`web-url.js`** (pur) : validation d'adresses (https public, pas d'IP ni de réseau local, même origine signalée). **`web-read.js`** : lecture de texte (Wikipédia en direct par l'API, le reste par `gateway.page` → route `/proxy/page` du Worker, qui extrait le texte sans DOM et revalide chaque redirection). **`webview.js`** : fenêtre (iframe `sandbox` ou mode lecture). **`connector-web.js`** : `web_open_page` (permission `web.open`), `web_read_page` (permission `web.read`, *Demander*).
 - **`findings.js`** : rapport local borné (200 constats), textes nettoyés, sources validées, export Markdown. **`report.js`** : la fenêtre. Alimenté par l'utilisateur, par `analyze()` du modèle (`studio_model_inspect`) ou par `studio_finding_add`.
 
+### Catalogue de modèles GLB locaux (v4.14)
+
+Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `model-spec.js`. Il contient des scènes procédurales ainsi que quatre entrées fichier : **Cerveau**, **DNA (2)**, **Cœur** et **Réacteur ARC**. `presetFile(id)` associe ces entrées aux chemins `Ateliers/Modèles/Cerveau.glb`, `Ateliers/Modèles/DNA (2).glb`, `Ateliers/Modèles/Cœur.glb` et `Ateliers/Modèles/Réacteur ARC.glb`.
+
+`modeler.js` repère une entrée fichier, récupère le GLB sur la même origine au moment de son ouverture (`fetch` avec `credentials: 'same-origin'`), puis le traite par le même chargeur que les fichiers GLB locaux. Les modèles ne sont donc pas téléchargés au démarrage de l'application. Le contrôle GLB/glTF refuse les ressources externes non intégrées ; le chargeur conserve les plafonds de **60 Mio** et **3 millions de triangles**.
+
+**État du dépôt :** le catalogue et le chargeur sont intégrés en v4.14.0, mais les quatre binaires doivent encore être ajoutés aux chemins indiqués. Tant qu'un fichier manque, l'entrée du catalogue existe, mais son ouverture renvoie une erreur « modèle introuvable ».
+
 ### Thème JARVIS
 
 `waveform.js` reste le seul endroit où vit la simulation (spectre, états, nœuds, filaments, actions en cours) ; `setTheme('jarvis')` change seulement le dessin. `holo.js` (`HoloRenderer`) partage le contexte WebGL2 de `ferrofluid.js` (chaque moteur a son propre VAO, sinon le passage d'un thème à l'autre corromprait les attributs) et dessine en additif trois passes : un triangle plein écran pour la lueur et les cercles fins ; ~9 000 particules dont **la position est calculée dans le vertex shader** à partir de leur seul numéro (hachage entier PCG : coque, anneaux, poussière, cœur ; aucun tampon de positions) ; et quelques milliers de points calculés en JavaScript pour les éclairs, les filaments du réseau et les nœuds. La qualité baisse comme pour le métal (`w.low` : moitié moins de particules, résolution réduite). Le thème est un attribut `data-theme` sur `<html>` ; l'interface ne change que par des variables et un bloc de règles en fin de `styles.css`. `bus.emit('theme')` permet aux fenêtres déjà ouvertes (Atelier 3D) de changer de matériau en direct.
@@ -81,9 +89,10 @@ Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`,
 `hud.js` affiche la télémétrie (mesures réelles toutes les 5 s, en pause si l'onglet est caché), la séquence de démarrage (vraies vérifications, avec une petite scène ferrofluide) et le diagnostic ; il n'y a plus d'anneaux décoratifs : tout ce qui vit est fait de la matière de l'onde. `windows.js` est un petit gestionnaire de fenêtres : ouverture animée, déplacement/redimensionnement à la souris, au doigt, au clavier ou au geste, mosaïque/cascade/colonne, corbeille, persistance des contenus sérialisables, mode compact sur téléphone. Chaque type de fenêtre (`atelier.js`) fournit `mount()` et, s'il le souhaite, `serialize`, `update`, `sense` (réactions aux gestes), `beforeClose`.
 
 ```
-« modélise une molécule d'eau » ─► nlu-local (hors ligne) ou IA ─► studio_model_preset / studio_model_scene
+« modélise une molécule d'eau » / « ouvre le Cerveau » ─► nlu-local (hors ligne) ou IA ─► studio_model_preset / studio_model_scene
      ─► executor (niveau 1, aucune permission) ─► windows.openWindow('model3d') ─► modeler (three.js à la demande)
-     ─► vérification : la fenêtre existe et le rendu a démarré, sinon échec dit clairement (ex. pas de WebGL)
+     ─► preset procédural : model-spec.presetScene ; preset GLB : model-spec.presetFile ─► Ateliers/Modèles/ (chargement à l'ouverture)
+     ─► vérification : la fenêtre existe et le rendu a démarré, sinon échec dit clairement (ex. pas de WebGL ou GLB manquant)
 ```
 
 ## SENSE mode
