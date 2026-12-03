@@ -8,8 +8,8 @@ Dans le site, ces modèles apparaissent dans **Atelier > Modèles**. Le menu est
 
 | Nom dans l'interface | Fichier dans ce dossier | Identifiant |
 |---|---|---|
-| Cerveau | `Cerveau.glb` | `brainHologram` |
 | ADN | `DNA (2).glb` | `dna` |
+| Cerveau | `Cerveau.glb` | `brainHologram` |
 | Cœur | `Cœur.glb` | `heartHologram` |
 | Réacteur ARC | `Réacteur ARC.glb` | `arcReactor` |
 
