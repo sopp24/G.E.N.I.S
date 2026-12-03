@@ -130,7 +130,13 @@ export const PRESETS = {
     ...[[0.18, 0.1, 0], [-0.15, 0.12, 0.1], [0, -0.16, 0.12], [0.05, 0.05, -0.18]].map((p, i) => O('sphere', { name: i % 2 ? 'neutron' : 'proton', radius: 0.2, position: p, color: i % 2 ? '#c9d1d6' : '#f2766d' })),
     ...[0, 60, -60].map((t, i) => O('torus', { name: `orbite ${i + 1}`, radius: 2 + i * 0.35, tube: 0.012, rotation: [90 + t, t, 0], color: '#dfe5e8', opacity: 0.6, emissive: true })),
     ...[0, 60, -60].map((t, i) => O('sphere', { name: `électron ${i + 1}`, radius: 0.12, color: '#ffffff', emissive: true, orbit: { radius: 2 + i * 0.35, speed: 70 + i * 25, phase: i * 120, tilt: t } }))] }) },
-  dna: { label: 'ADN', words: ['adn', 'dna', 'double helice', 'helice', 'dna 2', 'adn holographique'], file: 'models/DNA (2).glb' },
+  dna: { label: 'ADN', words: ['adn', 'dna', 'adn holographique', 'dna holographique'], file: 'models/DNA (2).glb' },
+  dna2: { label: 'ADN (2)', words: ['adn 2', 'dna 2', 'double helice', 'helice', 'double helice adn', 'adn classique'], build: () => {
+    const objs = [], n = 26, rise = 0.34, r = 1;
+    for (let i = 0; i < n; i++) { const a = i * 0.6, y = (i - n / 2) * rise, p1 = [r * Math.cos(a), y, r * Math.sin(a)], p2 = [r * Math.cos(a + Math.PI), y, r * Math.sin(a + Math.PI)];
+      objs.push(O('sphere', { name: `brin A ${i + 1}`, radius: 0.13, position: p1, color: '#9bd7ff', emissive: true }), O('sphere', { name: `brin B ${i + 1}`, radius: 0.13, position: p2, color: '#f4f6f7' }));
+      if (i % 2 === 0) objs.push(O('cylinder', { name: `paire de bases ${i / 2 + 1}`, radius: 0.045, from: p1, to: p2, color: ['#f2766d', '#86dba6', '#f2d46d', '#5aa9ff'][i % 4] })); }
+    return { title: 'Double hélice d’ADN', objects: objs, camera: { position: [0, 0, 9.5] } }; } },
   solar: { label: 'Système solaire', words: ['systeme solaire', 'planetes', 'planete', 'solar'], build: () => {
     const P = [['Mercure', 0.12, 2.2, '#c9d1d6', 80], ['Vénus', 0.2, 2.9, '#f2d46d', 60], ['Terre', 0.22, 3.7, '#5aa9ff', 50], ['Mars', 0.16, 4.4, '#f2766d', 42], ['Jupiter', 0.5, 5.7, '#e0b089', 22], ['Saturne', 0.42, 7.0, '#e8c15a', 17], ['Uranus', 0.3, 8.1, '#9bd7ff', 12], ['Neptune', 0.3, 9.0, '#5a7dff', 10]];
     return { title: 'Système solaire (échelles non respectées)', camera: { position: [0, 7, 14] }, objects: [O('sphere', { name: 'Soleil', radius: 1.1, color: '#f2c46d', emissive: true }),
