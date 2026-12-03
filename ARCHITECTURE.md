@@ -4,13 +4,13 @@
 
 | Sujet | Choix | Pourquoi |
 |---|---|---|
-| Interface | **JavaScript natif, modules ES, sans build** | Les modules applicatifs restent principalement à la racine et GitHub Pages sert directement le dépôt, sans étape de build. Les ressources qui gagnent à être regroupées peuvent utiliser des sous-dossiers (par exemple `Ateliers/Modèles/`). React/Vite/TypeScript imposeraient un build sans bénéfice nécessaire à cette application. |
+| Interface | **JavaScript natif, modules ES, sans build** | Les modules applicatifs restent principalement à la racine et GitHub Pages sert directement le dépôt, sans étape de build. Les ressources qui gagnent à être regroupées peuvent utiliser des sous-dossiers (par exemple `models/` pour les fichiers 3D). React/Vite/TypeScript imposeraient un build sans bénéfice nécessaire à cette application. |
 | Application | **PWA** (manifest + service worker) | Une base pour Windows, macOS, Linux, iOS, Android ; installable ; hors ligne partiel. |
 | Backend | **Un Cloudflare Worker** (`worker.js`, sans dépendance) | Il faut un endroit pour les secrets, OAuth et les appels refusant le navigateur (CORS). Gratuit, collable dans l'éditeur Cloudflare, ou `wrangler deploy`. Séparation nette : **frontend = GitHub Pages, backend = Worker**. |
 | Stockage | **IndexedDB** + cache mémoire synchrone, coffre **AES-GCM** pour les secrets | Plus de 5 Mo (localStorage), lectures synchrones dans l'interface, écritures différées. |
 | Voix | **Web Speech API** + moteur neuronal serveur interchangeable | Gratuit et immédiat ; la voix neuronale (OpenAI/ElevenLabs) apporte l'expressivité. Le moteur se change en une fonction (`tts.js › pickEngine`). |
 | Bureau | **PWA installable, pas d'Electron/Tauri** | Même code sur ordinateur, téléphone et tablette ; fenêtre dédiée, icône sur le bureau, barre de titre intégrée (`window-controls-overlay`), mises à jour automatiques. Caméra, micro, WebGL et WebAssembly y sont aussi performants qu'en natif. Une app native ajouterait une surface d'attaque (Node.js, système de fichiers) et des binaires à signer, sans gain fonctionnel. Le vrai enjeu de sécurité, l'**origine dédiée**, se règle côté hébergement (voir `SECURITY.md`). |
-| 3D | **three.js auto-hébergé, chargé à la demande** (`vendor-three.js`) | Les scènes procédurales et les scènes de l'IA passent par le langage déclaratif validé de `model-spec.js`. Les modèles GLB du catalogue sont des ressources statiques rangées dans `Ateliers/Modèles/` et chargées à leur ouverture par `modeler.js` ; les fichiers importés ou intégrés restent soumis aux limites et contrôles du chargeur. L'IA ne produit jamais de code exécuté pour le rendu. |
+| 3D | **three.js auto-hébergé, chargé à la demande** (`vendor-three.js`) | Les scènes procédurales et les scènes de l'IA passent par le langage déclaratif validé de `model-spec.js`. Les modèles GLB du catalogue sont des ressources statiques rangées dans `models/` et chargées à leur ouverture par `modeler.js` ; les fichiers importés ou intégrés restent soumis aux limites et contrôles du chargeur. L'IA ne produit jamais de code exécuté pour le rendu. |
 | Gestes | **MediaPipe Hand Landmarker** (WebAssembly + modèle auto-hébergés) + **moteur de gestes maison** (`gestures.js`) | Détection des 21 points de la main en local, GPU ou processeur (choix automatique du plus rapide). La reconnaissance des gestes est un module pur, testé avec des mains simulées ; le moteur de vision est interchangeable. |
 | IA | **Boucle d'outils pilotée par le modèle, exécutée côté navigateur** | La plupart des actions sont locales (ouvrir une page, minuteur, mémoire) ou demandent la confirmation de l'utilisateur : l'exécution doit se faire là où la sécurité s'applique. Le Worker ne fait que relayer le modèle (Claude, ChatGPT, Gemini, format normalisé). |
 
@@ -74,11 +74,11 @@ Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`,
 
 ### Catalogue de modèles GLB locaux (v4.14)
 
-Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `model-spec.js`. Il contient des scènes procédurales ainsi que quatre entrées fichier : **Cerveau**, **DNA (2)**, **Cœur** et **Réacteur ARC**. `presetFile(id)` associe ces entrées aux chemins `Ateliers/Modèles/Cerveau.glb`, `Ateliers/Modèles/DNA (2).glb`, `Ateliers/Modèles/Cœur.glb` et `Ateliers/Modèles/Réacteur ARC.glb`.
+Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `model-spec.js`. Il contient des scènes procédurales ainsi que quatre entrées fichier : **Cerveau**, **DNA (2)**, **Cœur** et **Réacteur ARC**. `presetFile(id)` associe ces entrées aux chemins `models/Cerveau.glb`, `models/DNA (2).glb`, `models/Cœur.glb` et `models/Réacteur ARC.glb`.
 
 `modeler.js` repère une entrée fichier, récupère le GLB sur la même origine au moment de son ouverture (`fetch` avec `credentials: 'same-origin'`), puis le traite par le même chargeur que les fichiers GLB locaux. Les modèles ne sont donc pas téléchargés au démarrage de l'application. Le contrôle GLB/glTF refuse les ressources externes non intégrées ; le chargeur conserve les plafonds de **60 Mio** et **3 millions de triangles**.
 
-**État du dépôt :** le catalogue et le chargeur sont intégrés en v4.14.0, mais les quatre binaires doivent encore être ajoutés aux chemins indiqués. Tant qu'un fichier manque, l'entrée du catalogue existe, mais son ouverture renvoie une erreur « modèle introuvable ».
+**Distinction importante :** `Atelier > Modèles` est l'emplacement dans l'interface, pas un chemin GitHub. Les fichiers statiques sont rangés à la racine du dépôt dans `models/`. Les quatre GLB y sont suivis par Git et le catalogue les charge à l'ouverture. Le chemin relatif est résolu depuis `modeler.js`, ce qui fonctionne également sous le chemin GitHub Pages `/G.E.N.I.S/`.
 
 ### Thème JARVIS
 
@@ -91,7 +91,7 @@ Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `mod
 ```
 « modélise une molécule d'eau » / « ouvre le Cerveau » ─► nlu-local (hors ligne) ou IA ─► studio_model_preset / studio_model_scene
      ─► executor (niveau 1, aucune permission) ─► windows.openWindow('model3d') ─► modeler (three.js à la demande)
-     ─► preset procédural : model-spec.presetScene ; preset GLB : model-spec.presetFile ─► Ateliers/Modèles/ (chargement à l'ouverture)
+     ─► preset procédural : model-spec.presetScene ; preset GLB : model-spec.presetFile ─► models/ (ressources statiques) (chargement à l'ouverture)
      ─► vérification : la fenêtre existe et le rendu a démarré, sinon échec dit clairement (ex. pas de WebGL ou GLB manquant)
 ```
 
