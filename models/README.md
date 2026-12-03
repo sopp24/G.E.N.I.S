@@ -1,0 +1,26 @@
+# Ressources 3D de G.E.N.I.S
+
+Ce dossier est le **répertoire technique des fichiers GLB** servis par GitHub Pages. Il ne représente pas l'arborescence de navigation de l'application.
+
+Dans le site, ces modèles apparaissent dans **Atelier > Modèles**. Le menu est construit à partir du catalogue `PRESETS` de `model-spec.js`, puis `modeler.js` charge le fichier indiqué par `presetFile()` lorsque l'utilisateur ouvre une entrée.
+
+## Fichiers du catalogue
+
+| Nom dans l'interface | Fichier dans ce dossier | Identifiant |
+|---|---|---|
+| Cerveau | `Cerveau.glb` | `brainHologram` |
+| DNA (2) | `DNA (2).glb` | `dnaHologram` |
+| Cœur | `Cœur.glb` | `heartHologram` |
+| Réacteur ARC | `Réacteur ARC.glb` | `arcReactor` |
+
+Les quatre fichiers sont suivis par Git. Conservez leurs noms exacts et leurs chemins relatifs afin que le chargement fonctionne sur GitHub Pages, y compris sous le chemin du projet `/G.E.N.I.S/`.
+
+## Format et limites
+
+- GLB 2.0 autonome : les buffers et images sont intégrés au fichier.
+- Chargement à la demande depuis la même origine que G.E.N.I.S ; les fichiers ne sont pas préchargés au démarrage.
+- Taille maximale par fichier : 60 Mio.
+- Nombre maximal de triangles par modèle : 3 millions.
+- Les ressources externes glTF non intégrées sont refusées.
+
+Ces GLB sont des ressources 3D, pas des bibliothèques JavaScript ni des dépendances npm. Ils ne sont pas inclus dans `vendor-manifest.json` et ne sont pas régénérés par `npm run vendor`. La provenance et les droits de redistribution doivent être vérifiés indépendamment.
