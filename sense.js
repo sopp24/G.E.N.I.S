@@ -145,7 +145,7 @@ function hideSystemCursor(on) {
   if (on && !hideSystemCursor.wired) { hideSystemCursor.wired = true; for (const t of ['pointermove', 'pointerdown', 'wheel']) addEventListener(t, onRealPointer, { passive: true, capture: true }); }
 }
 export function disableSense({ silent = false } = {}) {
-  const was = S.state; S.gen++; hideSystemCursor(false); stopCamera(); closeMenu(); closeSenseKeyboard(); endCalibration(); clearHover(); S.press = null;
+  const was = S.state; S.gen++; releaseMousePress(S.press); S.press = null; hideSystemCursor(false); stopCamera(); closeMenu(); closeSenseKeyboard(); endCalibration(); clearHover();
   try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.secondaryCursor?.remove(); S.cursor = S.secondaryCursor = null; S.dwell = null; S.magnet = null; S.aimCursor = null; S.disp = null; S.dispHands = {}; S.handCursors = null; showPreview(false);
   S.state = 'off'; delete document.documentElement.dataset.sense; emit(); S.cb.onChange?.(S.state);
   if (!silent && was !== 'off') toast('SENSE désactivé : caméra coupée.', 'info');
@@ -254,6 +254,28 @@ function setHover(el) { if (el === S.hover) return; clearHover(); if (el && getS
 /** Éléments dont l'activation par geste exige un pincement maintenu (confirmations, suppressions, effacement). */
 export function isGuarded(el) { const b = el?.closest?.('button, a, [role="button"]'); return !!el?.closest?.('[data-sense-guard], .modal .btn.primary, .modal .btn.danger, .btn.danger') || !!b?.querySelector?.('use[href="#i-trash"]'); } // + toute icône « corbeille »
 const isPad = el => !!el?.closest('.pad, .modal-body.strong');
+/* Le pincement reproduit un appui souris : bouton enfoncé dès le pincement, relâché à l'ouverture des doigts. */
+function dispatchMouseLike(el, phase, x, y) {
+  if (!el?.dispatchEvent) return;
+  const down = phase === 'down', up = phase === 'up', buttons = down || phase === 'move' ? 1 : 0;
+  const init = { bubbles: true, cancelable: true, composed: true, view: globalThis, clientX: x, clientY: y, button: 0, buttons, detail: phase === 'move' ? 0 : 1 };
+  if (typeof PointerEvent === 'function') el.dispatchEvent(new PointerEvent(`pointer${phase}`, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true, pressure: buttons ? 0.5 : 0 }));
+  el.dispatchEvent(new MouseEvent(down ? 'mousedown' : up ? 'mouseup' : 'mousemove', init));
+}
+function beginMousePress(p) {
+  const el = p?.raw || p?.el;
+  if (!el?.isConnected || p.mouseDown || isPad(el)) return;
+  dispatchMouseLike(el, 'down', p.x, p.y); p.mouseDown = true;
+}
+function moveMousePress(p, x, y) {
+  const el = p?.raw || p?.el;
+  if (el && p?.mouseDown) dispatchMouseLike(el, 'move', x, y);
+}
+function releaseMousePress(p, x = p?.x, y = p?.y) {
+  const el = p?.raw || p?.el;
+  if (!el || !p?.mouseDown) return;
+  dispatchMouseLike(el, 'up', Number.isFinite(x) ? x : p.x, Number.isFinite(y) ? y : p.y); p.mouseDown = false;
+}
 /** Clic au survol : seulement des commandes simples. Jamais un élément « gardé » (confirmations, suppressions), jamais le pavé de l'authentification forte,
     jamais un champ qui change de valeur tout seul (liste, curseur, saisie) : ceux-là restent au pincement. */
 const DWELL = 'button, a[href], [role="button"], [role="tab"], [role="switch"], summary, input[type=checkbox], input[type=radio], .space-card, .tile';
@@ -511,7 +533,7 @@ function handle({ events, cursor, handCursors }, paused) {
   S.handCursors = handCursors || {};
   if (S.state === 'calibrating') { S.magnet = null; S.aimCursor = cursor || null; return calibrationStep(events, cursor); }
   if (paused) { S.magnet = null; S.aimCursor = null; S.handCursors = {}; S.dwell?.reset(); for (const e of events) if (e.type === 'palm') resume(); setCursor('paused', cursor?.palm || 0, 'En pause · main ouverte pour reprendre'); return; }
-  if (!cursor) { if (S.keyboard?.stroke) finishKeyboardStroke(S.keyboard); S.magnet = null; S.aimCursor = null; S.handCursors = {}; S.dwell?.reset(); setCursor('lost'); clearHover(); return; }
+  if (!cursor) { if (S.keyboard?.stroke) finishKeyboardStroke(S.keyboard); releaseMousePress(S.press); S.press = null; S.magnet = null; S.aimCursor = null; S.handCursors = {}; S.dwell?.reset(); setCursor('lost'); clearHover(); return; }
   const previousMagnet = S.magnet, previousAim = S.aimCursor;
   if (S.keyboard) { S.magnet = null; S.aimCursor = cursor; }
   else if (cursor.pose === 'point' && !cursor.pinch && !cursor.dragging && !S.press) cursor = magneticCursor(cursor);
@@ -526,25 +548,27 @@ function handle({ events, cursor, handCursors }, paused) {
         const el = elementAt(e.x, e.y), wt = el && senseTarget(el), sp = el && scrollParent(el);
         S.press = { el: el?.closest(INTERACTIVE) || el, raw: el, wt, sp, x: e.x, y: e.y, guarded: isGuarded(el), done: false, mode: 'press' };
         if (isPad(el)) { pulse('no'); toast('L’authentification forte exige le clavier ou l’écran : un geste ne peut pas la valider.', 'warn'); S.engine.consumePress(); S.press.done = true; }
+        else beginMousePress(S.press);
         break;
       }
       case 'hold': if (S.press?.guarded && !S.press.done && getSettings().senseGuard !== false) { const p = e.ms / GUARD_MS; if (p >= 1) { S.press.done = true; S.engine.consumePress(); pulse('ok'); activate(S.press.el, S.press.x, S.press.y); } } break;
       case 'click': {
-        const p = S.press; S.press = null; if (!p || p.done) break;
+        const p = S.press; S.press = null; if (!p) break;
+        releaseMousePress(p, e.x, e.y); if (p.done) break;
         if (p.guarded) { pulse('no'); toast(getSettings().senseGuard === false ? 'Les confirmations par geste sont désactivées : utilisez la souris, le clavier ou l’écran.' : 'Action importante : maintenez le pincement 1,5 s pour confirmer.', 'warn'); break; }
         S.dwell?.lock(dwellTarget(e.x, e.y)?.t || null); // pas de second clic au survol juste après
         if (p.el) { pulse('click'); activate(p.raw || p.el, e.x, e.y); } else pulse('click');
         break;
       }
-      case 'release': case 'cancel': S.press = null; break;
+      case 'release': case 'cancel': { const p = S.press; S.press = null; releaseMousePress(p, e.x, e.y); break; }
       case 'dragstart': {
-        const p = S.press; if (!p) break; p.mode = 'drag';
+        const p = S.press; if (!p) break; p.mode = 'drag'; moveMousePress(p, e.x, e.y);
         if (p.wt?.kind === 'move') senseMove.start(p.wt.win);
         else if (p.raw?.matches?.('input[type=range]')) p.range = p.raw;
         break;
       }
       case 'drag': {
-        const p = S.press; if (!p) break;
+        const p = S.press; if (!p) break; moveMousePress(p, e.x, e.y);
         if (p.wt?.kind === 'move') senseMove.by(p.wt.win, e.dx, e.dy, e.x, e.y);
         else if (p.wt?.kind === 'size') senseSize.by(p.wt.win, e.dx, e.dy);
         else if (p.wt?.kind === 'content' && p.wt.sense.drag) p.wt.sense.drag(e.dx, e.dy, e.x, e.y);
@@ -552,7 +576,7 @@ function handle({ events, cursor, handCursors }, paused) {
         else if (p.sp) p.sp.scrollTop -= e.dy * 1.4;
         break;
       }
-      case 'dragend': { const p = S.press; S.press = null; if (p?.wt?.kind === 'move') senseMove.end(p.wt.win, e.x, e.y); else if (p?.wt?.kind === 'size') senseSize.end(); break; }
+      case 'dragend': { const p = S.press; S.press = null; releaseMousePress(p, e.x, e.y); if (p?.wt?.kind === 'move') senseMove.end(p.wt.win, e.x, e.y); else if (p?.wt?.kind === 'size') senseSize.end(); break; }
       case 'zoomstart': S.zoomEl = elementAt(e.x, e.y); S.zoomWt = S.zoomEl && senseTarget(S.zoomEl); if (!S.zoomWt?.sense?.zoom && !S.hintZoom) { S.hintZoom = true; toast('Le zoom à deux mains s’applique aux modèles 3D et aux graphiques : placez-vous au-dessus de l’un d’eux.', 'info'); } break;
       case 'zoom': if (S.zoomWt?.sense?.zoom) S.zoomWt.sense.zoom(e.factor, e.x, e.y); else if (e.pushPull) { const wt = senseTarget(elementAt(e.x, e.y)); wt?.sense?.zoom?.(e.factor, e.x, e.y); } break;
       case 'zoomend': S.zoomWt = null; S.zoomEl = null; break;
@@ -591,7 +615,7 @@ function openMenu(x, y) {
   document.body.append(S.menu); pulse('ok'); S.menuTimer = setTimeout(closeMenu, 7000);
 }
 function closeMenu() { clearTimeout(S.menuTimer); S.menu?.remove(); S.menu = null; }
-function pause() { if (S.state !== 'tracking') return; S.state = 'paused'; S.press = null; clearHover(); emit(); toast('SENSE en pause : la caméra reste active. Main ouverte immobile pour reprendre.', 'info'); }
+function pause() { if (S.state !== 'tracking') return; releaseMousePress(S.press); S.press = null; S.state = 'paused'; clearHover(); emit(); toast('SENSE en pause : la caméra reste active. Main ouverte immobile pour reprendre.', 'info'); }
 function resume() { if (S.state !== 'paused') return; S.state = 'tracking'; emit(); pulse('ok'); }
 export const pauseSense = () => (S.state === 'paused' ? resume() : pause());
 
