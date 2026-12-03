@@ -4,7 +4,7 @@
    sélection d'une pièce (nom affiché), capture PNG. Rendu à la demande (aucune image calculée quand rien ne bouge) et pause quand la fenêtre est cachée.
    Sécurité des fichiers : lus localement (jamais envoyés), taille et nombre de triangles bornés, aucune ressource externe autorisée dans un glTF. */
 import { h, icon, download, clamp, toast, bus } from './util.js';
-import { validateScene, compileExpr, presetScene, presetList, parseColor } from './model-spec.js';
+import { validateScene, compileExpr, presetScene, presetList, presetFile, parseColor } from './model-spec.js';
 import { applyEdits, findTargets, History, analyzeParts, isBond, isOrbiting } from './model-edit.js';
 import { createEditor } from './model-editor.js';
 import { addFindings } from './findings.js';
@@ -291,9 +291,10 @@ export async function mountModel(body, props = {}, api = {}) {
   });
 
   /* ---------- Fichiers locaux ---------- */
-  async function loadFile(file) {
-    if (!file) return; if (file.size > MAX_FILE) return toast(`Fichier trop volumineux (max ${MAX_FILE / 1048576} Mo).`, 'warn');
-    const ext = (file.name.split('.').pop() || '').toLowerCase(); info.textContent = `Lecture de « ${file.name} »…`;
+  async function loadFile(file, displayTitle = file?.name) {
+    if (!file) return false;
+    if (file.size > MAX_FILE) { toast(`Fichier trop volumineux (max ${MAX_FILE / 1048576} Mo).`, 'warn'); return false; }
+    const ext = (file.name.split('.').pop() || '').toLowerCase(), title = String(displayTitle || file.name).slice(0, 80); info.textContent = `Lecture de « ${title} »…`;
     try {
       let obj;
       if (ext === 'stl') { const g = new T.STLLoader().parse(await file.arrayBuffer()); g.computeVertexNormals(); obj = new T.Mesh(g, new T.MeshStandardMaterial({ color: DEFAULT_COLOR })); }
@@ -306,14 +307,26 @@ export async function mountModel(body, props = {}, api = {}) {
       } else throw new Error('Formats acceptés : GLB, glTF autonome, OBJ, STL.');
       let tris = 0; obj.traverse(m => { if (m.isMesh) tris += m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3; });
       if (tris > MAX_TRIS) { disposeObj(obj); throw new Error(`Modèle trop lourd (${Math.round(tris).toLocaleString('fr-FR')} triangles, maximum ${MAX_TRIS.toLocaleString('fr-FR')}).`); }
-      clear(); st.scene = { title: file.name, objects: [], units: '' }; st.source = { kind: 'file', name: file.name }; st.note = '';
+      clear(); st.scene = { title, objects: [], units: '' }; st.source = { kind: 'file', name: file.name }; st.note = '';
       const box = new T.Box3().setFromObject(obj), size = box.getSize(new T.Vector3()).length() || 1, k = 6 / size; obj.scale.multiplyScalar(k); obj.position.sub(box.getCenter(new T.Vector3()).multiplyScalar(k));
       root.add(obj); obj.updateMatrixWorld(true);
       const meshes = []; obj.traverse(m => { if (m.isMesh) meshes.push(m); });
       for (const m of meshes.slice(0, 600)) { makePart(m, { name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`, fromFile: true, color: null, opacity: 1 }); }
       for (const p of st.parts) p.base = p.mesh.position.clone();
-      hist.clear(); st.explode = 0; explode.value = '0'; measure(); applyMode(); frame(true); describe(); api.setTitle?.(file.name); toast(`« ${file.name} » chargé localement.`, 'info');
-    } catch (e) { info.textContent = e.message || 'Fichier illisible.'; toast(e.message || 'Fichier 3D illisible.', 'error'); }
+      hist.clear(); st.explode = 0; explode.value = '0'; measure(); applyMode(); frame(true); describe(); api.setTitle?.(title); toast(`« ${title} » chargé localement.`, 'info'); return true;
+    } catch (e) { info.textContent = e.message || 'Fichier illisible.'; toast(e.message || 'Fichier 3D illisible.', 'error'); return false; }
+  }
+  async function loadPresetAsset(id) {
+    const path = presetFile(id); if (!path) return false;
+    const label = presetList().find(p => p.id === id)?.label || path.split('/').pop().replace(/\.glb$/i, '');
+    try {
+      const url = new URL(path.split('/').map(encodeURIComponent).join('/'), import.meta.url);
+      const response = await fetch(url, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error(`Modèle « ${label} » introuvable dans Ateliers/Modèles (${response.status}).`);
+      const blob = await response.blob();
+      if (blob.size > MAX_FILE) throw new Error(`Le modèle « ${label} » dépasse la taille maximale autorisée.`);
+      return await loadFile(new File([blob], `${label}.glb`, { type: 'model/gltf-binary' }), label);
+    } catch (e) { info.textContent = e.message || 'Chargement du modèle impossible.'; toast(e.message || 'Chargement du modèle impossible.', 'error'); return false; }
   }
   fileIn.addEventListener('change', () => { const f = fileIn.files?.[0]; fileIn.value = ''; loadFile(f); });
   stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('drop'); });
@@ -343,8 +356,9 @@ export async function mountModel(body, props = {}, api = {}) {
   document.addEventListener('visibilitychange', onVis);
 
   /* ---------- Contenu initial ---------- */
-  const initial = props.scene ? validateScene(props.scene) : { scene: presetScene(props.preset || 'icosahedron'), warnings: [] };
-  resize(); buildScene(initial.scene); if (initial.warnings?.length) toast(initial.warnings.slice(0, 2).join(' '), 'warn');
+  resize();
+  if (presetFile(props.preset)) { if (!await loadPresetAsset(props.preset)) buildScene(presetScene('icosahedron')); }
+  else { const initial = props.scene ? validateScene(props.scene) : { scene: presetScene(props.preset || 'icosahedron'), warnings: [] }; buildScene(initial.scene); if (initial.warnings?.length) toast(initial.warnings.slice(0, 2).join(' '), 'warn'); }
   /* Contrôle par gestes : rotation par glisser, zoom par pincement à deux mains. */
   const sense = {
     drag(dx, dy) { const off = camera.position.clone().sub(controls.target), sp = new T.Spherical().setFromVector3(off); sp.theta -= dx * 0.008; sp.phi = clamp(sp.phi - dy * 0.008, 0.05, Math.PI - 0.05); off.setFromSpherical(sp); camera.position.copy(controls.target).add(off); controls.update(); st.dirty = true; schedule(); },
@@ -362,7 +376,7 @@ export async function mountModel(body, props = {}, api = {}) {
     /** Modification pilotée par la voix ou l'IA : mode, éclatement, rotation, couleurs, ajout/retrait d'objets, sélection. Retourne un résumé. */
     update(u = {}) {
       const done = [], legacy = !!(u.add?.length || u.remove || u.color);
-      if (u.scene || u.preset) { const v = u.scene ? validateScene(u.scene) : { scene: presetScene(u.preset), warnings: [] }; buildScene(v.scene); hist.clear(); api.setTitle?.(v.scene.title); done.push('modèle remplacé'); }
+      if (u.scene || u.preset) { if (u.scene) { const v = validateScene(u.scene); buildScene(v.scene); hist.clear(); api.setTitle?.(v.scene.title); done.push('modèle remplacé'); } else if (presetFile(u.preset)) { hist.clear(); loadPresetAsset(u.preset); done.push('modèle chargé'); } else { const v = { scene: presetScene(u.preset), warnings: [] }; buildScene(v.scene); hist.clear(); api.setTitle?.(v.scene.title); done.push('modèle remplacé'); } }
       else if (legacy) hist.push(snapshot()); // ajouts, retraits et couleurs par nom restent annulables
       for (const [key, fn, word] of [['undo', undo, 'annulé'], ['redo', redo, 'rétabli']]) if (u[key]) { const n = Math.min(20, Math.max(1, Math.round(+u[key] || 1))); let k = 0; for (; k < n && fn(); k++); if (k) done.push(`${k} modification${k > 1 ? 's' : ''} ${word}${k > 1 ? 'es' : 'e'}`); else done.push(`rien à ${key === 'undo' ? 'annuler' : 'rétablir'}`); }
       if (Array.isArray(u.edits) && u.edits.length) { const r = edit(u.edits.slice(0, 40)); if (!r.done.length && r.errors.length) throw new Error(r.errors.slice(0, 2).join(' ')); done.push(...r.done, ...r.errors.slice(0, 2).map(e => `attention : ${e}`)); }
