@@ -24,6 +24,11 @@ export function initWindows(el) {
 }
 function bounds() { const r = layer.getBoundingClientRect(); return { w: r.width || 1200, h: r.height || 700, left: r.left, top: r.top }; }
 function place(w) { const s = w.el.style; s.left = w.x + 'px'; s.top = w.y + 'px'; s.width = w.w + 'px'; s.height = w.h + 'px'; }
+function playOrbEntry(w) {
+  clearTimeout(w.orbTimer); w.el.classList.remove('hwin-enter-orb'); void w.el.offsetWidth;
+  w.el.classList.add('hwin-enter-orb');
+  w.orbTimer = setTimeout(() => w.el?.classList.remove('hwin-enter-orb'), 820);
+}
 function keepInside(w) { const b = bounds(); w.w = clamp(w.w, 240, Math.max(240, b.w - 8)); w.h = clamp(w.h, 160, Math.max(160, b.h - 8)); w.x = clamp(w.x, -w.w + 90, b.w - 90); w.y = clamp(w.y, 0, b.h - 44); if (!w.max) place(w); }
 function renderTray() {
   if (!tray) return; tray.replaceChildren(...[...wins.values()].map(w => h('button', { type: 'button', class: 'wchip', dataset: { min: w.min ? '1' : '', focused: w.el.classList.contains('focused') ? '1' : '' }, title: w.title, 'aria-label': `${w.title}${w.min ? ' (réduite)' : ''}`, onclick: () => (w.min || !w.el.classList.contains('focused') ? focusWindow(w.id) : minimizeWindow(w.id)) }, icon(w.icon || 'tiles'), h('span', {}, w.title))));
@@ -38,13 +43,13 @@ function persist() {
   }, 400);
 }
 /** Ouvre une fenêtre et renvoie { id, … }. Lève une Error lisible si l'affichage est indisponible. */
-export async function openWindow({ kind, title, icon: ic, props = {}, id, x, y, w, h: hh, min = false, focus = true } = {}) {
+export async function openWindow({ kind, title, icon: ic, props = {}, id, x, y, w, h: hh, min = false, max = false, focus = true } = {}) {
   if (!layer) throw Object.assign(new Error('Affichage des fenêtres indisponible ici.'), { code: 'UNSUPPORTED' });
   let def = kinds.get(kind); if (!def) throw new Error(`Type de fenêtre inconnu : ${kind}.`);
   if (def.load) { def = { ...def, ...(await def.load()) }; }
   if (def.singleton) { const ex = [...wins.values()].find(x => x.kind === kind); if (ex) { if (ex.inst?.update) ex.inst.update(props); focusWindow(ex.id); return ex; } }
   if (wins.size >= MAX_WINDOWS) { const victim = [...wins.values()].find(x => x.min) || [...wins.values()][0]; closeWindow(victim.id, { silent: true }); }
-  const b = bounds(), win = { id: id || uid('win'), kind, title: String(title || def.title || 'Fenêtre').slice(0, 80), icon: ic || def.icon || 'tiles', props, min: false, max: false, w: w || Math.min(def.w || 520, b.w - 24), h: hh || Math.min(def.h || 400, b.h - 24) };
+  const b = bounds(), win = { id: id || uid('win'), kind, title: String(title || def.title || 'Fenêtre').slice(0, 80), icon: ic || def.icon || 'tiles', props, min: false, max: !!max, w: w || Math.min(def.w || 520, b.w - 24), h: hh || Math.min(def.h || 400, b.h - 24) };
   const side = b.w > 1100 ? b.w * 0.56 : (b.w - win.w) / 2; cascade = (cascade + 1) % 6;
   win.x = x ?? clamp(side + cascade * 26 - 60, 8, b.w - win.w - 8); win.y = y ?? clamp(40 + cascade * 26, 8, b.h - win.h - 8);
   const body = h('div', { class: 'hwin-body' }), titleEl = h('h3', {}, win.title), meta = h('span', { class: 'hwin-meta' });
@@ -53,12 +58,13 @@ export async function openWindow({ kind, title, icon: ic, props = {}, id, x, y, 
     h('button', { type: 'button', class: 'hwin-btn', 'aria-label': 'Agrandir', title: 'Agrandir / restaurer', onclick: () => toggleMax(win.id) }, h('i', { class: 'g-max' })),
     h('button', { type: 'button', class: 'hwin-btn close', 'aria-label': 'Fermer', title: 'Fermer', onclick: () => requestClose(win.id) }, icon('x')));
   const grip = h('i', { class: 'hwin-resize', 'aria-hidden': 'true' });
-  win.el = h('section', { class: 'hwin hwin-in', role: 'dialog', 'aria-modal': 'false', 'aria-label': win.title, dataset: { kind, id: win.id } }, h('i', { class: 'hwin-corner tl' }), h('i', { class: 'hwin-corner br' }), bar, body, grip);
+  win.el = h('section', { class: win.max ? 'hwin max hwin-enter-orb' : 'hwin hwin-in', role: 'dialog', 'aria-modal': 'false', 'aria-label': win.title, dataset: { kind, id: win.id } }, h('i', { class: 'hwin-corner tl' }), h('i', { class: 'hwin-corner br' }), bar, body, grip);
   win.titleEl = titleEl; win.meta = meta; win.body = body; wins.set(win.id, win);
   layer.append(win.el); place(win); keepInside(win);
   wireDrag(win, bar, grip);
   win.el.addEventListener('pointerdown', () => focusWindow(win.id), { capture: true });
-  setTimeout(() => win.el.classList.remove('hwin-in'), 420);
+  if (win.max) win.orbTimer = setTimeout(() => win.el?.classList.remove('hwin-enter-orb'), 820);
+  else setTimeout(() => win.el.classList.remove('hwin-in'), 420);
   const api = { id: win.id, setTitle: t => { win.title = String(t).slice(0, 80); titleEl.textContent = win.title; win.el.setAttribute('aria-label', win.title); renderTray(); persist(); }, setMeta: t => { meta.textContent = t || ''; }, close: () => closeWindow(win.id), persist, get el() { return win.el; } };
   try { win.inst = (await def.mount(body, props, api)) || {}; }
   catch (e) { body.replaceChildren(h('p', { class: 'hwin-err' }, icon('alert'), e?.message || 'Contenu indisponible.')); win.inst = {}; win.error = e?.message || 'Contenu indisponible.'; }
@@ -73,10 +79,20 @@ export function focusWindow(id) {
   w.el.style.zIndex = String(++z); renderTray();
 }
 export function minimizeWindow(id) { const w = wins.get(id); if (!w) return; w.min = true; w.el.hidden = true; w.el.classList.remove('focused'); w.inst?.pause?.(); const next = [...wins.values()].reverse().find(x => !x.min); if (next) focusWindow(next.id); renderTray(); persist(); }
-export function toggleMax(id) { const w = wins.get(id); if (!w) return; w.max = !w.max; w.el.classList.toggle('max', w.max); if (!w.max) place(w); w.inst?.resize?.(); focusWindow(id); }
+export function setWindowMaximized(id, maximized = true) {
+  const w = wins.get(id); if (!w) return false;
+  const next = !!maximized;
+  if (next === w.max) { focusWindow(id); return true; }
+  w.max = next;
+  if (next) { w.el.classList.add('max'); playOrbEntry(w); }
+  else { clearTimeout(w.orbTimer); w.el.classList.remove('max', 'hwin-enter-orb'); place(w); }
+  w.inst?.resize?.(); focusWindow(id); persist(); return true;
+}
+export function toggleMax(id) { const w = wins.get(id); return w ? setWindowMaximized(id, !w.max) : false; }
 export function closeWindow(id, { silent = false } = {}) {
   const w = wins.get(id); if (!w) return false; wins.delete(id);
   try { w.inst?.destroy?.(); } catch (e) { console.error('[G.E.N.I.S] fenêtre', e); }
+  clearTimeout(w.orbTimer);
   if (silent || w.el.hidden) w.el.remove(); else { w.el.classList.add('hwin-out'); setTimeout(() => w.el.remove(), 180); }
   const next = [...wins.values()].reverse().find(x => !x.min); if (next) focusWindow(next.id);
   renderTray(); persist(); return true;
@@ -89,7 +105,7 @@ export function arrange(mode = 'tile') {
   const list = [...wins.values()].filter(w => !w.min); if (!list.length) return 0;
   const b = bounds(), g = 10;
   list.forEach((w, i) => {
-    w.max = false; w.el.classList.remove('max');
+    w.max = false; clearTimeout(w.orbTimer); w.el.classList.remove('max', 'hwin-enter-orb');
     if (mode === 'cascade') { w.w = Math.min(560, b.w - 40); w.h = Math.min(420, b.h - 40); w.x = 20 + i * 30; w.y = 14 + i * 30; }
     else if (mode === 'stack') { const hh = (b.h - g * (list.length + 1)) / list.length; w.w = Math.min(460, b.w - 2 * g); w.h = Math.max(160, hh); w.x = b.w - w.w - g; w.y = g + i * (w.h + g); }
     else { const cols = Math.ceil(Math.sqrt(list.length)), rows = Math.ceil(list.length / cols), cw = (b.w - g * (cols + 1)) / cols, rh = (b.h - g * (rows + 1)) / rows; w.w = Math.max(240, cw); w.h = Math.max(160, rh); w.x = g + (i % cols) * (cw + g); w.y = g + Math.floor(i / cols) * (rh + g); }
@@ -103,7 +119,7 @@ function wireDrag(w, bar, grip) {
   const start = (e, mode) => {
     if (e.button > 0 || (mode === 'move' && e.target.closest('button')) || compact()) return;
     e.preventDefault(); focusWindow(w.id); const sx = e.clientX, sy = e.clientY, ox = w.x, oy = w.y, ow = w.w, oh = w.h;
-    if (w.max) { w.max = false; w.el.classList.remove('max'); }
+    if (w.max) { w.max = false; clearTimeout(w.orbTimer); w.el.classList.remove('max', 'hwin-enter-orb'); }
     try { (e.currentTarget || bar).setPointerCapture(e.pointerId); } catch {}
     const target = e.currentTarget; layer.classList.add(mode === 'move' ? 'moving' : 'sizing');
     const mv = ev => { const dx = ev.clientX - sx, dy = ev.clientY - sy; if (mode === 'move') { w.x = ox + dx; w.y = oy + dy; trash.classList.toggle('hot', overTrash(ev.clientX, ev.clientY)); } else { w.w = ow + dx; w.h = oh + dy; } keepInside(w); w.inst?.resize?.(); };
@@ -127,7 +143,7 @@ export function senseTarget(el) {
   return w.inst?.sense ? { kind: 'content', win: w, sense: w.inst.sense } : { kind: 'window', win: w };
 }
 export const senseMove = {
-  start(w) { focusWindow(w.id); if (w.max) { w.max = false; w.el.classList.remove('max'); } layer.classList.add('moving'); },
+  start(w) { focusWindow(w.id); if (w.max) { w.max = false; clearTimeout(w.orbTimer); w.el.classList.remove('max', 'hwin-enter-orb'); } layer.classList.add('moving'); },
   by(w, dx, dy, cx, cy) { w.x += dx; w.y += dy; keepInside(w); trash.classList.toggle('hot', overTrash(cx, cy)); },
   end(w, cx, cy) { layer.classList.remove('moving'); trash.classList.remove('hot'); if (overTrash(cx, cy)) requestClose(w.id); else persist(); }
 };
