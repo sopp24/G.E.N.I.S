@@ -128,6 +128,11 @@ input[type=range]{width:160px;accent-color:var(--accent)}.acc{border-bottom:1px 
 .hwin-err{display:flex;gap:8px;align-items:center;color:var(--amber);font-size:.86rem}
 .hwin-in{animation:winIn .46s cubic-bezier(.2,.9,.25,1)}
 .hwin-out{animation:winOut .18s ease-in forwards}
+/* Entrée plein écran : le contenu apparaît depuis le centre de l’orbe, comme un passage à travers sa surface. */
+.hwin-enter-orb{transform-origin:50% 44%;animation:winOrbEntry .82s cubic-bezier(.16,.88,.25,1) both}
+.hwin-enter-orb::after{content:"";position:absolute;z-index:20;left:50%;top:44%;width:12vmin;height:12vmin;translate:-50% -50%;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fff 0%,rgba(var(--holo-rgb),.9) 15%,rgba(var(--holo-rgb),.34) 42%,transparent 72%);box-shadow:0 0 54px rgba(var(--holo-rgb),.5);opacity:0;animation:winOrbBloom .72s ease-out both}
+@keyframes winOrbEntry{0%{opacity:0;clip-path:circle(0% at 50% 44%);transform:scale(.96);filter:blur(14px) brightness(1.9)}34%{opacity:1;filter:blur(5px) brightness(1.45)}100%{opacity:1;clip-path:circle(150% at 50% 44%);transform:scale(1);filter:none}}
+@keyframes winOrbBloom{0%{opacity:0;transform:scale(.06)}14%{opacity:.9}100%{opacity:0;transform:scale(12)}}
 @keyframes winIn{from{opacity:0;transform:scale(.9);clip-path:circle(6% at 50% 50%);filter:blur(6px) contrast(1.4)}55%{opacity:1;clip-path:circle(75% at 50% 50%);filter:blur(0)}to{opacity:1;transform:none;clip-path:circle(150% at 50% 50%)}}
 @keyframes winOut{to{opacity:0;transform:scale(.96)}}
 .wtray{position:absolute;left:12px;bottom:8px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px);z-index:9500}.wtrash{z-index:9600}
@@ -244,8 +249,8 @@ input[type=range]{width:160px;accent-color:var(--accent)}.acc{border-bottom:1px 
   .topbar button,.topbar a,.topbar nav{-webkit-app-region:no-drag;app-region:no-drag}
 }
 /* animations réduites : aucune rotation, aucun balayage */
-[data-motion=reduced] .hwin-in,[data-motion=reduced] .sense-boot-ring::before{animation:none!important}
-@media (prefers-reduced-motion: reduce){.hwin-in,.sense-boot-ring::before{animation:none!important}}
+[data-motion=reduced] .hwin-in,[data-motion=reduced] .hwin-enter-orb,[data-motion=reduced] .hwin-enter-orb::after,[data-motion=reduced] .sense-boot-ring::before{animation:none!important;filter:none!important;clip-path:none!important}
+@media (prefers-reduced-motion: reduce){.hwin-in,.hwin-enter-orb,.hwin-enter-orb::after,.sense-boot-ring::before{animation:none!important;filter:none!important;clip-path:none!important}}
 #micChip .i{width:1.05em;height:1.05em}
 
 /* ======================================================================
