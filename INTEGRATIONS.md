@@ -18,12 +18,12 @@
 | Pièces jointes | Texte, CSV, JSON, PDF, DOCX, XLSX, PPTX, images (OCR) ; modèles 3D ouverts dans l'Atelier | 15 Mo ; bibliothèques auto-hébergées chargées à la demande ; `.xls` retiré (utilisez `.xlsx`/`.csv`) |
 | Dossier autorisé | Lire/écrire/supprimer (niveau 4) dans un dossier choisi | Chrome/Edge ordinateur, durée de la session |
 | Vidéo (YouTube, Twitch, Netflix, Disney+, Prime, Canal+) | Ouvre la page / la recherche | Aucun contrôle de lecture ouvert |
-| **Atelier** (`connector-studio.js`) | Modèles 3D prêts à l'emploi (préréglages procéduraux + quatre entrées GLB : Cerveau, DNA (2), Cœur, Réacteur ARC), scènes sur mesure, surfaces, graphiques, fenêtres (ouvrir, lister, fermer, organiser), pilotage du modèle affiché, diagnostic système | WebGL requis ; scènes sur mesure : IA requise ; les GLB du catalogue doivent être présents dans `Ateliers/Modèles/` ; aucune action extérieure |
+| **Atelier** (`connector-studio.js`) | Modèles 3D prêts à l'emploi (préréglages procéduraux + quatre entrées GLB : Cerveau, DNA (2), Cœur, Réacteur ARC), scènes sur mesure, surfaces, graphiques, fenêtres (ouvrir, lister, fermer, organiser), pilotage du modèle affiché, diagnostic système | WebGL requis ; scènes sur mesure : IA requise ; les quatre GLB versionnés sont servis depuis `models/` ; aucune action extérieure |
 | **SENSE mode** (interface, pas un outil de l'IA) | Pilotage de l'interface aux gestes via la webcam, entièrement local | Webcam et HTTPS requis ; jamais activable par l'IA |
 
 ### Modèles 3D du catalogue
 
-Les quatre entrées GLB sont déclarées dans le catalogue et le chargeur les récupère uniquement à l'ouverture, sur la même origine que l'application. Elles ne nécessitent pas de connexion IA. Pour les rendre disponibles dans une publication, ajoutez exactement les fichiers `Cerveau.glb`, `DNA (2).glb`, `Cœur.glb` et `Réacteur ARC.glb` dans `Ateliers/Modèles/` à la racine du dépôt. Dans l'état du dépôt documenté ici, les références de code sont prêtes mais les binaires ne sont pas encore suivis par Git ; l'ouverture échouera tant qu'ils ne seront pas ajoutés.
+Les quatre entrées GLB sont déclarées dans le catalogue de l'interface **Atelier > Modèles** ; leurs fichiers statiques sont rangés séparément dans le dossier technique `models/` à la racine du dépôt. Le chargeur les récupère uniquement à l'ouverture, sur la même origine que l'application, sans connexion IA. Les quatre binaires (`Cerveau.glb`, `DNA (2).glb`, `Cœur.glb`, `Réacteur ARC.glb`) sont versionnés dans le dépôt. Le nom du dossier technique ne représente pas un emplacement supplémentaire dans l'interface.
 
 ## Configuration requise (via la passerelle)
 
