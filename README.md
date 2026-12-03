@@ -50,7 +50,7 @@ Tout ce qui « vit » à l'écran est fait de la même matière : un **ferroflui
 - **Analyser** : mesure réellement les pièces (boîtes englobantes) et note des constats chiffrés : dimensions, chevauchements, pièces isolées ou minuscules, noms en double, modèle lourd.
 - À la voix ou à l'écrit : *« déplace la pièce Mur de 2 vers la droite »*, *« ajoute une sphère rouge »*, *« supprime la pièce Toit »*, *« annule la dernière modification »*, *« mesure le modèle »*.
 
-**Catalogue GLB (v4.14)** — l'Atelier propose aussi quatre modèles 3D à ouvrir sans IA : **Cerveau**, **DNA (2)**, **Cœur** et **Réacteur ARC**. Le catalogue et le chargement à la demande sont intégrés ; pour qu'ils soient effectivement disponibles sur le site publié, les binaires doivent être présents dans `Ateliers/Modèles/` avec leurs noms exacts. Voir `Ateliers/Modèles/README.md`.
+**Catalogue GLB (v4.14.1)** — dans **Atelier > Modèles**, quatre modèles 3D sont disponibles sans IA : **Cerveau**, **DNA (2)**, **Cœur** et **Réacteur ARC**. Le catalogue les charge à la demande depuis le dossier technique `models/` à la racine du dépôt. Ce dossier de ressources n'est pas l'arborescence de l'interface ; voir `models/README.md`.
 
 
 **Pages web** — fenêtre « Page web » (tuile *Atelier › Page web*, ou *« ouvre wikipedia.org/wiki/Paris »*) : la page s'ouvre dans un onglet du navigateur courant (Chrome si G.E.N.I.S y est ouverte), avec le profil et la session Google de ce navigateur. Elle n'est pas intégrée dans une iframe. Le **mode lecture** (texte seul, liens cliquables) reste disponible dans G.E.N.I.S ; l'IA peut **ouvrir** une page (`web_open_page`) ou la **lire** (`web_read_page`) pour la résumer : Wikipédia se lit directement, les autres sites demandent la passerelle (voir ci-dessous) et l'autorisation « Lire le contenu de pages web ».
@@ -64,7 +64,7 @@ Tout ce qui « vit » à l'écran est fait de la même matière : un **ferroflui
 - **HUD** : la matière ferrofluide réagit à chaque état (écoute, réflexion, réponse, confirmation, erreur), télémétrie discrète dans les coins (IA, réseau, stockage, micro, batterie, minuteurs… toutes **mesurées**, rien de décoratif inventé), séquence de démarrage qui affiche de vraies vérifications, salutation à la manière de JARVIS (« Bonsoir, Monsieur. Il est 21 h 04… » : la formule d'adresse se règle dans *Réglages › Profil*).
 - **Personnalité JARVIS** : calme, précise, vouvoiement, humour pince-sans-rire très léger, propose une seule suite utile, annonce ce qu'elle fait (« Rendu terminé. »). Toujours aucune réussite simulée.
 - **Fenêtres flottantes** : G.E.N.I.S ouvre de vraies fenêtres flottantes (déplacer, redimensionner, réduire, agrandir, organiser en mosaïque/cascade/colonne, **jeter dans la corbeille** en les glissant vers le bas, comme Tony Stark). Elles se restaurent au prochain lancement.
-- **Atelier 3D et modélisation** : « Modélise une molécule d'eau », « Montre-moi le système solaire », « Ouvre le Cerveau », « Montre le cœur », « Ouvre le Réacteur ARC », « Dessine-moi une maison », « Surface z = sin(x)·cos(y) », « Trace sin(x) et x²/4 de −5 à 5 »… Le catalogue comprend des préréglages procéduraux et quatre modèles GLB (Cerveau, DNA (2), Cœur, Réacteur ARC), chargés à la demande sans IA lorsque leurs fichiers sont présents dans `Ateliers/Modèles/`. Visionneuse holographique interactive (rotation, zoom, **vue éclatée**, sélection des pièces, modes holographique / solide / filaire, capture PNG), ouverture de vos fichiers **GLB, glTF, OBJ, STL** (lus localement). Avec une IA connectée, G.E.N.I.S **construit des modèles sur mesure** (« modélise un pont suspendu », « une chaise de bureau ») et les modifie à la voix (« éclate le modèle », « passe la roue en rouge », « mode filaire »).
+- **Atelier 3D et modélisation** : « Modélise une molécule d'eau », « Montre-moi le système solaire », « Ouvre le Cerveau », « Montre le cœur », « Ouvre le Réacteur ARC », « Dessine-moi une maison », « Surface z = sin(x)·cos(y) », « Trace sin(x) et x²/4 de −5 à 5 »… Le catalogue comprend des préréglages procéduraux et quatre modèles GLB (Cerveau, DNA (2), Cœur, Réacteur ARC), chargés à la demande sans IA depuis `models/`. Visionneuse holographique interactive (rotation, zoom, **vue éclatée**, sélection des pièces, modes holographique / solide / filaire, capture PNG), ouverture de vos fichiers **GLB, glTF, OBJ, STL** (lus localement). Avec une IA connectée, G.E.N.I.S **construit des modèles sur mesure** (« modélise un pont suspendu », « une chaise de bureau ») et les modifie à la voix (« éclate le modèle », « passe la roue en rouge », « mode filaire »).
 - **Sécurité renforcée** : plus aucun script chargé depuis un CDN (toutes les bibliothèques sont auto-hébergées et vérifiées par empreinte), télémétrie MediaPipe neutralisée, bibliothèque XLSX vulnérable remplacée, CSP resserrée. Détails : `SECURITY.md`.
 
 ---
@@ -73,9 +73,9 @@ Tout ce qui « vit » à l'écran est fait de la même matière : un **ferroflui
 
 ### 1. Publier l'interface (GitHub Pages)
 
-Les modules applicatifs sont principalement à la racine pour être servis directement par GitHub Pages, sans build. Certains contenus sont rangés dans des sous-dossiers : **conservez impérativement leurs chemins relatifs**, notamment `Ateliers/Modèles/` pour les fichiers GLB.
+Les modules applicatifs sont principalement à la racine pour être servis directement par GitHub Pages, sans build. Les quatre GLB sont rangés dans le dossier technique `models/` : c'est un chemin de ressources du dépôt, distinct de la rubrique **Atelier > Modèles** affichée sur le site. Conservez impérativement ce chemin relatif.
 
-1. Décompressez l'archive à la racine de votre copie du dépôt en conservant l'arborescence. Ajoutez et poussez les fichiers avec Git (`git add -A`, `git commit`, `git push`), ou utilisez **Add file › Upload files** en veillant à conserver le chemin des sous-dossiers. Pour les quatre modèles 3D, placez les binaires directement dans `Ateliers/Modèles/`. GitHub accepte 100 fichiers par envoi ; si l'envoi échoue, faites-le en plusieurs fois. Aucun fichier applicatif du dépôt ne dépasse la limite de 25 Mo.
+1. Décompressez l'archive à la racine de votre copie du dépôt en conservant l'arborescence. Ajoutez et poussez les fichiers avec Git (`git add -A`, `git commit`, `git push`), ou utilisez **Add file › Upload files** en veillant à conserver le chemin des sous-dossiers. Les quatre modèles 3D sont déjà versionnés dans `models/` ; conservez ce chemin relatif lors du clonage ou de l'envoi du dépôt. GitHub accepte 100 fichiers par envoi ; si l'envoi échoue, faites-le en plusieurs fois. Aucun fichier applicatif du dépôt ne dépasse la limite de 25 Mo.
 2. **Settings › Pages › Build and deployment** : *Source* = **Deploy from a branch**, branche **main**, dossier **/ (root)**.
 3. Au bout d'une minute : `https://sopp24.github.io/G.E.N.I.S/`. Ouvrez-la ; installez-la (menu du navigateur › *Installer l'application*, ou sur iPhone/iPad *Partager › Sur l'écran d'accueil*).
 4. *Facultatif* : les vérifications automatiques. Aucun workflow GitHub Actions n'est inclus dans ce dépôt plat (il exigerait un dossier `.github/workflows/`) ; `npm run verify` exécute les mêmes contrôles en local. Les fichiers commençant par un point (`.gitignore`, `.dev.vars.example`) peuvent être masqués par votre système : ils sont bien dans le dépôt.
@@ -150,7 +150,7 @@ Il n'y a **pas d'étape de build** : ce que vous voyez dans le dépôt est exact
 |---|---|
 | Interface | `index.html`, `styles.css`, `ui.js`, `panels.js`, `cards.js`, `modals.js`, `waveform.js`, `app.js` |
 | Matière ferrofluide, HUD, fenêtres | `waveform.js` (simulation : cœur, gouttelettes, réseau), `ferrofluid.js` (rendu WebGL2), `hud.js` (télémétrie, démarrage, diagnostic), `windows.js` (gestionnaire de fenêtres), `atelier.js` (types de fenêtres) |
-| Atelier 3D / graphiques | `model-spec.js` (scènes sûres et catalogue, y compris les quatre GLB), `modeler.js` (visionneuse three.js et chargement à la demande), `plotter.js`, `connector-studio.js`, `Ateliers/Modèles/*.glb` |
+| Atelier 3D / graphiques | `model-spec.js` (scènes sûres et catalogue, y compris les quatre GLB), `modeler.js` (visionneuse three.js et chargement à la demande), `plotter.js`, `connector-studio.js`, `models/*.glb` |
 | Bibliothèques auto-hébergées | `vendor-*`, `tesseract-core-*`, `*.traineddata`, `vendor-manifest.json`, `vendor-build.mjs`, `THIRD_PARTY_NOTICES.md` |
 | Voix | `voice.js` (écoute), `tts.js` (voix : prosodie + moteurs interchangeables), `audio.js` |
 | Cerveau | `brain.js` (orchestrateur), `nlu-local.js` (compréhension hors ligne), `agents.js`, `datetime-fr.js` |
@@ -161,7 +161,7 @@ Il n'y a **pas d'étape de build** : ce que vous voyez dans le dépôt est exact
 | Passerelle | `worker.js`, `wrangler.toml`, `.dev.vars.example` |
 | PWA | `manifest.webmanifest`, `sw.js`, `favicon.svg`, `genis-*.png`, `apple-touch-icon.png` |
 | Qualité | `test.mjs`, `smoke.mjs`, `check.mjs`, `package.json` |
-| Docs | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `INTEGRATIONS.md`, `FEATURES.md`, `SENSE-MODE.md`, `THIRD_PARTY_NOTICES.md`, `Ateliers/Modèles/README.md` |
+| Docs | `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `INTEGRATIONS.md`, `FEATURES.md`, `SENSE-MODE.md`, `THIRD_PARTY_NOTICES.md`, `models/README.md` |
 
 ## Verrouillage d'accès
 
@@ -179,5 +179,5 @@ Licence : tous droits réservés (voir `LICENSE`).
 - Vinted, Leboncoin, Amazon, Doctolib, Ameli, Pronote, Netflix… n'ont **pas d'API publique** : G.E.N.I.S prépare et ouvre, elle ne lit ni n'achète à votre place. Voir `INTEGRATIONS.md`.
 - Aucun paiement réel n'est branché : l'authentification forte est prête, mais « payer » n'existe pas encore comme action.
 - Toutes les apps hébergées sur `sopp24.github.io` **partagent la même origine navigateur** — stockage **et autorisations du navigateur** : voir `SECURITY.md › Isoler G.E.N.I.S` (une organisation GitHub gratuite suffit).
-- **Atelier 3D** : glTF uniquement autonome (`.glb`, ou `.gltf` aux ressources intégrées) ; les compressions Draco/KTX2 ne sont pas prises en charge ; 60 Mo et 3 millions de triangles maximum. Sans IA, les préréglages procéduraux, les quatre GLB du catalogue (à condition que les binaires soient présents dans `Ateliers/Modèles/`), les courbes et les surfaces restent disponibles ; les modèles sur mesure demandent la passerelle.
+- **Atelier 3D** : glTF uniquement autonome (`.glb`, ou `.gltf` aux ressources intégrées) ; les compressions Draco/KTX2 ne sont pas prises en charge ; 60 Mo et 3 millions de triangles maximum. Sans IA, les préréglages procéduraux, les quatre GLB du catalogue (à condition que les binaires soient présents dans `models/`), les courbes et les surfaces restent disponibles ; les modèles sur mesure demandent la passerelle.
 - La lecture de l'ancien format Excel `.xls` a été retirée (bibliothèque vulnérable) : utilisez `.xlsx` ou `.csv`.
