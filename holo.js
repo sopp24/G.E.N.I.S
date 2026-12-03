@@ -147,16 +147,16 @@ export class HoloRenderer {
     const sp = (SPEED[st] || 0.2) * (st === 'listening' ? 1 + lvl * 1.9 : st === 'speaking' ? 1 + lvl * 2.4 : 1);
     this.spin += dt * sp * mot; this.ring += dt * (sp * 0.8 + 0.3) * mot;
     const target = st === 'confirm' ? PAL.confirm : st === 'error' ? PAL.error : PAL.base; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) this.pal[i][j] += (target[i][j] - this.pal[i][j]) * k;
-    const [c0, c1, c2] = this.pal, A = alpha, nodes = [];
+    const [c0, c1, c2] = this.pal, A = alpha;
     for (let i = 0; i < 64; i++) { const f = i / 64 * w.r.length, kk = Math.floor(f), tt = f - kk; this.disp[i] = w.r[kk % w.r.length] * (1 - tt) + w.r[(kk + 1) % w.r.length] * tt; }
 
-    /* --- passe dynamique : nœuds, filaments du réseau, éclairs --- */
-    this.n = 0; const CW = w.w, CH = w.h, P = i => [cx + w.nx[i] * base, cy + w.ny[i] * base];
+    /* --- passe dynamique : nœuds et filaments du réseau neuronal, à l’intérieur de la forme --- */
+    this.n = 0; const P = i => [cx + w.nx[i] * base, cy + w.ny[i] * base];
     for (const [a, b, wd, act2 = 0, dir = 1] of w.edges) {
       if ((a >= 0 && w.nr[a] * base < 0.5) || w.nr[b] * base < 0.5) continue; const [ax, ay] = a < 0 ? [cx, cy] : P(a), [bx, by] = P(b);
       this.line(ax, ay, bx, by, { t, seed: (a + 2) * 0.37 + b * 0.61, bead: ((t * (0.35 + act2 * 0.55) * dir * mot + (b * 0.13)) % 1 + 1) % 1, a: 0.5 + act2 * 0.4, size: Math.max(1.3, wd * base * 0.55), jit: 3 + act2 * 4, col: act2 > 0.3 ? c0 : c1 });
     }
-    for (let i = 0; i < w.nr.length; i++) { const r = w.nr[i] * base; if (r < 0.5) continue; const [x, y] = P(i), on = w.nact[i]; this.pt(x, y, r * 2 + 7, c1[0], c1[1], c1[2], 0.28 + on * 0.1); if (on > 0.25) this.pt(x, y, r * 3 + 14, c0[0], c0[1], c0[2], 0.5 * on); this.pt(x, y, r * 0.7 + 2.4, c2[0], c2[1], c2[2], 0.9); nodes.push([x, y]); }
+    for (let i = 0; i < w.nr.length; i++) { const r = w.nr[i] * base; if (r < 0.5) continue; const [x, y] = P(i), on = w.nact[i]; this.pt(x, y, r * 2 + 7, c1[0], c1[1], c1[2], 0.28 + on * 0.1); if (on > 0.25) this.pt(x, y, r * 3 + 14, c0[0], c0[1], c0[2], 0.5 * on); this.pt(x, y, r * 0.7 + 2.4, c2[0], c2[1], c2[2], 0.9); }
     /* --- dessin --- */
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(this.pB); gl.bindVertexArray(this.vaoB); { const u = this.uB; gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uC, cx, cy); gl.uniform1f(u.uScale, s); gl.uniform1f(u.uB, base); gl.uniform1f(u.uAct, this.act); gl.uniform1f(u.uAlpha, A); gl.uniform3fv(u.uC0, c0); gl.uniform3fv(u.uC1, c1); gl.drawArrays(gl.TRIANGLES, 0, 3); }
