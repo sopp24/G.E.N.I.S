@@ -6,14 +6,14 @@
    maintenu 1,5 s, avec jauge visible. */
 import { h, bus, toast, clamp, icon } from './util.js';
 import { getSettings, patchSettings } from './storage.js';
-import { GestureEngine, DEFAULT_CALIBRATION, DEFAULT_ZONE, Dwell } from './gestures.js';
+import { GestureEngine, DEFAULT_CALIBRATION, DEFAULT_ZONE, Dwell, swipeSuggestions } from './gestures.js';
 import { modal } from './modals.js';
 import { audioContext } from './audio.js';
 import { senseTarget, senseMove, senseSize, listWindows, focusWindow, arrange } from './windows.js';
 import { live } from './hud.js';
 
 export const GUARD_MS = 1500;
-const S = { gen: 0, detects: 0, delegate: '', tuned: false, state: 'off', stream: null, video: null, lm: null, engine: null, raf: 0, vfc: 0, lastTs: 0, cursor: null, disp: null, press: null, menu: null, preview: null, previewCv: null, hover: null, magnet: null, aimCursor: null, frame: 0, detectMs: 0, hands: 0, calib: null, overlay: null, startedAt: 0, hintZoom: false, cb: {} };
+const S = { gen: 0, detects: 0, delegate: '', tuned: false, state: 'off', stream: null, video: null, lm: null, engine: null, raf: 0, vfc: 0, lastTs: 0, cursor: null, secondaryCursor: null, disp: null, dispHands: {}, handCursors: null, press: null, menu: null, preview: null, previewCv: null, hover: null, magnet: null, aimCursor: null, keyboard: null, frame: 0, detectMs: 0, hands: 0, calib: null, overlay: null, startedAt: 0, hintZoom: false, cb: {} };
 const base = () => new URL('./', location.href).href;
 let lastState = 'off';
 const emit = () => { live.sense = S.state; bus.emit('sense', { state: S.state, hands: S.hands }); if (S.state !== lastState) { lastState = S.state; bus.emit('sense:state', S.state); } };
@@ -145,15 +145,15 @@ function hideSystemCursor(on) {
   if (on && !hideSystemCursor.wired) { hideSystemCursor.wired = true; for (const t of ['pointermove', 'pointerdown', 'wheel']) addEventListener(t, onRealPointer, { passive: true, capture: true }); }
 }
 export function disableSense({ silent = false } = {}) {
-  const was = S.state; S.gen++; hideSystemCursor(false); stopCamera(); closeMenu(); endCalibration(); clearHover(); S.press = null;
-  try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.cursor = null; S.dwell = null; S.magnet = null; S.aimCursor = null; S.disp = null; showPreview(false);
+  const was = S.state; S.gen++; hideSystemCursor(false); stopCamera(); closeMenu(); closeSenseKeyboard(); endCalibration(); clearHover(); S.press = null;
+  try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.secondaryCursor?.remove(); S.cursor = S.secondaryCursor = null; S.dwell = null; S.magnet = null; S.aimCursor = null; S.disp = null; S.dispHands = {}; S.handCursors = null; showPreview(false);
   S.state = 'off'; delete document.documentElement.dataset.sense; emit(); S.cb.onChange?.(S.state);
   if (!silent && was !== 'off') toast('SENSE désactivé : caméra coupée.', 'info');
 }
 export const toggleSense = () => (senseActive() || S.state === 'starting' ? disableSense() : enableSense());
 function modalInfo(title, text) { let m; m = modal(() => h('div', { class: 'modal-body' }, h('h2', {}, title), h('p', { class: 'lead' }, text), h('div', { class: 'modal-actions' }, h('button', { type: 'button', class: 'btn primary', autofocus: true, onclick: () => m.close() }, 'Compris'))), { label: title }); }
 function engineOpts(s = getSettings()) { return { mirror: s.senseMirror !== false, calibration: s.senseCalibration || DEFAULT_CALIBRATION, zone: DEFAULT_ZONE, smoothing: s.senseSmoothing, pinch: s.sensePinch, speed: s.senseSpeed, swipe: !!s.senseSwipe, twoHandZoom: s.senseTwoHandZoom !== false, pushPullZoom: !!s.sensePushPull, handedness: s.senseHand || 'auto' }; }
-export function applySenseSettings() { if (S.engine) S.engine.apply(engineOpts()); if (S.cursor) S.cursor.hidden = getSettings().senseCursor === false && S.state !== 'calibrating'; showPreview(senseActive() && !!getSettings().sensePreview); }
+export function applySenseSettings() { if (S.engine) S.engine.apply(engineOpts()); const hidden = getSettings().senseCursor === false && S.state !== 'calibrating'; if (S.cursor) S.cursor.hidden = hidden; if (S.secondaryCursor) S.secondaryCursor.hidden = hidden; showPreview(senseActive() && !!getSettings().sensePreview); }
 bus.on('settings', () => applySenseSettings());
 
 /* ---------- Boucle de détection ---------- */
@@ -182,26 +182,67 @@ function loop() {
 }
 
 /* ---------- Curseur ---------- */
+function makeSenseCursor(id, hand) {
+  return h('div', { class: 'sense-cursor', id, 'aria-hidden': 'true', dataset: { st: 'lost', hand } },
+    h('i', { class: 'sc-halo' }), h('i', { class: 'sc-ring' }), h('i', { class: 'sc-core' }), h('span', { class: 'sc-tip' }));
+}
 function buildCursor() {
-  if (S.cursor) return; S.cursor = h('div', { class: 'sense-cursor', id: 'senseCursor', 'aria-hidden': 'true', dataset: { st: 'lost' } }, h('i', { class: 'sc-halo' }), h('i', { class: 'sc-ring' }), h('i', { class: 'sc-core' }), h('span', { class: 'sc-tip' }));
-  S.cursor.hidden = getSettings().senseCursor === false; document.body.append(S.cursor);
+  if (S.cursor) return;
+  S.cursor = makeSenseCursor('senseCursor', 'left');
+  S.secondaryCursor = makeSenseCursor('senseCursorRight', 'right');
+  const hidden = getSettings().senseCursor === false;
+  S.cursor.hidden = hidden; S.secondaryCursor.hidden = true;
+  document.body.append(S.cursor, S.secondaryCursor);
 }
 let cursorRaf = 0, lastFrame = 0;
 function renderCursorLoop() {
   cancelAnimationFrame(cursorRaf);
   const tick = now => {
-    if (!S.cursor || !senseActive()) return; const c = S.aimCursor || S.engine?.s.cursor, dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
-    if (c?.visible) {
-      // anticipation : la position mesurée date de la dernière image analysée ; on la prolonge de sa vitesse (au plus 70 ms, jamais pendant un pincement)
-      const lead = c.pinch || S.magnet?.active ? 0 : clamp((now - (c.at || now)) / 1000 + 0.016, 0, 0.07), px = clamp(c.x + (c.vx || 0) * lead * 0.85, 0, innerWidth), py = clamp(c.y + (c.vy || 0) * lead * 0.85, 0, innerHeight);
-      if (!S.disp) S.disp = { x: px, y: py }; const k = 1 - Math.exp(-dt * 40); S.disp.x += (px - S.disp.x) * k; S.disp.y += (py - S.disp.y) * k; S.cursor.style.transform = `translate3d(${S.disp.x.toFixed(1)}px, ${S.disp.y.toFixed(1)}px, 0)`;
+    if (!S.cursor || !senseActive()) return;
+    const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
+    const tracked = S.handCursors || {}, sides = ['left', 'right'].filter(side => tracked[side]?.visible);
+    const settingHidden = getSettings().senseCursor === false;
+    const draw = (node, cursor, side, magnet = false) => {
+      if (!node) return;
+      if (!cursor?.visible || settingHidden) { node.hidden = true; return; }
+      node.hidden = false; node.dataset.hand = side;
+      // anticipation désactivée près d'un contrôle et pendant un pincement afin de garder la cible exacte
+      const lead = cursor.pinch || (magnet && S.magnet?.active) ? 0 : clamp((now - (cursor.at || now)) / 1000 + 0.016, 0, 0.07);
+      const px = clamp(cursor.x + (cursor.vx || 0) * lead * 0.85, 0, innerWidth);
+      const py = clamp(cursor.y + (cursor.vy || 0) * lead * 0.85, 0, innerHeight);
+      const disp = S.dispHands[side] ||= { x: px, y: py }, k = 1 - Math.exp(-dt * 40);
+      disp.x += (px - disp.x) * k; disp.y += (py - disp.y) * k;
+      node.style.transform = `translate3d(${disp.x.toFixed(1)}px, ${disp.y.toFixed(1)}px, 0)`;
+    };
+    if (sides.length >= 2) {
+      // En suivi à deux mains, chaque repère reste au bout de son propre index.
+      draw(S.cursor, tracked.left, 'left');
+      draw(S.secondaryCursor, tracked.right, 'right');
+    } else {
+      const cursor = S.aimCursor || S.engine?.s.cursor;
+      const side = cursor?.side || sides[0] || 'left';
+      draw(side === 'right' ? S.secondaryCursor : S.cursor, cursor, side, true);
+      if (side === 'right') { if (S.cursor) S.cursor.hidden = true; }
+      else if (S.secondaryCursor) S.secondaryCursor.hidden = true;
     }
     cursorRaf = requestAnimationFrame(tick);
   };
   cursorRaf = requestAnimationFrame(tick);
 }
-function setCursor(st, p = 0, tip = '') { if (!S.cursor) return; S.cursor.dataset.st = st; S.cursor.style.setProperty('--p', String(clamp(p, 0, 1))); const t = S.cursor.lastChild; if (t.textContent !== tip) t.textContent = tip; }
-function pulse(kind = 'click') { if (!S.cursor) return; S.cursor.classList.remove('fx-click', 'fx-ok', 'fx-no'); void S.cursor.offsetWidth; S.cursor.classList.add(`fx-${kind}`); tick(kind); }
+function setCursor(st, p = 0, tip = '') {
+  for (const node of [S.cursor, S.secondaryCursor]) {
+    if (!node) continue;
+    node.dataset.st = st; node.style.setProperty('--p', String(clamp(p, 0, 1)));
+    const t = node.lastChild, side = node.dataset.hand;
+    const label = tip || (side === 'right' ? 'MAIN DROITE' : 'MAIN GAUCHE');
+    if (t.textContent !== label) t.textContent = label;
+  }
+}
+function pulse(kind = 'click') {
+  const node = S.aimCursor?.side === 'right' ? S.secondaryCursor : S.cursor;
+  if (!node) return;
+  node.classList.remove('fx-click', 'fx-ok', 'fx-no'); void node.offsetWidth; node.classList.add(`fx-${kind}`); tick(kind);
+}
 function tick(kind) { if (!getSettings().senseSound) return; const c = audioContext(); if (!c || c.state !== 'running') return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = 'sine'; o.frequency.value = kind === 'no' ? 220 : kind === 'ok' ? 880 : 1320; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * (getSettings().volume ?? 1), t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.1); }
 
 /* ---------- Cibles ---------- */
@@ -272,11 +313,192 @@ function magneticCursor(cursor) {
   S.aimCursor = adjusted;
   return adjusted;
 }
+/* ---------- Clavier virtuel SENSE : saisie tapée ou tracée (QuickPath local) ---------- */
+const TEXT_FIELDS = 'textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],[contenteditable="true"]';
+function textEntryTarget(el) {
+  const t = el?.closest?.(TEXT_FIELDS);
+  return t && !t.disabled && !t.readOnly ? t : null;
+}
+function keyboardWordRange(kb) {
+  const t = kb?.target;
+  if (!t) return null;
+  if (typeof t.selectionStart === 'number') {
+    const end = t.selectionStart, before = t.value.slice(0, end), match = before.match(/[\p{L}\p{M}'’\-]+$/u);
+    return match ? { word: match[0], start: end - match[0].length, end } : null;
+  }
+  const sel = getSelection();
+  if (sel?.rangeCount && t.contains(sel.focusNode) && sel.focusNode?.nodeType === 3) {
+    const node = sel.focusNode, end = sel.focusOffset, before = node.data.slice(0, end), match = before.match(/[\p{L}\p{M}'’\-]+$/u);
+    return match ? { word: match[0], node, start: end - match[0].length, end } : null;
+  }
+  return null;
+}
+function dispatchTextInput(target, text) {
+  try { target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text })); }
+  catch { target.dispatchEvent(new Event('input', { bubbles: true })); }
+}
+function insertKeyboardText(kb, text) {
+  const target = kb?.target; if (!target?.isConnected || target.disabled || target.readOnly) return null;
+  target.focus({ preventScroll: true });
+  if (typeof target.setRangeText === 'function') {
+    const start = Number.isInteger(target.selectionStart) ? target.selectionStart : target.value.length;
+    const end = Number.isInteger(target.selectionEnd) ? target.selectionEnd : start;
+    target.setRangeText(text, start, end, 'end'); dispatchTextInput(target, text);
+    return { start, end: start + text.length };
+  }
+  const sel = getSelection(); let range;
+  if (sel?.rangeCount && target.contains(sel.focusNode)) range = sel.getRangeAt(0).cloneRange();
+  else { range = document.createRange(); range.selectNodeContents(target); range.collapse(false); }
+  range.deleteContents(); const node = document.createTextNode(text); range.insertNode(node);
+  const next = document.createRange(); next.setStartAfter(node); next.collapse(true); sel?.removeAllRanges(); sel?.addRange(next);
+  dispatchTextInput(target, text); return { node, start: 0, end: text.length };
+}
+function replaceKeyboardWord(kb, word) {
+  const r = kb?.wordRange;
+  if (!r || !kb.target?.isConnected) return false;
+  if (typeof kb.target.setRangeText === 'function' && Number.isInteger(r.start)) {
+    kb.target.setRangeText(word, r.start, r.end, 'end');
+    dispatchTextInput(kb.target, word); kb.wordRange = { start: r.start, end: r.start + word.length }; return true;
+  }
+  if (r.node?.isConnected && kb.target.contains(r.node)) {
+    r.node.data = r.node.data.slice(0, r.start) + word + r.node.data.slice(r.end);
+    const sel = getSelection(), range = document.createRange(); range.setStart(r.node, r.start + word.length); range.collapse(true);
+    sel?.removeAllRanges(); sel?.addRange(range); dispatchTextInput(kb.target, word);
+    kb.wordRange = { node: r.node, start: r.start, end: r.start + word.length }; return true;
+  }
+  return false;
+}
+function updateKeyboardSuggestions(kb, supplied = null, word = null, range = null) {
+  if (!kb?.suggestions) return;
+  const current = word == null ? keyboardWordRange(kb) : { word, ...(range || {}) };
+  const query = current?.word || '';
+  kb.wordRange = current?.start != null ? { start: current.start, end: current.end, node: current.node } : null;
+  const suggestions = supplied || (query.length >= 2 ? swipeSuggestions(query, kb.lang, 3) : []);
+  kb.suggestions.replaceChildren();
+  if (!suggestions.length) {
+    kb.suggestions.append(h('span', { class: 'sk-hint' }, 'GLISSEZ SUR LES LETTRES · SUGGESTIONS LOCALES'));
+    return;
+  }
+  for (const item of suggestions) kb.suggestions.append(h('button', {
+    type: 'button', class: 'sk-suggestion', dataset: { senseNodwell: '1' },
+    'aria-label': `Remplacer par ${item.word}`, onclick: () => { if (replaceKeyboardWord(kb, item.word)) updateKeyboardSuggestions(kb); }
+  }, item.word));
+}
+function keyboardKeyTap(key) {
+  const kb = S.keyboard; if (!kb?.target?.isConnected) return;
+  if (/^[a-z]$/i.test(key)) {
+    const letter = kb.shift ? key.toLocaleUpperCase(kb.lang) : key;
+    insertKeyboardText(kb, letter); kb.shift = false;
+  } else if (key === 'space') {
+    const range = insertKeyboardText(kb, ' '); kb.wordRange = null; updateKeyboardSuggestions(kb);
+  } else if (key === 'backspace') {
+    const target = kb.target;
+    if (typeof target.setRangeText === 'function') {
+      let start = target.selectionStart ?? target.value.length, end = target.selectionEnd ?? start;
+      if (start === end && start > 0) start--;
+      target.setRangeText('', start, end, 'end'); dispatchTextInput(target, '');
+    } else document.execCommand?.('delete');
+    updateKeyboardSuggestions(kb);
+  } else if (key === 'enter') {
+    if (kb.target.tagName === 'TEXTAREA' || kb.target.isContentEditable) insertKeyboardText(kb, '\n');
+    else closeSenseKeyboard();
+  } else if (key === 'shift') {
+    kb.shift = !kb.shift;
+    kb.root.querySelectorAll('[data-k]').forEach(b => { if (/^[a-z]$/i.test(b.dataset.k)) b.textContent = kb.shift ? b.dataset.k.toUpperCase() : b.dataset.k; });
+  } else if (key === 'symbols') {
+    kb.symbols = !kb.symbols; kb.root.classList.toggle('sk-symbols', kb.symbols);
+  } else if (key === 'close') closeSenseKeyboard();
+  if (/^[a-z]$/i.test(key)) updateKeyboardSuggestions(kb);
+}
+function buildKeyboardKey(label, key, kind = '') {
+  return h('button', { type: 'button', class: `sk-key ${kind}`, dataset: { k: key, senseNodwell: '1' },
+    'aria-label': key.length === 1 ? key : label, onclick: () => keyboardKeyTap(key) }, label);
+}
+function openSenseKeyboard(target) {
+  if (!senseActive() || !textEntryTarget(target)) return;
+  if (S.keyboard) {
+    if (S.keyboard.target === target) return;
+    S.keyboard.target = target; target.focus({ preventScroll: true }); updateKeyboardSuggestions(S.keyboard); return;
+  }
+  const hadInputMode = target.hasAttribute('inputmode'), inputMode = target.getAttribute('inputmode');
+  const hadSpellcheck = target.hasAttribute('spellcheck'), spellcheck = target.getAttribute('spellcheck');
+  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') target.setAttribute('inputmode', 'none');
+  target.setAttribute('spellcheck', 'true'); target.focus({ preventScroll: true });
+  const lang = String(target.lang || document.documentElement.lang || navigator.language || 'fr').toLowerCase();
+  const suggestions = h('div', { class: 'sk-suggestions', 'aria-live': 'polite' });
+  const head = h('div', { class: 'sk-head' }, h('span', {}, 'SENSE · CLAVIER'), h('span', { class: 'sk-caption' }, 'Glissez sur les lettres'), buildKeyboardKey('×', 'close', 'sk-close'));
+  const rows = h('div', { class: 'sk-rows' });
+  const row = letters => h('div', { class: 'sk-row' }, letters.split('').map(ch => buildKeyboardKey(ch, ch)));
+  const french = /^fr/.test(lang);
+  const layout = french ? ['azertyuiop', 'qsdfghjklm', 'wxcvbn'] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  rows.append(row(layout[0]), row(layout[1]), h('div', { class: 'sk-row sk-row-bottom' },
+    buildKeyboardKey('⇧', 'shift', 'sk-action'), ...layout[2].split('').map(ch => buildKeyboardKey(ch, ch)), buildKeyboardKey('⌫', 'backspace', 'sk-action')));
+  rows.append(h('div', { class: 'sk-row sk-row-foot' },
+    buildKeyboardKey('?123', 'symbols', 'sk-action'), buildKeyboardKey('—', 'space', 'sk-space'), buildKeyboardKey('↵', 'enter', 'sk-action')));
+  const root = h('section', { class: 'sense-keyboard', role: 'group', 'aria-label': 'Clavier SENSE', dataset: { senseNodwell: '1' } }, head, suggestions, rows);
+  const kb = S.keyboard = { root, target, lang, suggestions, rows, shift: false, symbols: false, stroke: null, lastSuggestions: null, wordRange: null, hadInputMode, inputMode, hadSpellcheck, spellcheck };
+  target.addEventListener('input', kb.onInput = () => updateKeyboardSuggestions(kb));
+  document.body.append(root); updateKeyboardSuggestions(kb);
+}
+function closeSenseKeyboard() {
+  const kb = S.keyboard; if (!kb) return;
+  if (kb.target?.isConnected) {
+    kb.target.removeEventListener('input', kb.onInput);
+    if (kb.hadInputMode) kb.target.setAttribute('inputmode', kb.inputMode); else kb.target.removeAttribute('inputmode');
+    if (kb.hadSpellcheck) kb.target.setAttribute('spellcheck', kb.spellcheck); else kb.target.removeAttribute('spellcheck');
+    kb.target.blur?.();
+  }
+  kb.root?.remove(); S.keyboard = null;
+}
+function keyboardKeyAt(x, y) {
+  const el = elementAt(x, y), key = el?.closest?.('[data-k]');
+  return key && S.keyboard?.root?.contains(key) ? key : null;
+}
+function finishKeyboardStroke(kb) {
+  const stroke = kb?.stroke; if (!stroke) return; kb.stroke = null;
+  if (stroke.done) return;
+  const letters = stroke.letters.join('');
+  if (letters.length > 1) {
+    const suggestions = swipeSuggestions(letters, kb.lang, 3), best = suggestions[0];
+    const maxRatio = 0.24, word = best && best.ratio <= maxRatio ? best.word : letters;
+    const inserted = insertKeyboardText(kb, word + ' ');
+    kb.wordRange = inserted ? (inserted.node ? { node: inserted.node, start: inserted.start, end: inserted.start + word.length } : { start: inserted.start, end: inserted.start + word.length }) : null;
+    updateKeyboardSuggestions(kb, suggestions, word, kb.wordRange);
+  } else if (letters.length === 1) {
+    insertKeyboardText(kb, kb.shift ? letters.toUpperCase() : letters); kb.shift = false; updateKeyboardSuggestions(kb);
+  }
+}
+function keyboardPointerStep(cursor) {
+  const kb = S.keyboard; if (!kb?.root?.isConnected || !kb.target?.isConnected) { if (kb) closeSenseKeyboard(); return; }
+  const now = performance.now(), pointing = cursor?.pose === 'point' && !cursor.pinch && !cursor.dragging;
+  const keyEl = pointing ? keyboardKeyAt(cursor.x, cursor.y) : null, key = keyEl?.dataset.k || '';
+  let stroke = kb.stroke;
+  if (pointing && key) {
+    if (!stroke) stroke = kb.stroke = { letters: [], last: key, startedAt: now, lastAt: now, releaseAt: 0, done: false };
+    else { stroke.lastAt = now; stroke.releaseAt = 0; }
+    if (stroke.last !== key) {
+      stroke.last = key;
+      if (/^[a-z]$/i.test(key)) stroke.letters.push(key);
+      else if (!stroke.letters.length) stroke.action = key;
+    }
+    if (!stroke.letters.length && stroke.action && !stroke.done && now - stroke.startedAt > 420) {
+      keyboardKeyTap(stroke.action); stroke.done = true;
+    } else if (stroke.letters.length === 1 && !stroke.done && !stroke.action && now - stroke.startedAt > 520) {
+      insertKeyboardText(kb, kb.shift ? stroke.letters[0].toUpperCase() : stroke.letters[0]);
+      stroke.done = true; updateKeyboardSuggestions(kb);
+    }
+  } else if (stroke) {
+    stroke.releaseAt ||= now;
+    if (now - stroke.releaseAt > 140) finishKeyboardStroke(kb);
+  }
+}
+
 function scrollParent(el) { for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 4) return e; } return null; }
 function activate(el, x, y) {
   const wt = senseTarget(el); if (wt?.kind === 'content' && wt.sense.click && el.closest('.m3d-stage, .plot-cv')) { wt.sense.click(x, y); return true; }
   const t = el.closest(INTERACTIVE) || el; if (!t || t.disabled) return false;
-  if (t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea')) { t.focus({ preventScroll: true }); toast('Champ sélectionné : écrivez au clavier ou dictez.', 'info'); return true; }
+  const field = textEntryTarget(t);
+  if (field) { field.focus({ preventScroll: true }); openSenseKeyboard(field); toast('Clavier SENSE actif : glissez sur les lettres pour écrire, ou pincez une touche.', 'info'); return true; }
   if (t.matches('select')) { t.focus({ preventScroll: true }); const n = t.options.length; if (n) { t.selectedIndex = (t.selectedIndex + 1) % n; t.dispatchEvent(new Event('change', { bubbles: true })); toast(`« ${t.options[t.selectedIndex].text} »`, 'info'); } return true; }
   if (t.matches('input[type=file]')) { toast('Le navigateur exige un vrai clic pour choisir un fichier.', 'warn'); return false; }
   try { t.focus?.({ preventScroll: true }); } catch {}
@@ -285,12 +507,14 @@ function activate(el, x, y) {
 function rangeAt(el, x) { const r = el.getBoundingClientRect(), min = +el.min || 0, max = +el.max || 1, step = +el.step || 0.01; let v = min + clamp((x - r.left) / r.width, 0, 1) * (max - min); v = Math.round(v / step) * step; el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
 
 /* ---------- Événements gestuels ---------- */
-function handle({ events, cursor }, paused) {
+function handle({ events, cursor, handCursors }, paused) {
+  S.handCursors = handCursors || {};
   if (S.state === 'calibrating') { S.magnet = null; S.aimCursor = cursor || null; return calibrationStep(events, cursor); }
-  if (paused) { S.magnet = null; S.aimCursor = null; S.dwell?.reset(); for (const e of events) if (e.type === 'palm') resume(); setCursor('paused', cursor?.palm || 0, 'En pause · main ouverte pour reprendre'); return; }
-  if (!cursor) { S.magnet = null; S.aimCursor = null; S.dwell?.reset(); setCursor('lost'); clearHover(); return; }
+  if (paused) { S.magnet = null; S.aimCursor = null; S.handCursors = {}; S.dwell?.reset(); for (const e of events) if (e.type === 'palm') resume(); setCursor('paused', cursor?.palm || 0, 'En pause · main ouverte pour reprendre'); return; }
+  if (!cursor) { if (S.keyboard?.stroke) finishKeyboardStroke(S.keyboard); S.magnet = null; S.aimCursor = null; S.handCursors = {}; S.dwell?.reset(); setCursor('lost'); clearHover(); return; }
   const previousMagnet = S.magnet, previousAim = S.aimCursor;
-  if (cursor.pose === 'point' && !cursor.pinch && !cursor.dragging && !S.press) cursor = magneticCursor(cursor);
+  if (S.keyboard) { S.magnet = null; S.aimCursor = cursor; }
+  else if (cursor.pose === 'point' && !cursor.pinch && !cursor.dragging && !S.press) cursor = magneticCursor(cursor);
   else { S.magnet = null; S.aimCursor = cursor; }
   const target = S.press?.el || interactiveAt(cursor.x, cursor.y); setHover(S.press?.mode === 'drag' ? null : target);
   for (const event of events) {
@@ -337,6 +561,7 @@ function handle({ events, cursor }, paused) {
     }
   }
   if (S.press?.mode === 'press' && S.press.el) { cursor = { ...cursor, x: S.press.x, y: S.press.y, vx: 0, vy: 0 }; S.aimCursor = cursor; }
+  if (S.keyboard) keyboardPointerStep(cursor);
   const p = S.press, dw = dwellStep(cursor);
   if (p?.guarded && !p.done && cursor.hold) setCursor('hold', cursor.hold / GUARD_MS, 'Maintenez pour confirmer');
   else if (dw > 0.05) setCursor('dwell', dw, '');
@@ -344,6 +569,7 @@ function handle({ events, cursor }, paused) {
 }
 /** Index levé et immobile sur un bouton pendant la durée choisie (0,7 s par défaut) : clic. Renvoie la progression (0–1) pour la jauge du curseur. */
 function dwellStep(cursor) {
+  if (S.keyboard) return 0;
   const s = getSettings(), d = (S.dwell ||= new Dwell()); d.ms = clamp(+s.senseDwellMs || 700, 350, 2000);
   const idle = s.senseDwell === false || S.press || cursor.pinch || cursor.pose !== 'point' || cursor.dragging || S.state !== 'tracking';
   const tg = idle ? null : dwellTarget(cursor.x, cursor.y), r = d.update(tg?.t || null, cursor.x, cursor.y, performance.now());
