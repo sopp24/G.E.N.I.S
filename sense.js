@@ -13,7 +13,7 @@ import { senseTarget, senseMove, senseSize, listWindows, focusWindow, arrange } 
 import { live } from './hud.js';
 
 export const GUARD_MS = 1500;
-const S = { gen: 0, detects: 0, delegate: '', tuned: false, state: 'off', stream: null, video: null, lm: null, engine: null, raf: 0, vfc: 0, lastTs: 0, cursor: null, disp: null, press: null, menu: null, preview: null, previewCv: null, hover: null, frame: 0, detectMs: 0, hands: 0, calib: null, overlay: null, startedAt: 0, hintZoom: false, cb: {} };
+const S = { gen: 0, detects: 0, delegate: '', tuned: false, state: 'off', stream: null, video: null, lm: null, engine: null, raf: 0, vfc: 0, lastTs: 0, cursor: null, disp: null, press: null, menu: null, preview: null, previewCv: null, hover: null, magnet: null, aimCursor: null, frame: 0, detectMs: 0, hands: 0, calib: null, overlay: null, startedAt: 0, hintZoom: false, cb: {} };
 const base = () => new URL('./', location.href).href;
 let lastState = 'off';
 const emit = () => { live.sense = S.state; bus.emit('sense', { state: S.state, hands: S.hands }); if (S.state !== lastState) { lastState = S.state; bus.emit('sense:state', S.state); } };
@@ -146,7 +146,7 @@ function hideSystemCursor(on) {
 }
 export function disableSense({ silent = false } = {}) {
   const was = S.state; S.gen++; hideSystemCursor(false); stopCamera(); closeMenu(); endCalibration(); clearHover(); S.press = null;
-  try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.cursor = null; S.dwell = null; showPreview(false);
+  try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.cursor = null; S.dwell = null; S.magnet = null; S.aimCursor = null; S.disp = null; showPreview(false);
   S.state = 'off'; delete document.documentElement.dataset.sense; emit(); S.cb.onChange?.(S.state);
   if (!silent && was !== 'off') toast('SENSE désactivé : caméra coupée.', 'info');
 }
@@ -190,10 +190,10 @@ let cursorRaf = 0, lastFrame = 0;
 function renderCursorLoop() {
   cancelAnimationFrame(cursorRaf);
   const tick = now => {
-    if (!S.cursor || !senseActive()) return; const c = S.engine?.s.cursor, dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
+    if (!S.cursor || !senseActive()) return; const c = S.aimCursor || S.engine?.s.cursor, dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
     if (c?.visible) {
       // anticipation : la position mesurée date de la dernière image analysée ; on la prolonge de sa vitesse (au plus 70 ms, jamais pendant un pincement)
-      const lead = c.pinch ? 0 : clamp((now - (c.at || now)) / 1000 + 0.016, 0, 0.07), px = clamp(c.x + (c.vx || 0) * lead * 0.85, 0, innerWidth), py = clamp(c.y + (c.vy || 0) * lead * 0.85, 0, innerHeight);
+      const lead = c.pinch || S.magnet?.active ? 0 : clamp((now - (c.at || now)) / 1000 + 0.016, 0, 0.07), px = clamp(c.x + (c.vx || 0) * lead * 0.85, 0, innerWidth), py = clamp(c.y + (c.vy || 0) * lead * 0.85, 0, innerHeight);
       if (!S.disp) S.disp = { x: px, y: py }; const k = 1 - Math.exp(-dt * 40); S.disp.x += (px - S.disp.x) * k; S.disp.y += (py - S.disp.y) * k; S.cursor.style.transform = `translate3d(${S.disp.x.toFixed(1)}px, ${S.disp.y.toFixed(1)}px, 0)`;
     }
     cursorRaf = requestAnimationFrame(tick);
@@ -220,6 +220,58 @@ function dwellTarget(x, y) {
   const el = elementAt(x, y), t = el?.closest(DWELL); if (!t || t.disabled || t.closest('[data-sense-nodwell], .sense-cursor, .sense-preview')) return null;
   if (isGuarded(el) || isGuarded(t) || isPad(el)) return null; return { el, t };
 }
+
+/* Accrochage magnétique des commandes : l'index est attiré vers le centre du bouton
+   à proximité, puis les petites variations de la main sont fortement amorties. */
+const MAGNET_RADIUS = 108, MAGNET_RELEASE = 148, MAGNET_PULL = 0.92;
+function magnetCandidate(el, x, y) {
+  if (!el?.isConnected || el.disabled || el.getAttribute('aria-disabled') === 'true') return null;
+  if (el.closest('[data-sense-nodwell], .sense-cursor, .sense-preview') || isGuarded(el) || isPad(el)) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 18 || r.height < 16 || r.width > Math.min(innerWidth * 0.55, 420) || r.height > 140) return null;
+  if (r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) return null;
+  const css = getComputedStyle(el);
+  if (css.display === 'none' || css.visibility === 'hidden' || css.pointerEvents === 'none' || Number(css.opacity) < 0.08) return null;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, top = elementAt(cx, cy);
+  if (!top || (top !== el && !el.contains(top) && top.closest(DWELL) !== el)) return null;
+  const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+  const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+  return { el, rect: r, distance: Math.hypot(dx, dy), area: r.width * r.height, cx, cy };
+}
+function magneticCursor(cursor) {
+  const x = cursor.x, y = cursor.y, current = S.magnet?.el;
+  let selected = null;
+  if (current) {
+    const held = magnetCandidate(current, x, y);
+    if (held && held.distance <= MAGNET_RELEASE) selected = held;
+  }
+  let best = null;
+  for (const el of document.querySelectorAll(DWELL)) {
+    const candidate = magnetCandidate(el, x, y);
+    if (!candidate || candidate.distance > MAGNET_RADIUS) continue;
+    if (!best || candidate.distance < best.distance - 1 || (Math.abs(candidate.distance - best.distance) <= 1 && candidate.area < best.area)) best = candidate;
+  }
+  if (!selected || (best && best.el !== selected.el && best.distance + 26 < selected.distance)) selected = best;
+  if (!selected) { S.magnet = null; S.aimCursor = cursor; return cursor; }
+
+  const proximity = 1 - clamp(selected.distance / MAGNET_RADIUS, 0, 1);
+  const smooth = proximity * proximity * (3 - 2 * proximity);
+  const pull = MAGNET_PULL * smooth;
+  const now = cursor.at || performance.now();
+  const magnet = S.magnet?.el === selected.el
+    ? S.magnet
+    : { el: selected.el, x, y, at: now };
+  const dt = clamp((now - (magnet.at || now)) / 1000, 0.012, 0.1);
+  const alpha = 1 - Math.exp(-dt * (12 + pull * 8));
+  const desiredX = x + (selected.cx - x) * pull, desiredY = y + (selected.cy - y) * pull;
+  magnet.x += (desiredX - magnet.x) * alpha;
+  magnet.y += (desiredY - magnet.y) * alpha;
+  magnet.at = now; magnet.targetX = selected.cx; magnet.targetY = selected.cy; magnet.active = pull > 0.015;
+  S.magnet = magnet;
+  const adjusted = { ...cursor, x: magnet.x, y: magnet.y, vx: (cursor.vx || 0) * (1 - pull), vy: (cursor.vy || 0) * (1 - pull) };
+  S.aimCursor = adjusted;
+  return adjusted;
+}
 function scrollParent(el) { for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 4) return e; } return null; }
 function activate(el, x, y) {
   const wt = senseTarget(el); if (wt?.kind === 'content' && wt.sense.click && el.closest('.m3d-stage, .plot-cv')) { wt.sense.click(x, y); return true; }
@@ -234,11 +286,17 @@ function rangeAt(el, x) { const r = el.getBoundingClientRect(), min = +el.min ||
 
 /* ---------- Événements gestuels ---------- */
 function handle({ events, cursor }, paused) {
-  if (S.state === 'calibrating') return calibrationStep(events, cursor);
-  if (paused) { S.dwell?.reset(); for (const e of events) if (e.type === 'palm') resume(); setCursor('paused', cursor?.palm || 0, 'En pause · main ouverte pour reprendre'); return; }
-  if (!cursor) { S.dwell?.reset(); setCursor('lost'); clearHover(); return; }
+  if (S.state === 'calibrating') { S.magnet = null; S.aimCursor = cursor || null; return calibrationStep(events, cursor); }
+  if (paused) { S.magnet = null; S.aimCursor = null; S.dwell?.reset(); for (const e of events) if (e.type === 'palm') resume(); setCursor('paused', cursor?.palm || 0, 'En pause · main ouverte pour reprendre'); return; }
+  if (!cursor) { S.magnet = null; S.aimCursor = null; S.dwell?.reset(); setCursor('lost'); clearHover(); return; }
+  const previousMagnet = S.magnet, previousAim = S.aimCursor;
+  if (cursor.pose === 'point' && !cursor.pinch && !cursor.dragging && !S.press) cursor = magneticCursor(cursor);
+  else { S.magnet = null; S.aimCursor = cursor; }
   const target = S.press?.el || interactiveAt(cursor.x, cursor.y); setHover(S.press?.mode === 'drag' ? null : target);
-  for (const e of events) {
+  for (const event of events) {
+    const e = event.type === 'press' && previousMagnet?.active && previousMagnet.el?.isConnected && previousAim
+      && Math.hypot(event.x - previousAim.x, event.y - previousAim.y) <= MAGNET_RELEASE
+      ? { ...event, x: previousMagnet.targetX, y: previousMagnet.targetY } : event;
     switch (e.type) {
       case 'press': {
         const el = elementAt(e.x, e.y), wt = el && senseTarget(el), sp = el && scrollParent(el);
@@ -278,6 +336,7 @@ function handle({ events, cursor }, paused) {
       case 'palm': S.menu ? closeMenu() : openMenu(e.x, e.y); break;
     }
   }
+  if (S.press?.mode === 'press' && S.press.el) { cursor = { ...cursor, x: S.press.x, y: S.press.y, vx: 0, vy: 0 }; S.aimCursor = cursor; }
   const p = S.press, dw = dwellStep(cursor);
   if (p?.guarded && !p.done && cursor.hold) setCursor('hold', cursor.hold / GUARD_MS, 'Maintenez pour confirmer');
   else if (dw > 0.05) setCursor('dwell', dw, '');
