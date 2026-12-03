@@ -43,16 +43,16 @@ function atelier(text, t) {
   if ((m = t.match(/^(?:colore|peins|mets|passe)\s+(?:le modele|l'objet|le tout|tout|la piece\s+(.+?))\s+en\s+([a-z#0-9]+)$/)) && parseColor(m[2])) return hit([call('studio_model_update', { color: m[2], ...(m[1] ? { target: m[1] } : {}) })], 0.88);
   // Surfaces z = f(x, y)
   if ((m = text.match(/(?:surface|en 3d)\s*(?:de\s+)?(?:z\s*=\s*)?(.+)$/i)) || (m = text.match(/^(?:trace|dessine|affiche|montre)(?:-moi)?\s+(?:la\s+)?(?:surface\s+)?z\s*=\s*(.+)$/i))) {
-    const expr = m[1].replace(/\s+(?:en 3d|en trois dimensions)\s*$/i, '').trim();
-    if (hasVar(cleanExpr(expr, ['x', 'y']), 'x') && hasVar(cleanExpr(expr, ['x', 'y']), 'y')) { try { compileExpr(expr, ['x', 'y']); return hit([call('studio_model_surface', { expression: expr })], 0.9); } catch {} }
+    const rawExpr = m[1].replace(/\s+(?:en 3d|en trois dimensions)\s*$/i, '').trim(), full = /\s+en plein ecran$/i.test(rawExpr), expr = rawExpr.replace(/\s+en plein ecran$/i, '').trim();
+    if (hasVar(cleanExpr(expr, ['x', 'y']), 'x') && hasVar(cleanExpr(expr, ['x', 'y']), 'y')) { try { compileExpr(expr, ['x', 'y']); return hit([call('studio_model_surface', { expression: expr, ...(full ? { max: true } : {}) })], 0.9); } catch {} }
   }
   // Courbes y = f(x)
   if ((m = text.match(new RegExp(`^(?:trace|tracer|dessine|affiche|montre|fais)(?:-moi| moi)?\\s+(?:le\\s+graphique\\s+de\\s+|la\\s+courbe\\s+de\\s+|la\\s+fonction\\s+|le\\s+graphe\\s+de\\s+|un\\s+graphique\\s+de\\s+)?(.+?)(?:\\s+(?:de|entre|pour x de)\\s+${NUM}\\s+(?:à|a|et)\\s+${NUM})?\\s*$`, 'i')))) {
-    const parts = m[1].split(/\s+(?:et|,)\s+/).map(x => x.replace(/^(?:y|f\(x\))\s*=\s*/i, '').trim()).filter(Boolean).slice(0, 6);
-    if (parts.length && parts.every(p => { try { compileExpr(p, ['x']); return hasVar(cleanExpr(p), 'x'); } catch { return false; } })) return hit([call('studio_plot', { functions: parts, ...(m[2] ? { x_min: toNum(m[2]), x_max: toNum(m[3]) } : {}) })], 0.9);
+    const full = /\s+en plein ecran$/i.test(m[1]), parts = m[1].replace(/\s+en plein ecran$/i, '').split(/\s+(?:et|,)\s+/).map(x => x.replace(/^(?:y|f\(x\))\s*=\s*/i, '').trim()).filter(Boolean).slice(0, 6);
+    if (parts.length && parts.every(p => { try { compileExpr(p, ['x']); return hasVar(cleanExpr(p), 'x'); } catch { return false; } })) return hit([call('studio_plot', { functions: parts, ...(m[2] ? { x_min: toNum(m[2]), x_max: toNum(m[3]) } : {}), ...(full ? { max: true } : {}) })], 0.9);
   }
   // Modèles prêts à l'emploi
-  if ((m = t.match(/^(?:modelise|montre|affiche|dessine|fais|cree|genere|construis|visualise|projette|rends?)(?:-moi| moi)?\s+(?:en 3d\s+)?(.+?)(?:\s+en 3d|\s+en trois dimensions)?\s*$/))) { const p = findPreset(m[1]); if (p) return hit([call('studio_model_preset', { preset: p })], /3d|modelise|hologramme/.test(t) ? 0.95 : 0.86); }
+  if ((m = t.match(/^(?:modelise|montre|affiche|dessine|fais|cree|genere|construis|visualise|projette|rends?)(?:-moi| moi)?\s+(?:en 3d\s+)?(.+?)(?:\s+en 3d|\s+en trois dimensions)?\s*$/))) { const full = /\s+en plein ecran$/.test(m[1]), p = findPreset(m[1].replace(/\s+en plein ecran$/, '').trim()); if (p) return hit([call('studio_model_preset', { preset: p, ...(full ? { max: true } : {}) })], /3d|modelise|hologramme/.test(t) ? 0.95 : 0.86); }
   return null;
 }
 const COLORS = 'noir blanc gris bleu rouge vert jaune rose beige marron violet orange kaki bordeaux marine'.split(' ');
