@@ -1,6 +1,7 @@
 /* Connecteur « Atelier » : modélisation 3D, graphiques, fenêtres holographiques et diagnostic système. Tout est local (aucun compte, aucune clé, aucune donnée envoyée).
    Chaque résultat est VÉRIFIÉ : une fenêtre annoncée comme ouverte existe réellement dans l'interface, sinon l'outil échoue et le dit. */
 import { ok, fail } from './connectors.js';
+import { norm } from './util.js';
 import { PRESETS, validateScene, validatePlot, compileExpr, cleanExpr, parseColor, EXPR_HELP } from './model-spec.js';
 import { available, openWindow, getWindow, listWindows, closeWindow, closeAll, arrange, setWindowMaximized } from './windows.js';
 import { lastModelWindow } from './atelier.js';
@@ -89,7 +90,7 @@ export default {
         const all = listWindows();
         let candidates;
         if (id) candidates = all.filter(w => w.id === id);
-        else if (title) candidates = all.filter(w => w.title.toLocaleLowerCase().includes(title.toLocaleLowerCase()));
+        else if (title) candidates = all.filter(w => norm(w.title).includes(norm(title)));
         else if (kind) candidates = all.filter(w => w.kind === kind);
         else candidates = all.filter(w => w.focused || focused);
         if (!candidates.length) return fail('NOT_FOUND', 'Aucune fenêtre ouverte ne correspond à cette demande.');
