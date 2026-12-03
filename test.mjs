@@ -415,13 +415,20 @@ test('thème JARVIS : repli Canvas 2D dans tous les états, filaments bornés et
   w.setTheme('jarvis'); assert.equal(w.theme, 'jarvis'); w.setTheme('nimporte'); assert.equal(w.theme, 'dark', 'thème inconnu : sombre'); w.setTheme('jarvis');
   for (const st of ['idle', 'listening', 'understanding', 'thinking', 'speaking', 'error', 'confirm']) { w.setState(st); w.setSource(o => o.fill(220)); for (let i = 0; i < 90; i++) { w.time += 0.016; w.step(0.016); } assert.doesNotThrow(() => w.draw(), `dessin JARVIS en état ${st}`); }
   w.low = true; assert.doesNotThrow(() => w.draw());
-  // moteur d'hologramme : génération des filaments sans WebGL
-  const { HoloRenderer } = await import('./holo.js'), r = Object.create(HoloRenderer.prototype); Object.assign(r, { dyn: new Float32Array(7000 * 7), n: 0, off: new Float32Array(40), maxPt: 64 });
-  const o = { t: 1.2, seed: 0.3, act: 1, amp: 24, col: [0.3, 0.8, 1], size: 2, a: 0.8, w: 800, h: 600 };
-  const end = r.streak(400, 300, 100, 0.2, 2000, o); assert.ok(r.n > 60, 'un éclair est fait de dizaines de points'); assert.ok(end[0] > 800 && end[0] < 900, 'un éclair long s’arrête au bord de l’écran (' + Math.round(end[0]) + ')');
-  for (let i = 0; i < r.n * 7; i++) assert.ok(Number.isFinite(r.dyn[i]), 'valeurs finies'); for (let i = 0; i < r.n; i++) assert.ok(r.dyn[i * 7 + 2] <= 64 && r.dyn[i * 7 + 6] > 0, 'taille plafonnée, intensité positive');
+  // moteur d'hologramme : les fils du réseau restent internes, aucun éclair radial ne sort de la sphère
+  const holoSource = readFileSync('holo.js', 'utf8'); assert.equal(/\\bstreak\\s*\\(/.test(holoSource), false, 'les traits qui jaillissaient vers les bords sont retirés');
+  const { HoloRenderer } = await import('./holo.js'), r = Object.create(HoloRenderer.prototype); Object.assign(r, { dyn: new Float32Array(7000 * 7), n: 0, maxPt: 64 });
+  const o = { t: 1.2, seed: 0.3, col: [0.3, 0.8, 1], size: 2, a: 0.8, step: 6, bead: 0.5, jit: 0 };
+  r.line(400, 300, 500, 310, o); assert.ok(r.n > 10, 'les filaments internes du réseau sont conservés');
+  for (let i = 0; i < r.n; i++) { const p = i * 7; assert.ok(Number.isFinite(r.dyn[p]) && Number.isFinite(r.dyn[p + 1]), 'coordonnées finies'); assert.ok(r.dyn[p] >= 400 && r.dyn[p] <= 500 && r.dyn[p + 1] >= 300 && r.dyn[p + 1] <= 310, 'le segment reste dans sa zone interne'); assert.ok(r.dyn[p + 2] <= 64 && r.dyn[p + 6] > 0, 'taille plafonnée, intensité positive'); }
   r.n = 0; r.line(0, 0, 0, 0, { ...o, bead: 2, jit: 0 }); assert.equal(r.n, 0, 'ligne de longueur nulle : rien');
-  for (let i = 0; i < 80; i++) r.streak(400, 300, 100, i * 0.4, 1500, { ...o, seed: i * 0.1 }); assert.ok(r.n <= 7000, 'la passe dynamique est plafonnée (' + r.n + ')');
+});
+
+test('Fenêtres plein écran : entrée circulaire dans l’orbe', async () => {
+  const windows = readFileSync('windows.js', 'utf8'), styles = readFileSync('styles.css', 'utf8'), studio = readFileSync('connector-studio.js', 'utf8');
+  assert.match(windows, /function playOrbEntry/); assert.match(windows, /setWindowMaximized/); assert.match(windows, /max = false/);
+  assert.match(styles, /@keyframes winOrbEntry/); assert.match(styles, /@keyframes winOrbBloom/); assert.match(styles, /clip-path:circle\\(0% at 50% 44%\\)/);
+  assert.match(studio, /window_maximize/); assert.match(studio, /max: \\{ type: 'boolean'/);
 });
 
 test('édition 3D : opérations, verrous, entrée jamais modifiée, historique, analyse', async () => {
@@ -493,7 +500,10 @@ test('passerelle : lecture de page — extraction sûre, SSRF fermé, redirectio
 test('Atelier connecté : outils web, constats et édition — permissions, routage, commandes locales', async () => {
   const R = await import('./connectors.js'), P = await import('./permissions.js'), A = await import('./agents.js'), N = await import('./nlu-local.js'), now = new Date(2026, 10, 16, 10, 0);
   assert.deepEqual(await R.loadConnectors(), []);
-  for (const t of ['web_open_page', 'web_read_page', 'studio_model_inspect', 'studio_finding_add', 'studio_report_open']) assert.ok(R.find(t), `outil ${t}`);
+  for (const t of ['web_open_page', 'web_read_page', 'studio_model_inspect', 'studio_finding_add', 'studio_report_open', 'studio_window_maximize']) assert.ok(R.find(t), `outil ${t}`);
+  assert.equal(R.find('studio_window_open').cap.params.max.type, 'boolean', 'une nouvelle fenêtre peut s’ouvrir en plein écran');
+  assert.equal(R.find('studio_window_open').cap.params.card.type, 'object', 'une carte météo/résultat peut devenir une fenêtre');
+  assert.equal(R.find('studio_window_maximize').cap.params.maximized.type, 'boolean', 'une fenêtre ouverte peut être agrandie ou restaurée');
   assert.equal(R.find('web_read_page').cap.permission, 'web.read'); assert.equal(P.PERMISSIONS['web.read'].def, 'ask', 'lire une page exige une autorisation à la première utilisation'); assert.equal(R.find('web_open_page').cap.permission, 'web.open'); assert.ok(R.find('studio_model_update').cap.params.edits && R.find('studio_model_update').cap.params.undo);
   assert.equal(R.find('studio_finding_add').cap.level, 1, 'les constats sont locaux'); assert.equal(R.allTools().some(t => /camera|sense|webcam/i.test(t.name)), false);
   assert.ok(A.routeAgents('Fais un constat sur la page https://exemple.org/prix').connectorIds.has('web')); assert.ok(A.routeAgents('Déplace la pièce Mur de 2 mètres').connectorIds.has('studio')); assert.ok(A.routeAgents('Lis la page de wikipedia sur Paris').connectorIds.has('web'));
