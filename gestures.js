@@ -271,7 +271,7 @@ export class Dwell {
 }
 
 /* ---------- Mains simulées (tests et démonstration de calibration) ---------- */
-/** Fabrique 21 points plausibles : pose 'point' | 'open' | 'fist' | 'pinch', centrée en (cx, cy), taille `size` (fraction de l'image). */
+/** Fabrique 21 points plausibles : pose 'point' | 'two' (V) | 'open' | 'fist' | 'pinch', centrée en (cx, cy), taille `size` (fraction de l'image). */
 export function synthHand(pose = 'point', cx = 0.5, cy = 0.5, size = 0.18) {
   const pts = Array.from({ length: 21 }, () => ({ x: cx, y: cy, z: 0 })), s = size, set = (i, dx, dy) => { pts[i] = { x: cx + dx * s, y: cy + dy * s, z: 0 }; };
   set(0, 0, 0.55); // poignet sous la paume
