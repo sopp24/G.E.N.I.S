@@ -18,7 +18,7 @@
 | Pièces jointes | Texte, CSV, JSON, PDF, DOCX, XLSX, PPTX, images (OCR) ; modèles 3D ouverts dans l'Atelier | 15 Mo ; bibliothèques auto-hébergées chargées à la demande ; `.xls` retiré (utilisez `.xlsx`/`.csv`) |
 | Dossier autorisé | Lire/écrire/supprimer (niveau 4) dans un dossier choisi | Chrome/Edge ordinateur, durée de la session |
 | Vidéo (YouTube, Twitch, Netflix, Disney+, Prime, Canal+) | Ouvre la page / la recherche | Aucun contrôle de lecture ouvert |
-| **Atelier** (`connector-studio.js`) | Modèles 3D prêts à l'emploi (préréglages procéduraux + quatre entrées GLB : Cerveau, ADN, Cœur, Réacteur ARC), scènes sur mesure, surfaces, graphiques, fenêtres (ouvrir, lister, fermer, organiser), pilotage du modèle affiché, diagnostic système | WebGL requis ; scènes sur mesure : IA requise ; les quatre GLB versionnés sont servis depuis `models/` ; aucune action extérieure |
+| **Atelier** (`connector-studio.js`) | Modèles 3D prêts à l'emploi (préréglages procéduraux + quatre entrées GLB : ADN, Cerveau, Cœur, Réacteur ARC), scènes sur mesure, surfaces, graphiques, fenêtres (ouvrir, lister, fermer, organiser), pilotage du modèle affiché, diagnostic système | WebGL requis ; scènes sur mesure : IA requise ; les quatre GLB versionnés sont servis depuis `models/` ; aucune action extérieure |
 | **SENSE mode** (interface, pas un outil de l'IA) | Pilotage de l'interface aux gestes via la webcam, entièrement local | Webcam et HTTPS requis ; jamais activable par l'IA |
 
 ### Modèles 3D du catalogue
