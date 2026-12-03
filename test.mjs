@@ -432,17 +432,22 @@ test('thème JARVIS : repli Canvas 2D dans tous les états, filaments bornés et
   r.n = 0; r.line(0, 0, 0, 0, { ...o, bead: 2, jit: 0 }); assert.equal(r.n, 0, 'ligne de longueur nulle : rien');
 });
 
-test('Curseurs G.E.N.I.S : flèche, main et saisie sur les appareils à pointeur précis', async () => {
+test('Curseurs G.E.N.I.S : sémantique native et dessins bleus compacts', async () => {
   const css = readFileSync('styles.css', 'utf8');
-  assert.match(css, /--genis-cursor-arrow:\s*url\("data:image\/svg\+xml,/);
-  assert.match(css, /--genis-cursor-hand:\s*url\("data:image\/svg\+xml,/);
-  assert.match(css, /--genis-cursor-text:\s*url\("data:image\/svg\+xml,/);
-  assert.match(css, /html, body \{ cursor: var\(--genis-cursor-arrow\); \}/);
-  assert.match(css, /\.trace summary, \.web-links summary/, 'les éléments de détail et les liens de lecture utilisent aussi la main GENIS');
-  assert.match(css, /a\[href\], button:not\(:disabled\)[\s\S]*?cursor: var\(--genis-cursor-hand\)/);
-  assert.match(css, /textarea, \[contenteditable="true"\][\s\S]*?cursor: var\(--genis-cursor-text\)/);
-  assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)/, 'les curseurs personnalisés sont réservés aux appareils avec souris ou pavé tactile');
-  assert.match(css, /html\.sense-nocursor,html\.sense-nocursor \*\{cursor:none!important\}/, 'le curseur SENSE reste prioritaire');
+  for (const kind of ['arrow','hand','text','grab','grabbing','move','crosshair','ew','ns','nwse','nesw','forbidden','wait']) {
+    assert.ok(css.includes('--genis-cursor-' + kind + ': url("data:image/svg+xml,'), 'curseur ' + kind + ' défini');
+  }
+  assert.ok(css.includes('html, body { cursor: var(--genis-cursor-arrow); }'));
+  assert.ok(css.includes('cursor: var(--genis-cursor-hand);'));
+  assert.ok(css.includes('cursor: var(--genis-cursor-text);'));
+  assert.ok(css.includes('cursor: var(--genis-cursor-grab);'));
+  assert.ok(css.includes('cursor: var(--genis-cursor-grabbing);'));
+  assert.ok(css.includes('cursor: var(--genis-cursor-crosshair);'));
+  assert.ok(css.includes('cursor: var(--genis-cursor-nwse);'));
+  assert.ok(css.includes('@media (hover:hover) and (pointer:fine)'), 'pointeurs personnalisés réservés aux souris et pavés tactiles');
+  assert.ok(css.includes('html.sense-nocursor, html.sense-nocursor * { cursor: none !important; }'), 'SENSE conserve sa priorité');
+  const block = css.slice(css.indexOf('/* ---------- Curseurs G.E.N.I.S'));
+  assert.ok(!/#f2c46d|#ffb14a|32px|34px|36px/.test(block), 'curseurs monochromes bleus et de taille compacte');
 });
 
 test('Fenêtres plein écran : entrée circulaire dans l’orbe', async () => {
