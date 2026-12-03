@@ -428,7 +428,7 @@ test('Fenêtres plein écran : entrée circulaire dans l’orbe', async () => {
   const windows = readFileSync('windows.js', 'utf8'), styles = readFileSync('styles.css', 'utf8'), studio = readFileSync('connector-studio.js', 'utf8');
   assert.match(windows, /function playOrbEntry/); assert.match(windows, /setWindowMaximized/); assert.match(windows, /max = false/);
   assert.match(styles, /@keyframes winOrbEntry/); assert.match(styles, /@keyframes winOrbBloom/); assert.match(styles, /clip-path:circle\(0% at 50% 44%\)/);
-  assert.match(studio, /window_maximize/); assert.match(studio, /max: \{ type: 'boolean'/);
+  assert.match(studio, /window_maximize/); assert.match(studio, /max: \{ type: 'boolean'/); assert.match(studio, /norm\(w\.title\)\.includes\(norm\(title\)\)/, 'les titres de fenêtre sont comparés sans accents');
 });
 
 test('édition 3D : opérations, verrous, entrée jamais modifiée, historique, analyse', async () => {
