@@ -299,7 +299,8 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
   assert.equal(new Set(modelFiles).size, modelFiles.length, 'aucun fichier 3D référencé deux fois');
   assert.deepEqual(readdirSync('models').filter(f => /\.glb$/i.test(f)).sort(), modelFiles.map(f => f.slice('models/'.length)).sort(), 'aucun GLB orphelin ni copie en doublon dans models/');
   for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^models\/.+\.glb$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
-  assert.equal(M.presetFile('brainHologram'), 'models/Cerveau.glb'); assert.equal(M.presetFile('dna'), 'models/DNA (2).glb'); assert.equal(M.presetFile('heartHologram'), 'models/Cœur.glb'); assert.equal(M.presetFile('arcReactor'), 'models/Réacteur ARC.glb');
+  assert.equal(M.presetFile('brainHologram'), 'models/Cerveau.glb'); assert.equal(M.presetFile('dna'), 'models/DNA (2).glb'); assert.equal(M.presetFile('dna2'), null); assert.equal(M.presetFile('heartHologram'), 'models/Cœur.glb'); assert.equal(M.presetFile('arcReactor'), 'models/Réacteur ARC.glb');
+  const dna2 = M.presetScene('dna2'); assert.equal(dna2.title, 'Double hélice d’ADN'); assert.equal(dna2.objects.length, 65, 'le deuxième ADN est le modèle procédural à deux brins');
   for (const [id, file] of Object.entries(modelAssets)) {
     assert.equal(M.presetFile(id), file);
     const bin = readFileSync(file); assert.ok(bin.length <= 60 * 1048576, file + ' dépasse 60 Mio');
@@ -332,7 +333,7 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
     }
   }
   assert.throws(() => M.presetScene('dna'), /fichier GLB/);
-  assert.equal(M.findPreset("modélise une molécule d'eau"), 'water'); assert.equal(M.findPreset('le système solaire'), 'solar'); assert.equal(M.findPreset('une double hélice'), 'dna'); assert.equal(M.findPreset('ouvre le Cerveau'), 'brainHologram'); assert.equal(M.findPreset('montre le cœur'), 'heartHologram'); assert.equal(M.findPreset('DNA (2)'), 'dna'); assert.equal(M.findPreset('ADN holographique'), 'dna'); assert.equal(M.findPreset('Réacteur ARC'), 'arcReactor'); assert.equal(M.findPreset('mon agenda'), null);
+  assert.equal(M.findPreset("modélise une molécule d'eau"), 'water'); assert.equal(M.findPreset('le système solaire'), 'solar'); assert.equal(M.findPreset('une double hélice'), 'dna2'); assert.equal(M.findPreset('ouvre le Cerveau'), 'brainHologram'); assert.equal(M.findPreset('montre le cœur'), 'heartHologram'); assert.equal(M.findPreset('DNA (2)'), 'dna2'); assert.equal(M.findPreset('ADN holographique'), 'dna'); assert.equal(M.findPreset('ADN'), 'dna'); assert.equal(M.findPreset('Réacteur ARC'), 'arcReactor'); assert.equal(M.findPreset('mon agenda'), null);
   assert.equal(M.parseColor('turquoise'), '#4ff0e2'); assert.equal(M.parseColor('#ABC'), '#aabbcc'); assert.equal(M.parseColor('url(x)'), '');
   const p = M.validatePlot({ functions: ['sin(x)', 'x^2'], x_min: 5, x_max: 1 }); assert.equal(p.xMin, -10, 'domaine inversé → domaine par défaut'); assert.equal(p.functions.length, 2);
   assert.throws(() => M.validatePlot({ functions: ['alert(1)'] })); assert.throws(() => M.validatePlot({}), /au moins une fonction/);
@@ -346,16 +347,19 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.match(senseSource, /new PointerEvent\(`pointer\\$\\{phase\\}`/); assert.match(senseSource, /new MouseEvent\(down \? 'mousedown' : up \? 'mouseup'/);
   assert.match(senseSource, /const pointer = !\['move', 'size'\]\.includes\(p\.wt\?\.kind\)/, 'les fenêtres déplacées par SENSE ne reçoivent pas de second pointeur');
   assert.match(senseSource, /el\.closest\('\.m3d-stage canvas, \.plot-cv'\)/, 'les canvases 3D et graphiques conservent leur gestion de gestes');
+  assert.match(senseSource, /case 'twoHold'[\s\S]*?explodeToggle/, 'le geste V pilote la vue éclatée du modèle ciblé');
+  const modelerSource = readFileSync('modeler.js', 'utf8'); assert.match(modelerSource, /m3d-explode-btn/); assert.match(modelerSource, /explodeToggle\(\)/);
   assert.match(senseSource, /case 'click': \{[\\s\\S]*?releaseMousePress\(p, e\.x, e\.y\)/, 'l’appui se termine à l’ouverture des doigts');
   assert.equal(swipeSuggestions('bonjor', 'fr')[0]?.word, 'bonjour', 'correction glissée locale : bonjor → bonjour');
   assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');
-  for (const pose of ['point', 'open', 'fist']) assert.equal(analyzeHand(synthHand(pose), 1).pose, pose);
+  for (const pose of ['point', 'open', 'fist', 'two']) assert.equal(analyzeHand(synthHand(pose), 1).pose, pose);
   assert.ok(analyzeHand(synthHand('pinch'), 1).pinchRatio < 0.3); assert.equal(analyzeHand(synthHand('fist'), 1).pinchRatio, 9, 'un poing fermé n’est jamais un pincement');
   const run = (g, seq) => { const out = []; let t = g.__t || 0; for (const [pose, n, cx = 0.5, cy = 0.45, hands] of seq) for (let i = 0; i < n; i++) { t += 33; const r = g.update(hands || [{ landmarks: synthHand(pose, typeof cx === 'function' ? cx(i) : cx, cy), handedness: 'Left' }], t, 1); out.push(...r.events.map(e => e.type + (e.dir ? ':' + e.dir : ''))); } g.__t = t; return out; };
   let g = new GestureEngine({ width: 1000, height: 800 });
   const heldClick = run(g, [['point', 6], ['pinch', 15], ['point', 4]]);
   assert.deepEqual(heldClick.filter(e => !['hold', 'found'].includes(e)), ['press', 'click'], 'un pincement donne un seul appui et un seul clic au relâchement');
   assert.ok(heldClick.filter(e => e === 'hold').length >= 10, 'le clic reste maintenu pendant toute la durée du pincement');
+  g = new GestureEngine({ width: 1000, height: 800 }); const vGesture = run(g, [['two', 32]]); assert.equal(vGesture.filter(e => e === 'twoHold').length, 1, 'le V maintenu déclenche une seule commande dédiée');
   g = new GestureEngine({ width: 1000, height: 800 }); const fist = run(g, [['point', 4], ['fist', 10], ['point', 4]]); assert.equal(fist.includes('click') || fist.includes('press'), false, 'fermer le poing ne clique pas');
   g = new GestureEngine({ width: 1000, height: 800 }); const drag = run(g, [['point', 4], ['pinch', 3], ['pinch', 10, i => 0.5 - 0.02 * i], ['point', 3]]);
   assert.ok(drag.includes('dragstart') && drag.includes('dragend')); assert.equal(drag.includes('click'), false, 'un glisser ne produit pas de clic');
