@@ -304,6 +304,8 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   const senseSource = readFileSync('sense.js', 'utf8');
   assert.match(senseSource, /function beginMousePress/); assert.match(senseSource, /function releaseMousePress/);
   assert.match(senseSource, /new PointerEvent\(`pointer\\$\\{phase\\}`/); assert.match(senseSource, /new MouseEvent\(down \? 'mousedown' : up \? 'mouseup'/);
+  assert.match(senseSource, /const pointer = !\['move', 'size'\]\.includes\(p\.wt\?\.kind\)/, 'les fenêtres déplacées par SENSE ne reçoivent pas de second pointeur');
+  assert.match(senseSource, /el\.closest\('\.m3d-stage canvas, \.plot-cv'\)/, 'les canvases 3D et graphiques conservent leur gestion de gestes');
   assert.match(senseSource, /case 'click': \{[\\s\\S]*?releaseMousePress\(p, e\.x, e\.y\)/, 'l’appui se termine à l’ouverture des doigts');
   assert.equal(swipeSuggestions('bonjor', 'fr')[0]?.word, 'bonjour', 'correction glissée locale : bonjor → bonjour');
   assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');
