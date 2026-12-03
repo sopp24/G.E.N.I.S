@@ -74,7 +74,7 @@ Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`,
 
 ### Catalogue de modèles GLB locaux (v4.14)
 
-Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `model-spec.js`. Il contient des scènes procédurales ainsi que quatre entrées fichier : **Cerveau**, **ADN**, **Cœur** et **Réacteur ARC**. `presetFile(id)` associe ces entrées aux chemins `models/Cerveau.glb`, `models/ADN.glb`, `models/Cœur.glb` et `models/Réacteur ARC.glb`.
+Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `model-spec.js`. Il contient des scènes procédurales ainsi que quatre entrées fichier : **Cerveau**, **ADN**, **Cœur** et **Réacteur ARC**. `presetFile(id)` associe ces entrées aux chemins `models/Cerveau.glb`, `models/DNA (2).glb`, `models/Cœur.glb` et `models/Réacteur ARC.glb`.
 
 `modeler.js` repère une entrée fichier, récupère le GLB sur la même origine au moment de son ouverture (`fetch` avec `credentials: 'same-origin'`), puis le traite par le même chargeur que les fichiers GLB locaux. Les modèles ne sont donc pas téléchargés au démarrage de l'application. Le contrôle GLB/glTF refuse les ressources externes non intégrées ; le chargeur conserve les plafonds de **60 Mio** et **3 millions de triangles**.
 
