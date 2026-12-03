@@ -462,7 +462,7 @@ test('Atelier 2D : édition et comparaison de fonctions', async () => {
   assert.match(source, /function applyCurve\(index, input, error\)/);
   assert.match(source, /function addCurve\(\)/);
   assert.match(source, /function removeCurve\(index\)/);
-  assert.match(source, /'cos\\\\(x\\\\)'/);
+  assert.ok(source.includes("[...spec.functions, 'cos(x)']"), 'ajouter une courbe propose une seconde fonction modifiable');
   assert.match(source, /serialize: \(\) => \(\{ \.\.\.props, title: spec\.title, functions: \.\.\.spec\.functions/);
   assert.match(source, /legend\.replaceChildren\(\)/, 'la légende suit les courbes éditées');
   const styles = readFileSync('styles.css', 'utf8');
