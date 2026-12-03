@@ -248,7 +248,7 @@ Les confirmations sensibles ne doivent pas être déclenchées par inadvertance 
 | `styles.css` | Curseur, aperçu, menu rapide, calibration et états visuels. |
 | `vendor-mediapipe.js`, `vendor-mediapipe.wasm`, `vendor-mediapipe-wasm.js`, `vendor-hand-landmarker.task` | Bibliothèque, moteur WebAssembly et modèle de détection auto-hébergés. |
 | `sw.js` | Mise en cache des ressources de l'application et blocage de l'hôte de télémétrie MediaPipe identifié dans le projet. |
-| Fichiers attendus : `Ateliers/Modèles/*.glb` | Modèles 3D du catalogue de l'Atelier, disponibles lorsque les binaires correspondants sont présents dans le dépôt ; chargement à la demande sur la même origine. SENSE peut ensuite piloter la vue du modèle ouvert. |
+| Fichiers attendus : `models/*.glb` | Modèles 3D du catalogue de l'Atelier, disponibles lorsque les binaires correspondants sont présents dans le dépôt ; chargement à la demande sur la même origine. SENSE peut ensuite piloter la vue du modèle ouvert. |
 
 ---
 
