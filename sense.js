@@ -255,26 +255,27 @@ function setHover(el) { if (el === S.hover) return; clearHover(); if (el && getS
 export function isGuarded(el) { const b = el?.closest?.('button, a, [role="button"]'); return !!el?.closest?.('[data-sense-guard], .modal .btn.primary, .modal .btn.danger, .btn.danger') || !!b?.querySelector?.('use[href="#i-trash"]'); } // + toute icône « corbeille »
 const isPad = el => !!el?.closest('.pad, .modal-body.strong');
 /* Le pincement reproduit un appui souris : bouton enfoncé dès le pincement, relâché à l'ouverture des doigts. */
-function dispatchMouseLike(el, phase, x, y) {
+function dispatchMouseLike(el, phase, x, y, pointer = true) {
   if (!el?.dispatchEvent) return;
   const down = phase === 'down', up = phase === 'up', buttons = down || phase === 'move' ? 1 : 0;
   const init = { bubbles: true, cancelable: true, composed: true, view: globalThis, clientX: x, clientY: y, button: 0, buttons, detail: phase === 'move' ? 0 : 1 };
-  if (typeof PointerEvent === 'function') el.dispatchEvent(new PointerEvent(`pointer${phase}`, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true, pressure: buttons ? 0.5 : 0 }));
+  if (pointer && typeof PointerEvent === 'function') el.dispatchEvent(new PointerEvent(`pointer${phase}`, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true, pressure: buttons ? 0.5 : 0 }));
   el.dispatchEvent(new MouseEvent(down ? 'mousedown' : up ? 'mouseup' : 'mousemove', init));
 }
 function beginMousePress(p) {
   const el = p?.raw || p?.el;
   if (!el?.isConnected || p.mouseDown || isPad(el)) return;
-  dispatchMouseLike(el, 'down', p.x, p.y); p.mouseDown = true;
+  const pointer = !['move', 'size'].includes(p.wt?.kind) && !(p.wt?.kind === 'content' && el.closest('.m3d-stage canvas, .plot-cv'));
+  dispatchMouseLike(el, 'down', p.x, p.y, pointer); p.mouseDown = true;
 }
 function moveMousePress(p, x, y) {
   const el = p?.raw || p?.el;
-  if (el && p?.mouseDown) dispatchMouseLike(el, 'move', x, y);
+  if (el && p?.mouseDown) dispatchMouseLike(el, 'move', x, y, !['move', 'size'].includes(p.wt?.kind) && !(p.wt?.kind === 'content' && el.closest('.m3d-stage canvas, .plot-cv')));
 }
 function releaseMousePress(p, x = p?.x, y = p?.y) {
   const el = p?.raw || p?.el;
   if (!el || !p?.mouseDown) return;
-  dispatchMouseLike(el, 'up', Number.isFinite(x) ? x : p.x, Number.isFinite(y) ? y : p.y); p.mouseDown = false;
+  dispatchMouseLike(el, 'up', Number.isFinite(x) ? x : p.x, Number.isFinite(y) ? y : p.y, !['move', 'size'].includes(p.wt?.kind) && !(p.wt?.kind === 'content' && el.closest('.m3d-stage canvas, .plot-cv'))); p.mouseDown = false;
 }
 /** Clic au survol : seulement des commandes simples. Jamais un élément « gardé » (confirmations, suppressions), jamais le pavé de l'authentification forte,
     jamais un champ qui change de valeur tout seul (liste, curseur, saisie) : ceux-là restent au pincement. */
