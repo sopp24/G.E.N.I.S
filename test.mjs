@@ -296,7 +296,7 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
   for (const [id, file] of Object.entries(modelAssets)) {
     assert.equal(M.presetFile(id), file);
     const bin = readFileSync(file); assert.ok(bin.length <= 60 * 1048576, file + ' dépasse 60 Mio');
-    assert.equal(bin.toString('ascii', 0, 4), 'glTF', file + ' : magic GLB invalide'); assert.equal(bin.readUInt32LE(4), 2, file + ' : GLB v2 requis'); assert.equal(bin.readUInt32LE(8), bin.length, file + ' : longueur d\\'en-tête incorrecte'); assert.equal(bin.readUInt32LE(16), 0x4e4f534a, file + ' : chunk JSON absent');
+    assert.equal(bin.toString('ascii', 0, 4), 'glTF', file + ' : magic GLB invalide'); assert.equal(bin.readUInt32LE(4), 2, file + ' : GLB v2 requis'); assert.equal(bin.readUInt32LE(8), bin.length, file + ' : longueur d\'en-tête incorrecte'); assert.equal(bin.readUInt32LE(16), 0x4e4f534a, file + ' : chunk JSON absent');
     const gltf = JSON.parse(bin.subarray(20, 20 + bin.readUInt32LE(12)).toString('utf8'));
     for (const item of [...(gltf.buffers || []), ...(gltf.images || [])]) assert.ok(!item.uri || item.uri.startsWith('data:'), file + ' : ressource externe interdite');
     const triangles = (gltf.meshes || []).reduce((sum, mesh) => sum + (mesh.primitives || []).reduce((n, prim) => { if ((prim.mode ?? 4) !== 4) return n; const count = prim.indices != null ? gltf.accessors[prim.indices]?.count : gltf.accessors[prim.attributes?.POSITION]?.count; return n + Math.floor((count || 0) / 3); }, 0), 0);
