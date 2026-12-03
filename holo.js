@@ -1,6 +1,6 @@
-/* G.E.N.I.S — rendu WebGL2 du thème JARVIS : un hologramme de particules (orange/ambre) traversé de filaments électriques (cyan/blanc).
+/* G.E.N.I.S — rendu WebGL2 du thème JARVIS : un hologramme de particules (orange/ambre) traversé de filaments électriques internes (cyan/blanc).
    Inspiré de l'hologramme de J.A.R.V.I.S. dans Iron Man : sphère dense faite de particules et de structures de circuits, anneaux concentriques
-   qui tournent en sens inverse, cœur blanc, éclairs fins qui jaillissent jusqu'aux bords de l'écran, réseau de lignes bleues.
+   qui tournent en sens inverse, cœur blanc et réseau de lignes bleues contenu dans la forme.
    Tout est dessiné avec des points lumineux additifs (aucune texture, aucun fichier externe) :
      · passe « particules » : ~9 000 points dont la position est calculée sur le GPU à partir de leur numéro (coque, anneaux, poussière, cœur) ;
      · passe « dynamique » : quelques milliers de points calculés ici (filaments, réseau neuronal, nœuds) ;
@@ -122,7 +122,7 @@ export class HoloRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const lb = gl.getAttribLocation(this.pB, 'p'); gl.enableVertexAttribArray(lb); gl.vertexAttribPointer(lb, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    this.dyn = new Float32Array(MAXD * FLOATS); this.n = 0; this.disp = new Float32Array(64); this.off = new Float32Array(40);
+    this.dyn = new Float32Array(MAXD * FLOATS); this.n = 0; this.disp = new Float32Array(64);
     this.pal = PAL.base.map(c => c.slice()); this.act = 0; this.spin = 0; this.ring = 0; this.shrink = 0; this.expand = 0; this.err = 0; this.t = null;
     this.maxPt = Math.min(64, (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) || [1, 64])[1]); this.ok = true;
   }
@@ -135,20 +135,6 @@ export class HoloRenderer {
       const s = i / n, bead = Math.exp(-Math.pow(s - o.bead, 2) * 90), jit = (hs(slot * 7.1 + i * 1.3 + o.seed * 31) - 0.5) * o.jit * Math.sin(Math.PI * s), glow = o.a * (0.55 + bead * 1.4);
       this.pt(lerp(ax, bx, s) + nx * jit, lerp(ay, by, s) + ny * jit, o.size * (1 + bead * 1.6), lerp(C[0], 1, Math.min(1, bead)), lerp(C[1], 1, Math.min(1, bead)), lerp(C[2], 1, Math.min(1, bead)), glow);
     }
-  }
-  /** Éclair qui part du bord de la sphère, ondule et va vers l'extérieur ; renvoie le point d'arrivée. */
-  streak(cx, cy, base, ang, len, o) {
-    const dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx, S = 18, slot = Math.floor(o.t * (5 + o.act * 9) + o.seed * 7), off = this.off, r0 = base * 1.02, C = o.col;
-    let acc = 0; for (let j = 0; j <= S; j++) { acc = acc * 0.55 + (hs(slot * 13.7 + j * 3.1 + o.seed * 91) - 0.5) * 2 * o.amp; off[j] = acc; }
-    const step = 3, n = Math.max(2, Math.floor(len / step)), bead = (o.t * (0.45 + o.act * 0.8) + o.seed) % 1; let ex = cx, ey = cy;
-    for (let i = 0; i <= n; i++) {
-      const s = i / n, f = s * S, j = Math.min(S - 1, Math.floor(f)), jit = lerp(off[j], off[j + 1], f - j) * Math.pow(s, 0.7), l = s * len;
-      const x = cx + dx * (r0 + l) + nx * jit, y = cy + dy * (r0 + l) + ny * jit; ex = x; ey = y;
-      if (x < -30 || y < -30 || x > o.w + 30 || y > o.h + 30) break;
-      const hot = Math.exp(-Math.pow(s - bead, 2) * 120), fade = Math.pow(1 - s, 1.25), tw = 0.75 + 0.25 * hs(i * 1.9 + slot + o.seed * 17);
-      this.pt(x, y, o.size * (0.8 + hot * 2.2 + hs(i * 3.3 + o.seed) * 0.6), lerp(C[0], 1, hot), lerp(C[1], 1, hot * 0.9), lerp(C[2], 1, hot * 0.8), o.a * fade * tw * (0.5 + hot * 1.6));
-    }
-    return [ex, ey];
   }
   render(w, { cx, cy, base }, alpha) {
     const gl = this.g; if (!this.ok || gl.isContextLost()) return;
@@ -171,14 +157,6 @@ export class HoloRenderer {
       this.line(ax, ay, bx, by, { t, seed: (a + 2) * 0.37 + b * 0.61, bead: ((t * (0.35 + act2 * 0.55) * dir * mot + (b * 0.13)) % 1 + 1) % 1, a: 0.5 + act2 * 0.4, size: Math.max(1.3, wd * base * 0.55), jit: 3 + act2 * 4, col: act2 > 0.3 ? c0 : c1 });
     }
     for (let i = 0; i < w.nr.length; i++) { const r = w.nr[i] * base; if (r < 0.5) continue; const [x, y] = P(i), on = w.nact[i]; this.pt(x, y, r * 2 + 7, c1[0], c1[1], c1[2], 0.28 + on * 0.1); if (on > 0.25) this.pt(x, y, r * 3 + 14, c0[0], c0[1], c0[2], 0.5 * on); this.pt(x, y, r * 0.7 + 2.4, c2[0], c2[1], c2[2], 0.9); nodes.push([x, y]); }
-    // éclairs : discrets au repos, nombreux et longs quand G.E.N.I.S écoute ou parle, jusqu'aux bords de l'écran
-    const K = st === 'speaking' ? 5 + Math.round(lvl * 7) : listening ? 3 + Math.round(lvl * 8) : st === 'thinking' ? 4 : st === 'error' ? 6 : st === 'understanding' ? 3 : st === 'confirm' ? 3 : w.micOn ? 4 : 3, reach = Math.hypot(CW, CH), ends = [];
-    for (let i = 0; i < K; i++) {
-      const seed = i * 0.173 + 0.11, ang = hs(i * 5.7 + 2.3) * TAU + t * (0.03 + hs(i * 2.1) * 0.05) * mot, long = (0.35 + 0.65 * hs(i * 9.1 + 1.7)) * (1 - 0.88 * Math.max(0, Math.min(1, (Math.sin(ang) - 0.15) / 0.55))), ln = base * (1.6 + 2.2 * long) + (reach - base * 4) * this.act * long * 0.75;
-      ends.push(this.streak(cx, cy, base, ang, Math.max(base * 0.8, ln * (0.35 + 0.65 * Math.max(this.act, w.micOn ? 0.3 : 0.18))), { t, seed, act: this.act, amp: base * (0.12 + 0.18 * hs(i * 4.4)) * (1 + this.err * 1.2), col: i % 3 === 0 ? c2 : c1, size: 1.5 + this.act * 0.9, a: 0.5 + 0.4 * this.act, w: CW, h: CH }));
-    }
-    if (this.act > 0.2 && ends.length > 3) for (let i = 0; i < ends.length; i++) { const e = ends[i], f = ends[(i + 1) % ends.length]; if (Math.hypot(e[0] - f[0], e[1] - f[1]) < reach * 0.6) this.line(e[0], e[1], f[0], f[1], { t, seed: i * 0.7, bead: 2, a: 0.1 + this.act * 0.08, size: 1.1, jit: 0, step: 6, col: c1 }); } // réseau de fils entre les extrémités
-
     /* --- dessin --- */
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(this.pB); gl.bindVertexArray(this.vaoB); { const u = this.uB; gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uC, cx, cy); gl.uniform1f(u.uScale, s); gl.uniform1f(u.uB, base); gl.uniform1f(u.uAct, this.act); gl.uniform1f(u.uAlpha, A); gl.uniform3fv(u.uC0, c0); gl.uniform3fv(u.uC1, c1); gl.drawArrays(gl.TRIANGLES, 0, 3); }
