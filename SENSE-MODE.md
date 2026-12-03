@@ -86,7 +86,7 @@ Les gestes sont reconnus à partir de la main détectée. Pour éviter les décl
 | **Cliquer au survol** | Gardez l'index levé **immobile sur un bouton pendant 0,7 seconde**. | Un anneau se remplit autour du curseur, puis le bouton est cliqué. Fonctionne sur les boutons, onglets, liens, interrupteurs et cases à cocher. Voir les précisions ci-dessous. |
 | **Glisser** | Pincez, maintenez le pincement, déplacez la main, puis relâchez. | Déplace une fenêtre depuis sa barre de titre, fait glisser un élément compatible, fait défiler une zone ou règle un curseur. |
 | **Redimensionner** | Pincez la poignée de redimensionnement d'une fenêtre et faites glisser. | Modifie la taille de la fenêtre. |
-| **Manipuler un modèle ou un graphique** | Pincez puis déplacez la main au-dessus du contenu. | Transmet le déplacement au contenu lorsqu'il prend en charge cette interaction : rotation d'un modèle 3D ou déplacement d'un graphique, par exemple. |
+| **Manipuler un modèle ou un graphique** | Pincez puis déplacez la main au-dessus du contenu. | Transmet le déplacement au contenu lorsqu'il prend en charge cette interaction : rotation d'un modèle 3D (y compris les modèles GLB du catalogue de l'Atelier) ou déplacement d'un graphique, par exemple. |
 | **Zoom à deux mains** | Pincez avec les deux mains en même temps. Écartez-les pour agrandir ; rapprochez-les pour réduire. | Change le zoom d'un modèle 3D ou d'un graphique compatible. Cela ne zoome pas toute la page. |
 | **Zoom « pousser-tirer »** | Avec une main pincée, avancez ou reculez la main pour modifier la profondeur apparente. | Zoom expérimental sur un contenu compatible. Cette option est désactivée par défaut. |
 | **Balayer / naviguer** | Ouvrez la main et effectuez un mouvement horizontal rapide. | Balayez vers la gauche pour passer à l'espace ou au panneau suivant ; vers la droite pour revenir au précédent. |
@@ -248,6 +248,7 @@ Les confirmations sensibles ne doivent pas être déclenchées par inadvertance 
 | `styles.css` | Curseur, aperçu, menu rapide, calibration et états visuels. |
 | `vendor-mediapipe.js`, `vendor-mediapipe.wasm`, `vendor-mediapipe-wasm.js`, `vendor-hand-landmarker.task` | Bibliothèque, moteur WebAssembly et modèle de détection auto-hébergés. |
 | `sw.js` | Mise en cache des ressources de l'application et blocage de l'hôte de télémétrie MediaPipe identifié dans le projet. |
+| `Ateliers/Modèles/*.glb` | Modèles 3D du catalogue de l'Atelier ; le chargeur de modèles les récupère à la demande sur la même origine. SENSE peut ensuite piloter la vue du modèle ouvert. |
 
 ---
 
