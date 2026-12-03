@@ -39,7 +39,9 @@
 | Erreurs compréhensibles, jamais de réussite fictive | Réel | `executor.js`, `brain.js` |
 | Responsive (ordinateur, tablette, mobile), accessibilité | Réel | `styles.css`, `ui.js` |
 | Réglages complets, PWA installable, hors ligne partiel | Réel | `panels.js`, `sw.js`, `manifest.webmanifest` |
-| Dépôt prêt pour GitHub (plat), vérifications locales (`npm run verify`), variables d'environnement, docs | Réel | ce dépôt |
+| Dépôt prêt pour GitHub (modules à la racine, ressources regroupées en sous-dossiers), vérifications locales (`npm run verify`), variables d'environnement, docs | Réel | ce dépôt |
+| **v4.14 — Catalogue GLB local** (Cerveau, DNA (2), Cœur, Réacteur ARC ; chargement à la demande depuis `Ateliers/Modèles/`, sans IA) | Partiel : catalogue et chargeur intégrés ; les 4 fichiers binaires restent à ajouter au dépôt | `model-spec.js`, `modeler.js`, `Ateliers/Modèles/` |
+
 | **v4.7 — Atelier 3D éditable** (sélection, glisser-déplacer, inspecteur, clavier, ajout, duplication, suppression, annuler/rétablir, aimantation, export STL/OBJ/JSON, analyse chiffrée) | Réel | `model-edit.js`, `model-editor.js`, `modeler.js` |
 | **v4.7 — Pages web** (fenêtre isolée, mode lecture, plusieurs fenêtres ; l'IA ouvre ou lit une page ; Wikipédia en direct, autres sites via la passerelle) | Réel (lecture hors Wikipédia : passerelle à jour) | `webview.js`, `web-read.js`, `web-url.js`, `connector-web.js`, `worker.js` |
 | **v4.7 — Constats** (rapport local modifiable, gravité, source page ou pièce, export Markdown ; alimenté par vous, l'analyse du modèle ou l'IA) | Réel | `findings.js`, `report.js` |
