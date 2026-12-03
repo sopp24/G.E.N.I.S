@@ -28,6 +28,9 @@ function atelier(text, t) {
   if (/^(?:ferme|fermer)\s+(?:toutes\s+)?les\s+fenetres/.test(t)) return hit([call('studio_window_close', { all: true })], 0.93);
   if (/^(?:ferme|fermer)\s+(?:cette|la)\s+fenetre/.test(t)) return hit([call('studio_window_close', { focused: true })], 0.9);
   if (/^(?:range|organise|aligne|arrange|dispose)\s+(?:les\s+)?fenetres/.test(t)) return hit([call('studio_window_arrange', { layout: /cascade/.test(t) ? 'cascade' : /colonne|pile/.test(t) ? 'stack' : 'tile' })], 0.92);
+  if ((m = t.match(/^(?:mets|passe|agrandis|maximise|affiche)\\s+(?:(?:la|cette)\\s+)?(?:fenetre\\s+)?(.{1,60}?)\\s+en\\s+plein\\s+ecran$/))) return hit([call('studio_window_maximize', { title: m[1].trim(), maximized: true })], 0.94);
+  if ((m = t.match(/^(?:restaure|retablis|remets)\\s+(?:(?:la|cette)\\s+)?fenetre\\s+(.{1,60}?)(?:\\s+(?:a sa taille|en fenetre|normale))?$/))) return hit([call('studio_window_maximize', { title: m[1].trim(), maximized: false })], 0.9);
+  if (/^(?:mets|passe|agrandis|maximise)\\s+(?:cette|la)\\s+fenetre\\s+en\\s+plein\\s+ecran$/.test(t)) return hit([call('studio_window_maximize', { focused: true, maximized: true })], 0.94);
   // Pilotage du modèle affiché
   if (/^(?:eclate|explose|decompose)\b|vue eclatee/.test(t)) return hit([call('studio_model_update', { explode: 1 })], 0.88);
   if (/^(?:rassemble|regroupe|reassemble|remonte)\b/.test(t) && /(modele|pieces|tout|$)/.test(t)) return hit([call('studio_model_update', { explode: 0 })], 0.88);
