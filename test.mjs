@@ -292,18 +292,31 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
   assert.throws(() => M.validateScene({ objects: [{ shape: 'virus' }] }), /Aucun objet/); assert.throws(() => M.validateScene('{pas du json'), /JSON/);
   const many = M.validateScene({ objects: Array.from({ length: 900 }, () => ({ shape: 'sphere' })) }); assert.equal(many.scene.objects.length, M.LIMITS.objects); assert.ok(many.warnings[0].includes('300'));
   for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^models\/.+\.glb$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
-  const modelAssets = { brainHologram: 'models/Cerveau.glb', dnaHologram: 'models/DNA (2).glb', heartHologram: 'models/Cœur.glb', arcReactor: 'models/Réacteur ARC.glb' };
+  const catalogLabels = M.presetList().map(p => p.label);
+  assert.deepEqual(catalogLabels, [...catalogLabels].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' })), 'catalogue des modèles trié par ordre alphabétique');
+  assert.equal(new Set(catalogLabels).size, catalogLabels.length, 'aucun doublon de libellé dans le catalogue');
+  const modelAssets = { brainHologram: 'models/Cerveau.glb', dna: 'models/DNA (2).glb', heartHologram: 'models/Cœur.glb', arcReactor: 'models/Réacteur ARC.glb' };
+  const modelFiles = Object.values(modelAssets);
+  assert.equal(new Set(modelFiles).size, modelFiles.length, 'aucun fichier 3D référencé deux fois');
+  assert.deepEqual(readdirSync('models').filter(f => /\.glb$/i.test(f)).sort(), modelFiles.map(f => f.slice('models/'.length)).sort(), 'aucun GLB orphelin ni copie en doublon dans models/');
+  for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^models\/.+\.glb$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
+  assert.equal(M.presetFile('brainHologram'), 'models/Cerveau.glb'); assert.equal(M.presetFile('dna'), 'models/DNA (2).glb'); assert.equal(M.presetFile('heartHologram'), 'models/Cœur.glb'); assert.equal(M.presetFile('arcReactor'), 'models/Réacteur ARC.glb');
   for (const [id, file] of Object.entries(modelAssets)) {
     assert.equal(M.presetFile(id), file);
     const bin = readFileSync(file); assert.ok(bin.length <= 60 * 1048576, file + ' dépasse 60 Mio');
-    assert.equal(bin.toString('ascii', 0, 4), 'glTF', file + ' : magic GLB invalide'); assert.equal(bin.readUInt32LE(4), 2, file + ' : GLB v2 requis'); assert.equal(bin.readUInt32LE(8), bin.length, file + ' : longueur d\'en-tête incorrecte'); assert.equal(bin.readUInt32LE(16), 0x4e4f534a, file + ' : chunk JSON absent');
+    assert.equal(bin.toString('ascii', 0, 4), 'glTF', file + ' : magic GLB invalide'); assert.equal(bin.readUInt32LE(4), 2, file + ' : GLB v2 requis'); assert.equal(bin.readUInt32LE(8), bin.length, file + " : longueur d'en-tête incorrecte"); assert.equal(bin.readUInt32LE(16), 0x4e4f534a, file + ' : chunk JSON absent');
     const gltf = JSON.parse(bin.subarray(20, 20 + bin.readUInt32LE(12)).toString('utf8'));
     for (const item of [...(gltf.buffers || []), ...(gltf.images || [])]) assert.ok(!item.uri || item.uri.startsWith('data:'), file + ' : ressource externe interdite');
     const triangles = (gltf.meshes || []).reduce((sum, mesh) => sum + (mesh.primitives || []).reduce((n, prim) => { if ((prim.mode ?? 4) !== 4) return n; const count = prim.indices != null ? gltf.accessors[prim.indices]?.count : gltf.accessors[prim.attributes?.POSITION]?.count; return n + Math.floor((count || 0) / 3); }, 0), 0);
     assert.ok(triangles > 0 && triangles <= 3_000_000, file + ' : nombre de triangles invalide (' + triangles + ')');
+    if (id === 'arcReactor') {
+      assert.ok(gltf.nodes?.length >= 80 && gltf.meshes?.length >= 80, 'Réacteur ARC composé de pièces séparées');
+      const centers = gltf.meshes.map(mesh => { const a = gltf.accessors[mesh.primitives[0].attributes.POSITION]; return (a.min[2] + a.max[2]) / 2; });
+      assert.ok(Math.max(...centers) - Math.min(...centers) > 1.8, 'les couches du Réacteur ARC sont séparées sur l’axe de montage');
+    }
   }
-  assert.throws(() => M.presetScene('brainHologram'), /fichier GLB/);
-  assert.equal(M.findPreset("modélise une molécule d'eau"), 'water'); assert.equal(M.findPreset('le système solaire'), 'solar'); assert.equal(M.findPreset('une double hélice'), 'dna'); assert.equal(M.findPreset('ouvre le Cerveau'), 'brainHologram'); assert.equal(M.findPreset('montre le cœur'), 'heartHologram'); assert.equal(M.findPreset('DNA (2)'), 'dnaHologram'); assert.equal(M.findPreset('Réacteur ARC'), 'arcReactor'); assert.equal(M.findPreset('mon agenda'), null);
+  assert.throws(() => M.presetScene('dna'), /fichier GLB/);
+  assert.equal(M.findPreset("modélise une molécule d'eau"), 'water'); assert.equal(M.findPreset('le système solaire'), 'solar'); assert.equal(M.findPreset('une double hélice'), 'dna'); assert.equal(M.findPreset('ouvre le Cerveau'), 'brainHologram'); assert.equal(M.findPreset('montre le cœur'), 'heartHologram'); assert.equal(M.findPreset('DNA (2)'), 'dna'); assert.equal(M.findPreset('ADN holographique'), 'dna'); assert.equal(M.findPreset('Réacteur ARC'), 'arcReactor'); assert.equal(M.findPreset('mon agenda'), null);
   assert.equal(M.parseColor('turquoise'), '#4ff0e2'); assert.equal(M.parseColor('#ABC'), '#aabbcc'); assert.equal(M.parseColor('url(x)'), '');
   const p = M.validatePlot({ functions: ['sin(x)', 'x^2'], x_min: 5, x_max: 1 }); assert.equal(p.xMin, -10, 'domaine inversé → domaine par défaut'); assert.equal(p.functions.length, 2);
   assert.throws(() => M.validatePlot({ functions: ['alert(1)'] })); assert.throws(() => M.validatePlot({}), /au moins une fonction/);
@@ -339,8 +352,9 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.equal(two.find(e => e.type !== 'found').type, 'zoomstart'); assert.ok(two.filter(e => e.type === 'zoom').every(e => e.factor > 1), 'mains qui s’écartent = zoom avant'); assert.equal(two.some(e => e.type === 'click'), false);
   const dual = new GestureEngine({ width: 1000, height: 800 }).update([{ landmarks: synthHand('point', 0.32, 0.44), handedness: 'Right' }, { landmarks: synthHand('point', 0.68, 0.44), handedness: 'Left' }], 33, 1);
   assert.deepEqual(Object.keys(dual.handCursors).sort(), ['left', 'right'], 'deux repères indépendants sont fournis'); assert.equal(dual.handCursors.left.side, 'left'); assert.equal(dual.handCursors.right.side, 'right');
+  assert.ok(dual.handCursors.left.x < 500 && dual.handCursors.right.x > 500, 'les étiquettes gauche/droite suivent directement les mains annoncées par MediaPipe, après le miroir visuel');
   const h1 = new GestureEngine({ width: 1000, height: 800, handedness: 'right' }); h1.update([{ landmarks: synthHand('point', 0.3, 0.4), handedness: 'Right' }, { landmarks: synthHand('point', 0.7, 0.4), handedness: 'Left' }], 10, 1);
-  assert.ok(h1.s.cursor.x < 500, 'MediaPipe étiquette « Left » la main droite sur une image non inversée : on suit bien la main droite (à droite à l’écran)');
+  assert.ok(h1.s.cursor.x > 500, 'le réglage Main droite sélectionne la main étiquetée Right et son curseur miroir');
   const fl = new OneEuro({ minCutoff: 1, beta: 0 }); let jitter = 0, prev = 0.5; for (let i = 0; i < 60; i++) { const v = fl.filter(0.5 + (i % 2 ? 0.01 : -0.01), i * 33); if (i > 10) jitter = Math.max(jitter, Math.abs(v - prev)); prev = v; } assert.ok(jitter < 0.01, 'le filtre lisse le tremblement');
 });
 
