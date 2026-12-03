@@ -83,6 +83,7 @@ Les gestes sont reconnus à partir de la main détectée. Pour éviter les décl
 |---|---|---|
 | **Pointer** | Levez l'index et repliez les autres doigts. | Le curseur suit le bout de l'index. Visez un bouton, un onglet, un lien ou un autre élément interactif. |
 | **Cliquer** | Touchez le pouce et l'index, puis séparez-les sans déplacer sensiblement la main. | Déclenche un clic sur l'élément visé. La position du clic est mémorisée juste avant le pincement pour limiter les dérapages. |
+| **Cliquer au survol** | Gardez l'index levé **immobile sur un bouton pendant 0,7 seconde**. | Un anneau se remplit autour du curseur, puis le bouton est cliqué. Fonctionne sur les boutons, onglets, liens, interrupteurs et cases à cocher. Voir les précisions ci-dessous. |
 | **Glisser** | Pincez, maintenez le pincement, déplacez la main, puis relâchez. | Déplace une fenêtre depuis sa barre de titre, fait glisser un élément compatible, fait défiler une zone ou règle un curseur. |
 | **Redimensionner** | Pincez la poignée de redimensionnement d'une fenêtre et faites glisser. | Modifie la taille de la fenêtre. |
 | **Manipuler un modèle ou un graphique** | Pincez puis déplacez la main au-dessus du contenu. | Transmet le déplacement au contenu lorsqu'il prend en charge cette interaction : rotation d'un modèle 3D ou déplacement d'un graphique, par exemple. |
@@ -92,6 +93,14 @@ Les gestes sont reconnus à partir de la main détectée. Pour éviter les décl
 | **Ouvrir le menu rapide** | Présentez la main ouverte, doigts tendus, sans mouvement marqué pendant environ **0,9 seconde**. | Ouvre le menu circulaire autour du curseur. Refaire le geste ferme le menu. |
 
 ### Précisions sur les gestes
+
+**Clic au survol — règles de fonctionnement**
+
+- Seul l'**index levé** compte : main ouverte, poing ou pincement n'ont aucun effet.
+- Il faut rester dans un **petit rayon** (environ 50 px) : traverser un grand bouton sans s'y arrêter ne clique pas. Un tremblement très bref ne remet pas le compteur à zéro.
+- Après un clic, le bouton est **verrouillé** : pas de second clic tant que vous n'avez pas quitté l'élément. Les boutons à bascule ne s'ouvrent donc pas et ne se referment pas en boucle. Même règle après un clic par pincement.
+- **Jamais sur les actions importantes** : confirmations, suppressions, effacements et pavé de l'authentification forte restent réservés au pincement maintenu 1,5 s (ou au clavier ou à l'écran pour le niveau 4).
+- **Jamais sur les champs qui changent de valeur** (listes déroulantes, curseurs, zones de saisie) : ils restent au pincement.
 
 - Un pincement devient un clic au relâchement s'il n'y a pas eu de déplacement significatif.
 - Si la main se déplace pendant le pincement, le moteur passe en glisser-déposer ; il ne produit alors pas de clic à la fin.
@@ -145,6 +154,8 @@ Les réglages se trouvent dans **Réglages › SENSE mode (gestes)**. Ils sont m
 | **Aperçu caméra** | Affiche une miniature locale de la vidéo avec le squelette des points de la main détectée et, en pointillés, la zone qui couvre l'écran. |
 | **Fluidité du curseur** | De **1 (très réactif)** à **10 (très lisse)**. Une valeur élevée stabilise davantage le curseur ; une valeur basse le fait réagir plus vite. |
 | **Amplitude** | Règle l'échelle du déplacement. Une valeur plus élevée réduit la zone de la caméra qui couvre l'écran : un mouvement de main plus petit traverse l'écran. Plage : 0,6 à 2,2. |
+| **Clic au survol** | Active ou désactive le clic par immobilité de l'index (activé par défaut). |
+| **Durée du survol** | Temps d'immobilité avant le clic : de **0,4 s** (rapide) à **1,5 s** (prudent). Valeur par défaut : **0,7 s**. |
 | **Sensibilité du pincement** | De **1 (pincement franc)** à **10 (plus léger)**. Réduisez la valeur si les clics se déclenchent trop facilement ; augmentez-la si vous avez du mal à pincer. |
 | **Main principale** | Détection automatique, ou sélection de la main droite / gauche. |
 | **Image miroir** | Activée par défaut : un mouvement de la main vers la droite déplace le curseur vers la droite à l'écran. |

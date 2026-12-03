@@ -170,11 +170,11 @@ input[type=range]{width:160px;accent-color:var(--accent)}.acc{border-bottom:1px 
 .boot-lines [data-s=ok] b{color:var(--holo)}.boot-lines [data-s=warn] b{color:var(--amber)}.boot-lines [data-s=error] b{color:var(--coral)}.boot-lines .final{color:var(--holo);margin-top:6px;letter-spacing:.12em;text-transform:uppercase}
 .boot-skip{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));font:.62rem var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
 /* ---------- SENSE : curseur, aperçu, démarrage, calibration, menu ---------- */
-.sense-cursor{position:fixed;left:0;top:0;width:0;height:0;z-index:500;pointer-events:none;will-change:transform}
+.sense-cursor{position:fixed;left:0;top:0;width:0;height:0;z-index:500;pointer-events:none;will-change:transform;--p:0} /* --p : progression des jauges (survol, maintien) : réglée sur le curseur, héritée par l'anneau */
 .sense-cursor i{position:absolute;border-radius:50%;left:0;top:0;translate:-50% -50%}
 .sc-core{width:12px;height:12px;background:var(--chrome);box-shadow:0 0 10px rgba(var(--ink-rgb),.45);transition:width .12s,height .12s,background .12s}
 .sc-halo{width:44px;height:44px;background:radial-gradient(circle,rgba(var(--holo-rgb),.28),rgba(var(--holo-rgb),0) 70%);transition:width .2s,height .2s,opacity .2s}
-.sc-ring{width:34px;height:34px;--p:0;background:conic-gradient(var(--holo) calc(var(--p)*360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 14px,#000 15px);mask:radial-gradient(circle,transparent 14px,#000 15px);opacity:.9}
+.sc-ring{width:34px;height:34px;background:conic-gradient(var(--holo) calc(var(--p)*360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 14px,#000 15px);mask:radial-gradient(circle,transparent 14px,#000 15px);opacity:.9}
 .sc-tip{position:absolute;left:22px;top:14px;white-space:nowrap;font:600 .6rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--holo);text-shadow:0 0 6px #000}
 .sense-cursor[data-st=lost]{opacity:.25}.sense-cursor[data-st=lost] .sc-core{background:var(--dim);box-shadow:none}
 .sense-cursor[data-st=hover] .sc-halo{width:58px;height:58px}.sense-cursor[data-st=hover] .sc-core{width:9px;height:9px}
@@ -444,3 +444,6 @@ kbd{font:500 .66rem var(--mono);padding:1px 5px;border-radius:5px;border:1px sol
 html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
 .sense-preview{width:160px;height:120px}
 @media (max-width:899px){.sense-preview{width:112px;height:84px}}
+/* SENSE : clic au survol — la jauge circulaire se remplit pendant que l'index reste immobile sur un bouton */
+.sense-cursor[data-st=dwell] .sc-ring{width:40px;height:40px;opacity:1;-webkit-mask:radial-gradient(circle,transparent 15px,#000 16px);mask:radial-gradient(circle,transparent 15px,#000 16px)}
+.sense-cursor[data-st=dwell] .sc-halo{width:66px;height:66px}.sense-cursor[data-st=dwell] .sc-core{width:11px;height:11px}

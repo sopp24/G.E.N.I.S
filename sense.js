@@ -6,7 +6,7 @@
    maintenu 1,5 s, avec jauge visible. */
 import { h, bus, toast, clamp, icon } from './util.js';
 import { getSettings, patchSettings } from './storage.js';
-import { GestureEngine, DEFAULT_CALIBRATION, DEFAULT_ZONE } from './gestures.js';
+import { GestureEngine, DEFAULT_CALIBRATION, DEFAULT_ZONE, Dwell } from './gestures.js';
 import { modal } from './modals.js';
 import { audioContext } from './audio.js';
 import { senseTarget, senseMove, senseSize, listWindows, focusWindow, arrange } from './windows.js';
@@ -39,7 +39,7 @@ function consent() {
     let m; const done = v => { resolve(v); m.close(); };
     const remember = h('input', { type: 'checkbox', id: 'sense_rm' });
     m = modal(() => h('div', { class: 'modal-body sense-consent' }, h('p', { class: 'modal-sub' }, 'SENSE mode · Caméra'), h('h2', {}, 'Piloter G.E.N.I.S avec vos mains'),
-      h('p', { class: 'lead' }, 'La webcam suit votre main pour déplacer un curseur : index levé pour pointer, pouce et index pincés pour cliquer, pincer-glisser pour déplacer, deux mains pour zoomer, main ouverte immobile pour le menu.'),
+      h('p', { class: 'lead' }, 'La webcam suit votre main pour déplacer un curseur : index levé pour pointer (immobile 0,7 s sur un bouton, il clique), pouce et index pincés pour cliquer, pincer-glisser pour déplacer, deux mains pour zoomer, main ouverte immobile pour le menu.'),
       h('ul', { class: 'bul' }, h('li', {}, 'Les images restent sur cet appareil : analysées localement, jamais enregistrées ni envoyées (aucun serveur, aucune IA en ligne).'), h('li', {}, 'Un indicateur « Caméra active » reste visible tant qu’elle est allumée ; elle se coupe si vous quittez l’onglet.'), h('li', {}, 'Un geste ne peut jamais valider une action sensible ; les confirmations importantes demandent un pincement maintenu.'), h('li', {}, 'Souris, clavier, écran tactile et voix continuent de fonctionner.')),
       h('label', { class: 'check' }, remember, h('span', {}, 'Ne plus afficher cette explication (la caméra restera à activer vous-même à chaque fois)')),
       h('div', { class: 'modal-actions' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => done(false) }, 'Annuler'), h('button', { type: 'button', class: 'btn primary', autofocus: true, onclick: () => { if (remember.checked) patchSettings({ senseConsent: Date.now() }); done(true); } }, 'Activer la caméra'))), { label: 'Activer le SENSE mode', onClose: () => resolve(false) });
@@ -146,7 +146,7 @@ function hideSystemCursor(on) {
 }
 export function disableSense({ silent = false } = {}) {
   const was = S.state; S.gen++; hideSystemCursor(false); stopCamera(); closeMenu(); endCalibration(); clearHover(); S.press = null;
-  try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.cursor = null; showPreview(false);
+  try { S.lm?.close(); } catch {} S.lm = null; S.engine = null; S.detects = 0; S.tuned = false; S.detectMs = 0; S.cursor?.remove(); S.cursor = null; S.dwell = null; showPreview(false);
   S.state = 'off'; delete document.documentElement.dataset.sense; emit(); S.cb.onChange?.(S.state);
   if (!silent && was !== 'off') toast('SENSE désactivé : caméra coupée.', 'info');
 }
@@ -213,6 +213,13 @@ function setHover(el) { if (el === S.hover) return; clearHover(); if (el && getS
 /** Éléments dont l'activation par geste exige un pincement maintenu (confirmations, suppressions, effacement). */
 export function isGuarded(el) { const b = el?.closest?.('button, a, [role="button"]'); return !!el?.closest?.('[data-sense-guard], .modal .btn.primary, .modal .btn.danger, .btn.danger') || !!b?.querySelector?.('use[href="#i-trash"]'); } // + toute icône « corbeille »
 const isPad = el => !!el?.closest('.pad, .modal-body.strong');
+/** Clic au survol : seulement des commandes simples. Jamais un élément « gardé » (confirmations, suppressions), jamais le pavé de l'authentification forte,
+    jamais un champ qui change de valeur tout seul (liste, curseur, saisie) : ceux-là restent au pincement. */
+const DWELL = 'button, a[href], [role="button"], [role="tab"], [role="switch"], summary, input[type=checkbox], input[type=radio], .space-card, .tile';
+function dwellTarget(x, y) {
+  const el = elementAt(x, y), t = el?.closest(DWELL); if (!t || t.disabled || t.closest('[data-sense-nodwell], .sense-cursor, .sense-preview')) return null;
+  if (isGuarded(el) || isGuarded(t) || isPad(el)) return null; return { el, t };
+}
 function scrollParent(el) { for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 4) return e; } return null; }
 function activate(el, x, y) {
   const wt = senseTarget(el); if (wt?.kind === 'content' && wt.sense.click && el.closest('.m3d-stage, .plot-cv')) { wt.sense.click(x, y); return true; }
@@ -228,8 +235,8 @@ function rangeAt(el, x) { const r = el.getBoundingClientRect(), min = +el.min ||
 /* ---------- Événements gestuels ---------- */
 function handle({ events, cursor }, paused) {
   if (S.state === 'calibrating') return calibrationStep(events, cursor);
-  if (paused) { for (const e of events) if (e.type === 'palm') resume(); setCursor('paused', cursor?.palm || 0, 'En pause · main ouverte pour reprendre'); return; }
-  if (!cursor) { setCursor('lost'); clearHover(); return; }
+  if (paused) { S.dwell?.reset(); for (const e of events) if (e.type === 'palm') resume(); setCursor('paused', cursor?.palm || 0, 'En pause · main ouverte pour reprendre'); return; }
+  if (!cursor) { S.dwell?.reset(); setCursor('lost'); clearHover(); return; }
   const target = S.press?.el || interactiveAt(cursor.x, cursor.y); setHover(S.press?.mode === 'drag' ? null : target);
   for (const e of events) {
     switch (e.type) {
@@ -243,6 +250,7 @@ function handle({ events, cursor }, paused) {
       case 'click': {
         const p = S.press; S.press = null; if (!p || p.done) break;
         if (p.guarded) { pulse('no'); toast(getSettings().senseGuard === false ? 'Les confirmations par geste sont désactivées : utilisez la souris, le clavier ou l’écran.' : 'Action importante : maintenez le pincement 1,5 s pour confirmer.', 'warn'); break; }
+        S.dwell?.lock(dwellTarget(e.x, e.y)?.t || null); // pas de second clic au survol juste après
         if (p.el) { pulse('click'); activate(p.raw || p.el, e.x, e.y); } else pulse('click');
         break;
       }
@@ -270,9 +278,18 @@ function handle({ events, cursor }, paused) {
       case 'palm': S.menu ? closeMenu() : openMenu(e.x, e.y); break;
     }
   }
-  const p = S.press;
+  const p = S.press, dw = dwellStep(cursor);
   if (p?.guarded && !p.done && cursor.hold) setCursor('hold', cursor.hold / GUARD_MS, 'Maintenez pour confirmer');
+  else if (dw > 0.05) setCursor('dwell', dw, '');
   else setCursor(cursor.pose === 'zoom' ? 'zoom' : p?.mode === 'drag' ? 'drag' : cursor.pinch ? 'pinch' : target ? 'hover' : cursor.pose === 'open' ? 'open' : 'track', cursor.palm || 0, cursor.palm > 0.15 ? 'Menu…' : '');
+}
+/** Index levé et immobile sur un bouton pendant la durée choisie (0,7 s par défaut) : clic. Renvoie la progression (0–1) pour la jauge du curseur. */
+function dwellStep(cursor) {
+  const s = getSettings(), d = (S.dwell ||= new Dwell()); d.ms = clamp(+s.senseDwellMs || 700, 350, 2000);
+  const idle = s.senseDwell === false || S.press || cursor.pinch || cursor.pose !== 'point' || cursor.dragging || S.state !== 'tracking';
+  const tg = idle ? null : dwellTarget(cursor.x, cursor.y), r = d.update(tg?.t || null, cursor.x, cursor.y, performance.now());
+  if (r.fire && tg) { pulse('click'); activate(tg.el, cursor.x, cursor.y); }
+  return r.progress;
 }
 function navigate(dir) {
   flashEdge(dir); const d = dir === 'left' ? 1 : -1; // balayer vers la gauche = élément suivant (comme on tourne une page)

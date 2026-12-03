@@ -381,3 +381,23 @@ test('SENSE : zone de contrôle réduite, curseur réactif et anticipable', asyn
   assert.ok((c.x - x0) / (goal - x0) > 0.6, `mouvement rapide : le curseur suit sans traîner (${Math.round(c.x - x0)} px sur ${Math.round(goal - x0)})`);
   assert.ok(c.vx > 0 && c.at === t, 'vitesse et instant fournis pour l’anticipation à l’affichage');
 });
+
+test('SENSE : clic au survol (0,7 s) — déclenchement, tolérance, anti-répétition, garde-fous', async () => {
+  const { Dwell } = await import('./gestures.js');
+  const run = (d, key, x, y, from, to, step = 33) => { let last; for (let t = from; t <= to; t += step) last = d.update(key, x, y, t); return last; };
+  let d = new Dwell(); assert.equal(d.ms, 700, 'durée par défaut : 0,7 s');
+  assert.equal(run(d, 'A', 100, 100, 0, 600).fire, false, 'avant 0,7 s : pas de clic'); assert.ok(d.progress > 0.8 && d.progress < 1);
+  assert.equal(d.update('A', 101, 100, 700).fire, true, 'à 0,7 s : clic');
+  assert.equal(run(d, 'A', 100, 100, 733, 3000).fire, false, 'rester dessus ne reclique jamais (bouton à bascule)');
+  run(d, null, 100, 100, 3033, 3300); run(d, 'B', 400, 100, 3333, 3700); assert.ok(d.progress > 0 && d.progress < 1, 'après avoir quitté la cible, une autre peut être visée');
+  d = new Dwell(); run(d, 'A', 100, 100, 0, 400); run(d, null, 100, 100, 433, 500); assert.ok(d.update('A', 100, 100, 533).progress > 0.7, 'perte de cible très brève (tremblement) : le compteur continue');
+  d = new Dwell(); run(d, 'A', 100, 100, 0, 400); run(d, null, 100, 100, 433, 800); assert.equal(d.update('A', 100, 100, 833).progress, 0, 'perte plus longue : retour à zéro');
+  d = new Dwell(); let fired = false; for (let i = 0; i < 40; i++) fired ||= d.update('LARGE', 100 + i * 20, 100, i * 33).fire; assert.equal(fired, false, 'traverser un grand bouton sans s’arrêter ne clique pas');
+  d = new Dwell(); run(d, 'A', 100, 100, 0, 300); assert.equal(d.update('B', 100, 100, 333).progress, 0, 'changer de cible repart de zéro');
+  d = new Dwell(); d.lock('A'); assert.equal(run(d, 'A', 100, 100, 0, 2000).fire, false, 'cible verrouillée (clic par pincement) : pas de second clic');
+  d = new Dwell({ ms: 400 }); assert.equal(run(d, 'A', 0, 0, 0, 380).fire, false); assert.equal(d.update('A', 0, 0, 420).fire, true, 'durée réglable');
+  // garde-fous : le survol ne contourne jamais les règles de sécurité des gestes
+  const sense = readFileSync('sense.js', 'utf8'), fn = sense.match(/function dwellTarget[\s\S]*?\n}/)[0];
+  assert.match(fn, /isGuarded\(el\)/); assert.match(fn, /isPad\(el\)/); assert.match(sense, /const DWELL = '[^']*'/);
+  assert.equal(/select|input\[type=range\]|textarea|input:not/.test(sense.match(/const DWELL = '([^']*)'/)[1]), false, 'pas de survol sur les champs qui changent de valeur');
+});

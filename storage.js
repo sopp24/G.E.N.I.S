@@ -56,7 +56,7 @@ export const DEFAULT_SETTINGS = {
   soppLanguageUrl: '', soppPharmaUrl: '',
   addressAs: '', addressCustom: '', bootSequence: true, hudTelemetry: true, holo: 'silver', restoreWindows: true,
   senseConsent: 0, senseCalibration: null, senseSmoothing: 5, sensePinch: 5, senseSpeed: 1, senseCursor: true, senseMirror: true, sensePreview: true, senseSwipe: true,
-  senseTwoHandZoom: true, sensePushPull: false, senseHand: 'auto', senseGuard: true, senseSound: true, senseHighlight: true
+  senseTwoHandZoom: true, sensePushPull: false, senseHand: 'auto', senseGuard: true, senseSound: true, senseHighlight: true, senseDwell: true, senseDwellMs: 700
 };
 export const getSettings = () => ({ ...DEFAULT_SETTINGS, ...store.get('settings', {}) });
 export function patchSettings(p) { store.set('settings', { ...store.get('settings', {}), ...p }); bus.emit('settings', getSettings()); }

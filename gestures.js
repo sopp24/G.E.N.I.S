@@ -176,6 +176,35 @@ export class GestureEngine {
   consumePress() { if (this.s.press) this.s.press.consumed = true; }
 }
 
+/* ---------- Clic au survol ---------- */
+/** Mesure le temps passé par l'index immobile sur une même cible. Module PUR (aucun DOM) : la cible est une clé quelconque (un élément, un identifiant).
+    - Il faut rester dans un petit rayon (`radius` px) : traverser un grand bouton ne clique pas.
+    - Une perte de cible très brève (`grace` ms : tremblement, pose mal reconnue une image) ne remet pas le compteur à zéro.
+    - Après un clic, la cible est verrouillée : on ne reclique pas tant qu'on n'a pas quitté l'élément (`releaseMs`), sinon un bouton à bascule
+      s'ouvrirait et se refermerait indéfiniment. */
+export class Dwell {
+  constructor({ ms = 700, radius = 48, grace = 220, releaseMs = 350 } = {}) { Object.assign(this, { ms, radius, grace, releaseMs }); this.reset(); }
+  reset() { this.key = null; this.ax = this.ay = 0; this.t0 = 0; this.okAt = 0; this.progress = 0; this.locked = null; this.offAt = 0; }
+  /** Verrouille une cible sans la cliquer (ex. après un clic par pincement) : pas de second clic tant qu'on ne l'a pas quittée. */
+  lock(key) { this.locked = key; this.offAt = 0; this.key = null; this.progress = 0; }
+  /** @param key cible valable sous l'index (null = aucune) · x, y position du curseur · t horodatage en ms. @returns {{progress:number, fire:boolean}} */
+  update(key, x, y, t) {
+    if (this.locked != null) {
+      if (key === this.locked) this.offAt = 0;
+      else if (!this.offAt) this.offAt = t;
+      else if (t - this.offAt > this.releaseMs) { this.locked = null; this.offAt = 0; }
+    }
+    if (key == null || key === this.locked) {
+      if (this.key != null && t - this.okAt > this.grace) { this.key = null; this.progress = 0; }
+      return { progress: this.key != null ? this.progress : 0, fire: false };
+    }
+    if (key !== this.key || Math.hypot(x - this.ax, y - this.ay) > this.radius) { this.key = key; this.ax = x; this.ay = y; this.t0 = t; }
+    this.okAt = t; this.progress = clamp((t - this.t0) / this.ms, 0, 1);
+    if (this.progress >= 1) { this.lock(key); return { progress: 1, fire: true }; }
+    return { progress: this.progress, fire: false };
+  }
+}
+
 /* ---------- Mains simulées (tests et démonstration de calibration) ---------- */
 /** Fabrique 21 points plausibles : pose 'point' | 'open' | 'fist' | 'pinch', centrée en (cx, cy), taille `size` (fraction de l'image). */
 export function synthHand(pose = 'point', cx = 0.5, cy = 0.5, size = 0.18) {

@@ -207,6 +207,8 @@ function settings(body, api) {
       row('Aperçu caméra', 'Miniature locale : squelette de la main et zone utile (pointillés).', toggle(() => S('sensePreview'), v => P('sensePreview', v), 'Aperçu caméra')),
       row('Fluidité du curseur', '1 = très réactif · 10 = très lisse.', range(1, 10, 1, () => S('senseSmoothing'), v => P('senseSmoothing', v), 'Fluidité')),
       row('Amplitude', 'Taille de la zone de la caméra qui couvre l’écran (pointillés dans l’aperçu). Plus haut = zone plus petite : un petit geste traverse l’écran.', range(0.6, 2.2, 0.05, () => S('senseSpeed'), v => P('senseSpeed', v), 'Amplitude')),
+      row('Clic au survol', 'Index levé et immobile sur un bouton : il clique après la durée choisie. Jamais sur une confirmation importante (pincement maintenu).', toggle(() => S('senseDwell'), v => P('senseDwell', v), 'Clic au survol')),
+      row('Durée du survol', 'Temps d’immobilité avant le clic : 0,4 s (rapide) à 1,5 s (prudent). 0,7 s par défaut.', range(400, 1500, 50, () => S('senseDwellMs'), v => P('senseDwellMs', v), 'Durée du survol en millisecondes')),
       row('Sensibilité du pincement', '1 = pincement franc · 10 = léger.', range(1, 10, 1, () => S('sensePinch'), v => P('sensePinch', v), 'Sensibilité du pincement')),
       row('Main principale', '', select([['auto', 'Automatique'], ['right', 'Droite'], ['left', 'Gauche']], () => S('senseHand'), v => P('senseHand', v), 'Main principale')),
       row('Image miroir', 'Déplacer la main vers la droite déplace le curseur vers la droite.', toggle(() => S('senseMirror'), v => P('senseMirror', v), 'Image miroir')),
