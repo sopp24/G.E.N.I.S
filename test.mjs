@@ -450,6 +450,27 @@ test('Curseurs G.E.N.I.S : sémantique native et dessins bleus compacts', async 
   assert.ok(!/#f2c46d|#ffb14a|32px|34px|36px/.test(block), 'curseurs monochromes bleus et de taille compacte');
 });
 
+test('Atelier 2D : édition et comparaison de fonctions', async () => {
+  const { validatePlot, compileExpr } = await import('./model-spec.js');
+  const spec = validatePlot({ functions: ['sin(x)', 'cos(x)'], x_min: -6, x_max: 6 });
+  assert.equal(spec.functions.length, 2, 'deux fonctions valides partagent le même repère');
+  const f1 = compileExpr(spec.functions[0], ['x']), f2 = compileExpr(spec.functions[1], ['x']);
+  assert.ok(Math.abs(f1(0)) < 1e-10 && Math.abs(f2(0) - 1) < 1e-10, 'les deux courbes gardent leurs expressions distinctes');
+  assert.throws(() => compileExpr('sin(x) + )', ['x']), 'une expression invalide doit être rejetée');
+  const source = readFileSync('plotter.js', 'utf8');
+  assert.match(source, /function renderCurveEditor\(\)/);
+  assert.match(source, /function applyCurve\(index, input, error\)/);
+  assert.match(source, /function addCurve\(\)/);
+  assert.match(source, /function removeCurve\(index\)/);
+  assert.match(source, /'cos\\\\(x\\\\)'/);
+  assert.match(source, /serialize: \(\) => \(\{ \.\.\.props, title: spec\.title, functions: \.\.\.spec\.functions/);
+  assert.match(source, /legend\.replaceChildren\(\)/, 'la légende suit les courbes éditées');
+  const styles = readFileSync('styles.css', 'utf8');
+  assert.match(styles, /\.plot-editor/);
+  assert.match(styles, /\.plot-expression-input/);
+  assert.match(styles, /\.plot-expression-error/);
+});
+
 test('Fenêtres plein écran : entrée circulaire dans l’orbe', async () => {
   const windows = readFileSync('windows.js', 'utf8'), styles = readFileSync('styles.css', 'utf8'), studio = readFileSync('connector-studio.js', 'utf8');
   assert.match(windows, /function playOrbEntry/); assert.match(windows, /setWindowMaximized/); assert.match(windows, /max = false/);
