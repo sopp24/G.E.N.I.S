@@ -57,15 +57,17 @@ export function analyzeHand(lm, aspect = 4 / 3) {
 export class GestureEngine {
   constructor(opts = {}) {
     this.opts = { mirror: true, calibration: { ...DEFAULT_CALIBRATION }, zone: DEFAULT_ZONE, smoothing: 5, pinch: 5, speed: 1, swipe: true, twoHandZoom: true, pushPullZoom: false, handedness: 'auto', palmHoldMs: 900, clickSlop: 0.022, refractoryMs: 260, width: 1280, height: 800, ...opts };
-    this.fx = new OneEuro(); this.fy = new OneEuro(); this.apply(this.opts); this.reset();
+    this.fx = new OneEuro(); this.fy = new OneEuro();
+    this.handFilters = { left: { x: new OneEuro(), y: new OneEuro() }, right: { x: new OneEuro(), y: new OneEuro() } };
+    this.apply(this.opts); this.reset();
   }
   apply(o = {}) {
     Object.assign(this.opts, o); this.tune = tuning(this.opts);
-    for (const f of [this.fx, this.fy]) { f.minCutoff = this.tune.minCutoff; f.beta = this.tune.beta; }
+    for (const f of [this.fx, this.fy, ...Object.values(this.handFilters).flatMap(v => [v.x, v.y])]) { f.minCutoff = this.tune.minCutoff; f.beta = this.tune.beta; }
   }
   setViewport(width, height) { this.opts.width = Math.max(1, width); this.opts.height = Math.max(1, height); }
   reset() {
-    this.fx.reset(); this.fy.reset();
+    this.fx.reset(); this.fy.reset(); for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
     this.s = { stable: null, seen: false, lostAt: 0, pinching: false, onFrames: 0, offFrames: 0, press: null, lastClick: -1e9, hist: [], wristHist: [], palmStart: 0, palmArmed: true, swipeCool: 0, zoom: null, primary: null, cursor: null };
   }
   /** Zone de l'image (coordonnées déjà en miroir si `mirror`) qui couvre tout l'écran : calibration × amplitude × zone. */
@@ -87,6 +89,24 @@ export class GestureEngine {
     if (prev) return hands.reduce((a, b) => (Math.hypot(a.a.wrist.x - prev.x, a.a.wrist.y - prev.y) <= Math.hypot(b.a.wrist.x - prev.x, b.a.wrist.y - prev.y) ? a : b));
     return hands.find(h => h.a.pose === 'point') || hands[0];
   }
+  /** Deux positions visuelles indépendantes, une par main, sans changer le pointeur qui pilote les actions. */
+  handCursorMap(hands, t) {
+    const out = {}, used = new Set(), W = this.opts.width, H = this.opts.height;
+    const pinchAt = (this.tune.pinchOn + this.tune.pinchOff) / 2;
+    for (const hand of hands) {
+      const pinching = hand.a.pinchRatio < pinchAt, point = this.map(pinching ? hand.a.mid : hand.a.tip);
+      let side = hand.side;
+      if (side !== 'left' && side !== 'right' || used.has(side)) {
+        const onScreenLeft = point.x < W / 2;
+        side = onScreenLeft ? (this.opts.mirror ? 'right' : 'left') : (this.opts.mirror ? 'left' : 'right');
+        if (used.has(side)) side = side === 'left' ? 'right' : 'left';
+      }
+      used.add(side); hand.displaySide = side;
+      const f = this.handFilters[side], x = f.x.filter(point.x / W, t) * W, y = f.y.filter(point.y / H, t) * H;
+      out[side] = { x, y, vx: f.x.dx * W, vy: f.y.dx * H, at: t, visible: true, pose: pinching ? 'pinch' : hand.a.pose, pinch: pinching, side };
+    }
+    return out;
+  }
   /**
    * @param {Array<{landmarks:Array<{x,y,z}>, handedness?:string, score?:number}>} raw  sortie de MediaPipe (image NON inversée)
    * @param {number} t  horodatage en ms
@@ -101,13 +121,13 @@ export class GestureEngine {
       if (s.seen && t - s.lostAt > 260) {
         if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'lost' });
         if (s.zoom) ev.push({ type: 'zoomend' });
-        s.press = null; s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; s.seen = false; s.palmStart = 0; s.hist = []; s.wristHist = []; this.fx.reset(); this.fy.reset();
+        s.press = null; s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; s.seen = false; s.palmStart = 0; s.hist = []; s.wristHist = []; this.fx.reset(); this.fy.reset(); for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
         ev.push({ type: 'lost' });
       }
-      return { events: ev, cursor: s.seen ? s.cursor : null, hands: 0 };
+      return { events: ev, cursor: s.seen ? s.cursor : null, hands: 0, handCursors: {} };
     }
     s.lostAt = 0; if (!s.seen) { s.seen = true; ev.push({ type: 'found' }); }
-    const h = this.pickPrimary(hands), a = h.a; s.primary = a.wrist;
+    const h = this.pickPrimary(hands), a = h.a, handCursors = this.handCursorMap(hands, t); s.primary = a.wrist;
 
     /* Zoom à deux mains : les deux pincent, l'écart entre les pinces règle le zoom. */
     const pinchOf = x => x.a.pinchRatio < (this.tune.pinchOn + this.tune.pinchOff) / 2;
@@ -115,8 +135,8 @@ export class GestureEngine {
       const m1 = this.map(hands[0].a.mid), m2 = this.map(hands[1].a.mid), dist = Math.hypot(m1.x - m2.x, m1.y - m2.y), c = { x: (m1.x + m2.x) / 2, y: (m1.y + m2.y) / 2 };
       if (!s.zoom) { if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'zoom' }); s.press = null; s.zoom = { last: dist, start: dist, at: t }; ev.push({ type: 'zoomstart', x: c.x, y: c.y }); }
       else if (dist > 20 && Math.abs(dist / s.zoom.last - 1) > 0.006) { ev.push({ type: 'zoom', factor: clamp(dist / s.zoom.last, 0.8, 1.25), total: dist / s.zoom.start, x: c.x, y: c.y }); s.zoom.last = dist; }
-      s.cursor = { x: c.x, y: c.y, visible: true, pose: 'zoom', pinch: true, ratio: 0, hold: 0, palm: 0, hands: hands.length, inFrame: true };
-      return { events: ev, cursor: s.cursor, hands: hands.length };
+      s.cursor = { x: c.x, y: c.y, visible: true, pose: 'zoom', pinch: true, ratio: 0, hold: 0, palm: 0, hands: hands.length, inFrame: true, side: h.displaySide };
+      return { events: ev, cursor: s.cursor, hands: hands.length, handCursors };
     }
     if (s.zoom) { ev.push({ type: 'zoomend' }); s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; }
 
@@ -169,11 +189,49 @@ export class GestureEngine {
     } else { s.palmStart = 0; if (a.pose !== 'open') s.palmArmed = true; }
 
     // vitesse filtrée (px/s) et instant de la mesure : l'affichage peut anticiper la position pendant le temps de détection
-    s.cursor = { x: fx, y: fy, vx: s.press ? 0 : this.fx.dx * W, vy: s.press ? 0 : this.fy.dx * H, at: t, visible: true, pose: s.pinching ? 'pinch' : a.pose, pinch: s.pinching, ratio: r, hold: s.press && !s.press.dragging ? t - s.press.t0 : 0, dragging: !!s.press?.dragging, palm, hands: hands.length, inFrame: a.inFrame, side: h.side };
-    return { events: ev, cursor: s.cursor, hands: hands.length };
+    s.cursor = { x: fx, y: fy, vx: s.press ? 0 : this.fx.dx * W, vy: s.press ? 0 : this.fy.dx * H, at: t, visible: true, pose: s.pinching ? 'pinch' : a.pose, pinch: s.pinching, ratio: r, hold: s.press && !s.press.dragging ? t - s.press.t0 : 0, dragging: !!s.press?.dragging, palm, hands: hands.length, inFrame: a.inFrame, side: h.displaySide };
+    return { events: ev, cursor: s.cursor, hands: hands.length, handCursors };
   }
   /** Marque l'appui courant comme consommé (ex. confirmation par maintien déjà déclenchée) : le relâchement ne produira pas de clic. */
   consumePress() { if (this.s.press) this.s.press.consumed = true; }
+}
+
+/* ---------- Suggestions locales pour le clavier glissé SENSE ---------- */
+const SWIPE_WORDS_FR = `
+à au aux avec ce cet cette ces dans de des du elle elles en et eux il ils je la le les leur lui ma mais me même mes moi mon ne nos notre nous on ou par pas peu peut plus pour pourquoi quand que qui sa sans se ses si son sont sous sur ta te tes toi ton tous tout très tu un une vos votre vous y
+alors après avant assez aussi autre aucun aujourd hui autre beaucoup bien bon bonne bonjour calme car cela celle celles celui chaque chez chose comme comment comprendre compte contre côté dans dedans depuis deux doit donc donner dont droit encore entre est et être été faire fait faut fois fond fort français française franchement grand grande groupe haut heure ici idée il ils jamais jour juste là le laquelle leur les lieu loin long longtemps lorsque maintenant mais maison malin mal même mieux mien moins moment monde mot mouvement nécessaire nouveau nouvelle nuit objet occasion oui oublier page par parler parmi part partie parce parcourir parler pendant penser petit petite personne place plaisir plus plutôt pour pouvoir premier première problème projet proche quel quelle quelles quelque quelqu un quelques question qui quoi rapide rien rouge savoir semaine seulement simple si sien sienne simplement situation société soir soit souvent sous sur surtout tableau temps tenir terre test texte toi ton toujours tous tout toute toutes très trop trouver tu un une usage utiliser valeur vers vrai vraiment vie voir votre vos vous
+accueil acheter aide aider aimer aller année appeler approche appareil apprendre après argent arriver article attendre aucun aucunement aujourd’hui avoir
+bas besoin blanc bleu boire bon bureau café campagne carte cas cause cela centre certain certaine changer chaque charge chiffre choix chose ciel classe clavier client coeur collège commencer comprendre connexion conseil contact contenu continuer contrôle correct corriger couleur course créer croix date début décider demander dernier depuis descendre dessin deux devenir devoir devant dimanche dire discussion doigt domaine donner dormir droite début durée eau école écrire effet élément email emploi encore enfant énergie ensemble ensuite entendre entrée envoyer espace esprit essayer exemple expérience expliquer face facile façon février femme fenêtre ferme feuille fichier film fin finir fois forme fort français frère froid gagner gauche geste glisser grand gratuit groupe guerre habitude heure histoire hiver homme idéal image important importance impossible information intelligence interface internet janvier jardin jeu jeune joie jour juillet juin juste kilomètre langue lecture lendemain lettre libre ligne lire logiciel loi lundi main maison manger marche marché mardi matin matière meilleur meilleur mes message mettre milieu minute miroir mode moment monde montagne montrer mot mouvement musique naturel nécessaire neige niveau nom nombre nouveau novembre nuage octobre occasion ordinateur organisation oui opération orange ordre origine outil ouvrir page parent partir partenaire partout personne perspective petit photo pièce place plaisir point police positif position possible pouvoir pratique précis précision prendre présence présentation prix priorité problème produit professionnel projet propre prochain publier puis puisque question rapide recevoir recherche retrouver responsabilité résultat riche rien route semaine sécurité sélectionner sens sentir service seul septembre septembre série séance signe situation social solution sommeil soir sortie sous soutien source sourire star style suite suivi sûr système table tâche technique téléphone temps terminer territoire texte titre tous train travail traverser très triste trouver type utiliser valeur venir vérifier vertical vie victoire vidéo ville visuel vitesse voilà vous voyage vrai vraiment
+`;
+const SWIPE_WORDS_EN = `
+a about after again all also am an and any are as at back be because been before being between big book both but by call can come could day did do does doing down each even every few find first for from get give go good great had has have he her here him his how i if in into is it its just know like little long look make man many may me more most much must my new no not now of off on one only or other our out over own part people place point right said same say see she should so some still such take than that the their them then there these they thing think this those through time to too try two up us use very want was way we well were what when where which who why will with work would year yes you your about access account action add address after again agent air all allow almost along already always amazing among amount answer anyone anything around ask away baby back bad bank base become been before began best better between black blue body book both bring build business call came campaign care case change check child children city class clear close code color come common company compare complete computer connect consider control correct cost could country course create data date day deal decide decision deep describe design detail develop different difficult do done down during each early earth easy education else email end enough even ever every example excellent experience explain eye face fact fair fall family far fast father feel few find finish fire first five follow form found four free friend from full game gave general get give glass global go god good got great green group grow guess guy hair half hand hard have head hear help her here high him his history home hope house how however human hundred idea if image important in include information interest into introduce is issue it job join just keep kind know land language large last late later learn leave left less let life light like line list little live local long look lot love low made main make man many market matter may mean meaning medical meet member memory message might mind minute mobile money month more morning mother move much music must name near need never new next night nine no none north note now number object of off offer office often old on once one only open operate order other our out over own page paper parent part party past pay people perfect person phone photo place plan play point policy possible power prepare present price problem product profile program project protect provide public question quick quite raise reach read ready real really reason receive record red reduce reference related remember report require research resource response result right risk role room run same save saw say school screen search season second section see seem self send service session set share she short show side sign simple since single site situation six size skill slide small social software some something sometimes soon source speak special specific spend sport start state stay still stop story street strong student study such support sure system table take talk task teach team technology tell ten text than thank that the their them then there these they thing think this those thought three through time to today together too took top total touch town track train travel tree true try turn two type under understand until up us use used using usual value version very video view voice wait walk want was watch water way we weblike well went were what when where whether which while white who whole why will with without word work world would write year yes yet you young your
+`;
+const normalizeSwipeWord = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z']/g, '');
+function swipeEditDistance(a, b) {
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = prev[0]; prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = prev[j], cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diagonal + cost); diagonal = above;
+    }
+  }
+  return prev[b.length];
+}
+/** Renvoie les meilleures corrections locales d'un tracé QuickPath, sans envoyer le texte sur un serveur. */
+export function swipeSuggestions(sequence, lang = 'fr', limit = 3) {
+  const query = normalizeSwipeWord(sequence);
+  if (query.length < 2 || query.length > 32) return [];
+  const corpus = /^en/i.test(String(lang)) ? SWIPE_WORDS_EN : SWIPE_WORDS_FR;
+  const seen = new Set(), out = [];
+  for (const word of corpus.trim().split(/\s+/)) {
+    const norm = normalizeSwipeWord(word);
+    if (!norm || seen.has(norm) || Math.abs(norm.length - query.length) > Math.max(2, Math.floor(query.length * 0.34))) continue;
+    seen.add(norm);
+    const distance = swipeEditDistance(query, norm), max = Math.max(1, Math.floor(Math.max(query.length, norm.length) * 0.34));
+    if (distance <= max) out.push({ word, distance, ratio: distance / Math.max(query.length, norm.length) });
+  }
+  return out.sort((a, b) => a.distance - b.distance || a.ratio - b.ratio || a.word.localeCompare(b.word, lang)).slice(0, Math.max(1, Math.min(6, limit)));
 }
 
 /* ---------- Clic au survol ---------- */
