@@ -39,6 +39,23 @@ Tout ce qui « vit » à l'écran est fait de la même matière : un **ferroflui
 - **Champ magnétique** : une limaille de fer discrète, alignée autour du cœur, se dresse avec le son ; des ondes de surface s'en échappent quand G.E.N.I.S écoute ou parle.
 - Le reste suit : palette noir/graphite/argent (plus de turquoise), fenêtres en verre fumé qui s'ouvrent comme une goutte qui s'étale, Atelier 3D en rendu « Ferrofluide », démarrage où la matière se forme puis déploie son réseau. Sans WebGL2, la même chorégraphie est dessinée en Canvas 2D.
 
+### Atelier 3D, pages web et constats (v4.7)
+
+**Éditer un modèle** — dans la fenêtre du modèle, le bouton ✎ ouvre l'éditeur :
+- **Sélectionner** une pièce dans la vue ou dans la liste ; **glisser** pour la déplacer (au sol, ou en hauteur avec l'option ; « Aimanter » cale sur une grille de 0,25).
+- **Inspecteur** : nom, position, rotation, échelle, couleur, opacité, saisis au chiffre près.
+- **Clavier** (vue active) : flèches = déplacer, Page haut/bas = hauteur, Maj = ×5, `Ctrl+Z` / `Ctrl+Y` = annuler / rétablir, `Ctrl+D` = dupliquer, `Suppr` = supprimer, `Échap` = désélectionner.
+- **Ajouter** une forme (cube, sphère, cylindre, cône, pyramide, tore, capsule, plan, anneau, icosaèdre, texte), **dupliquer**, **supprimer**, **annuler / rétablir** (60 pas).
+- **Exporter** en **STL** (impression 3D), **OBJ** ou **scène JSON** ; les fichiers importés (GLB, OBJ, STL) se déplacent, pivotent, se redimensionnent, se recolorent et se masquent aussi.
+- **Analyser** : mesure réellement les pièces (boîtes englobantes) et note des constats chiffrés : dimensions, chevauchements, pièces isolées ou minuscules, noms en double, modèle lourd.
+- À la voix ou à l'écrit : *« déplace la pièce Mur de 2 vers la droite »*, *« ajoute une sphère rouge »*, *« supprime la pièce Toit »*, *« annule la dernière modification »*, *« mesure le modèle »*.
+
+**Pages web** — fenêtre « Page web » (tuile *Atelier › Page web*, ou *« ouvre wikipedia.org/wiki/Paris »*) : le site s'affiche dans une fenêtre **isolée** (sans les droits de G.E.N.I.S.). Beaucoup de sites interdisent l'affichage dans un cadre (Google, YouTube, GitHub, réseaux sociaux…) : le **mode lecture** (texte seul, liens cliquables) et « ouvrir dans un onglet » sont toujours à portée. Plusieurs pages peuvent rester ouvertes côte à côte. L'IA peut **ouvrir** une page (`web_open_page`) ou la **lire** (`web_read_page`) pour la résumer : Wikipédia se lit directement, les autres sites demandent la passerelle (voir ci-dessous) et l'autorisation « Lire le contenu de pages web ».
+
+**Constats** — la fenêtre « Constats » (*« ouvre le rapport »*) rassemble vos observations : saisies à la main, notées depuis une page web (bouton 📌), issues de l'analyse d'un modèle, ou rédigées par l'IA (*« ouvre cette page et fais-moi un constat »*). Tri par gravité (information, à surveiller, critique), modification en place, copie et export **Markdown**. Stockage local uniquement.
+
+> **Sécurité** : deux changements, expliqués dans `SECURITY.md` — `frame-src https:` (pour afficher des sites) compensé par un cadre `sandbox` sans `allow-same-origin`, et une route de passerelle `/proxy/page` à cible libre, très encadrée et désactivable (`DISABLE_PAGE_READER=1`). **Pour lire des pages hors Wikipédia, redéployez `worker.js`** (la lecture n'existe pas dans les anciennes versions).
+
 ### Nouveau dans la v4 : le fonctionnement d'un JARVIS
 
 - **HUD** : la matière ferrofluide réagit à chaque état (écoute, réflexion, réponse, confirmation, erreur), télémétrie discrète dans les coins (IA, réseau, stockage, micro, batterie, minuteurs… toutes **mesurées**, rien de décoratif inventé), séquence de démarrage qui affiche de vraies vérifications, salutation à la manière de JARVIS (« Bonsoir, Monsieur. Il est 21 h 04… » : la formule d'adresse se règle dans *Réglages › Profil*).
@@ -81,6 +98,7 @@ La **passerelle** (`worker.js`, un Cloudflare Worker gratuit) garde vos clés se
 | `ELEVENLABS_API_KEY` (secret), `ELEVENLABS_VOICE_ID`, `TTS_PROVIDER` | | Voix ElevenLabs à la place d'OpenAI |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENC_KEY` + KV `GENIS_KV` | | Agenda et Gmail (voir ci-dessous) |
 | `NEWS_FEEDS` | JSON | Remplace/étend les flux d'actualité : `{"lemonde":["https://…"]}` |
+| `DISABLE_PAGE_READER` | texte | `1` coupe la lecture de pages web (`/proxy/page`, v4.7). Redéployez `worker.js` pour l'activer. |
 
 **Google Agenda / Gmail** (facultatif) : console.cloud.google.com › nouveau projet › activer *Google Calendar API* et *Gmail API* › *Écran de consentement OAuth* (externe ; **passez-le en « Production »** sinon Google invalide la connexion au bout de 7 jours) › *Identifiants › ID client OAuth › Application Web*, URI de redirection autorisée : `https://genis-gateway.<vous>.workers.dev/oauth/google/callback`. Créez un espace KV (`npx wrangler kv namespace create GENIS_KV`) et liez-le au Worker sous le nom `GENIS_KV`, ajoutez `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et `TOKEN_ENC_KEY` (longue phrase aléatoire). Puis **Réglages › Comptes connectés › Connecter Google**. Vous choisissez les permissions ; vous pouvez les révoquer à tout moment.
 

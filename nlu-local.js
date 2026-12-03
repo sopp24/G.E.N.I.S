@@ -15,6 +15,15 @@ function atelier(text, t) {
   if (/^(?:calibre|recalibre|etalonne)\b.*(?:sense|gestes?|camera|curseur)?/.test(t) && /sense|geste|camera|curseur|calibr/.test(t)) return { kind: 'ui', action: 'sense_calibrate', text: 'Calibration du SENSE mode.', confidence: 0.9, calls: [] };
   if (/(?:lance|fais|execute|ouvre|affiche|montre)(?:-moi| moi)?\s+(?:un |le |l')?(?:diagnostic|etat des systemes|etat du systeme|bilan systeme)|^diagnostic(?: systeme)?$|^etat des systemes$/.test(t)) return hit([call('studio_diagnostics', { show: true })], 0.92);
   if (/^(?:ouvre|affiche|lance)\s+(?:l'|un |une |la |le )?(?:atelier|studio)\b/.test(t)) return hit([call('studio_window_open', { kind: 'launcher' })], 0.93);
+  // pages web et constats
+  if ((m = text.match(/^(?:ouvre|affiche|montre|consulte|va sur)\s+(?:(?:la |le |cette )?(?:page|site)(?: web)?\s+)?((?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:\/\S*)?)\s*$/i))) return hit([call('web_open_page', { url: m[1] })], 0.88);
+  if (/^(?:ouvre|affiche|montre)\s+(?:le\s+|les\s+|mon\s+)?(?:rapport|constats?)\b/.test(t)) return hit([call('studio_report_open', {})], 0.92);
+  if (/^(?:fais|prends?|lance|donne)(?:-moi| moi)?\s+(?:un\s+)?(?:constat|constats|analyse|bilan)\s+(?:sur|du|de)\s+(?:ce\s+|le\s+|mon\s+)?modele\b|^(?:analyse|mesure|inspecte)\s+(?:ce\s+|le\s+|mon\s+)?modele\b/.test(t)) return hit([call('studio_model_inspect', { report: true })], 0.9);
+  // édition du modèle affiché
+  if (/^(?:annule|defais)\s+(?:la\s+|le\s+)?(?:derniere?\s+)?(?:modification|changement)\b|^annule le dernier changement\b/.test(t)) return hit([call('studio_model_update', { undo: 1 })], 0.9);
+  if (/^(?:retablis|refais|reapplique)\s+(?:la\s+|le\s+)?(?:derniere?\s+)?(?:modification|changement)\b/.test(t)) return hit([call('studio_model_update', { redo: 1 })], 0.9);
+  if ((m = t.match(/^ajoute(?:-moi| moi)?\s+(?:un|une)\s+(cube|sphere|cylindre|cone|pyramide|tore|capsule|plan|anneau|icosaedre)\b(?:\s+(?:de couleur\s+|en\s+)?([a-z]+))?\s*$/))) { const col = m[2] ? parseColor(m[2]) : ''; return hit([call('studio_model_update', { edits: [{ op: 'add', object: { shape: m[1], position: [0, 0, 0], ...(col ? { color: col } : {}) } }] })], 0.86); }
+  if ((m = text.match(/^supprime\s+(?:la\s+)?pi[èe]ce\s+(.{1,60})$/i))) return hit([call('studio_model_update', { edits: [{ op: 'delete', target: m[1].trim() }] })], 0.85);
   if ((m = text.match(/^(?:ouvre|cr[ée]e|affiche|prends?)\s+(?:une |la |un )?(?:nouvelle )?(?:note|bloc-notes|bloc notes|fen[êe]tre de note)\b\s*(?::\s*(.+))?$/i))) return hit([call('studio_window_open', { kind: 'note', text: m[1] || '' })], 0.92);
   if (/^(?:ferme|fermer)\s+(?:toutes\s+)?les\s+fenetres/.test(t)) return hit([call('studio_window_close', { all: true })], 0.93);
   if (/^(?:ferme|fermer)\s+(?:cette|la)\s+fenetre/.test(t)) return hit([call('studio_window_close', { focused: true })], 0.9);

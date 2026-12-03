@@ -57,5 +57,6 @@ export async function action(connector, name, params, signal) {
 export const accounts = async () => (await call('/accounts', { method: 'GET', timeout: 12000 })).json();
 export const oauthStart = async scopes => (await call('/oauth/google/start', { body: { scopes }, timeout: 12000 })).json();
 export const oauthRevoke = async () => (await call('/oauth/google/revoke', { body: {}, timeout: 15000 })).json();
+export const page = async (url, signal) => (await call(`/proxy/page?url=${encodeURIComponent(url)}`, { method: 'GET', signal, timeout: 20000 })).json();
 export const feed = async (source, signal) => (await call(`/proxy/feed?source=${encodeURIComponent(source)}`, { method: 'GET', signal, timeout: 20000 })).json();
 export const deezer = async (path, params = {}, signal) => (await call(`/proxy/deezer?${new URLSearchParams({ path, ...params })}`, { method: 'GET', signal, timeout: 15000 })).json();

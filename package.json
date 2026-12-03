@@ -1,6 +1,6 @@
 {
   "name": "genis",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "description": "G.E.N.I.S : assistant personnel façon JARVIS qui fait les choses à votre place (PWA + passerelle Cloudflare) — HUD, Atelier 3D, SENSE mode.",
   "private": true,
   "type": "module",

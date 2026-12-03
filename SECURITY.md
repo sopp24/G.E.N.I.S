@@ -45,7 +45,7 @@ IndexedDB sur l'appareil. Les secrets saisis (secret de la passerelle) sont chif
 
 ## La passerelle
 
-Toutes les routes exigent `x-app-secret` (comparaison à temps constant) ; CORS limité à `ALLOWED_ORIGIN` ; corps limités en taille ; routes de proxy en **liste blanche** (hôtes fixes, chemins validés, paramètres filtrés : aucun SSRF) ; état OAuth à usage unique (10 min) ; jetons chiffrés ; en-têtes d'e-mail assainis (pas d'injection) ; erreurs sans détails internes ; une limitation de débit « au mieux » est incluse, **ajoutez une règle de débit Cloudflare** (Security › WAF › Rate limiting) pour une protection réelle.
+Toutes les routes exigent `x-app-secret` (comparaison à temps constant) ; CORS limité à `ALLOWED_ORIGIN` ; corps limités en taille ; routes de proxy en **liste blanche** (hôtes fixes, chemins validés, paramètres filtrés : aucun SSRF) — **à une exception motivée** : `GET /proxy/page` (lecture du texte d'une page web, v4.7), dont la cible est libre et donc encadrée de toutes parts : https uniquement, nom de domaine public (aucune adresse IP, aucun `localhost`, aucun réseau local ou nom réservé, aucun identifiant dans l'adresse, port 443), **chaque redirection revalidée** (jamais suivie vers une adresse interne ou http), 8 s et 1,5 Mo maximum, seuls HTML et texte lus, aucun cookie ni en-tête de l'utilisateur transmis, réponse = texte extrait (jamais le HTML brut), 30 requêtes par minute, secret et origine exigés comme partout. Elle se coupe avec la variable `DISABLE_PAGE_READER=1` ; état OAuth à usage unique (10 min) ; jetons chiffrés ; en-têtes d'e-mail assainis (pas d'injection) ; erreurs sans détails internes ; une limitation de débit « au mieux » est incluse, **ajoutez une règle de débit Cloudflare** (Security › WAF › Rate limiting) pour une protection réelle.
 
 ## Verrouillage d'accès (SOPP Agents)
 
@@ -66,7 +66,7 @@ Menace considérée : une caméra qui s'allume à l'insu de l'utilisateur, des i
 ## Bibliothèques et chaîne d'approvisionnement
 
 - **Aucun script tiers chargé depuis un CDN** : three.js, MediaPipe, pdf.js, mammoth, JSZip et Tesseract sont copiés dans le dépôt (`vendor-*`), construits par `npm run vendor` à partir de versions **épinglées**, avec leurs empreintes SHA-256 dans `vendor-manifest.json` **vérifiées par les tests**. Le modèle de mains est le fichier officiel de Google, empreinte épinglée (voir `THIRD_PARTY_NOTICES.md` pour la vérifier vous-même).
-- **CSP** : `script-src 'self' 'wasm-unsafe-eval' https://sopp24.github.io` (le bouton partagé SOPP Agents) — plus d'esm.sh / cdnjs / jsdelivr, plus de `blob:` ; `worker-src 'self'` ; `frame-src` limité au lecteur Deezer et à vos applications SOPP ; jamais `unsafe-eval`.
+- **CSP** : `script-src 'self' 'wasm-unsafe-eval' https://sopp24.github.io` (le bouton partagé SOPP Agents) — plus d'esm.sh / cdnjs / jsdelivr, plus de `blob:` ; `worker-src 'self'` ; `frame-src https:` (v4.7 : les fenêtres « Page web » affichent des sites tiers ; contreparties : cadre `sandbox` sans `allow-same-origin` par défaut, jamais `allow-top-navigation`, aucun référent, adresses validées, même origine refusée — voir plus bas) ; jamais `unsafe-eval`.
 - **SheetJS 0.18.5 retiré** (vulnérabilités connues à la lecture de fichiers non fiables) : extracteur XLSX interne fondé sur `DOMParser` (aucune entité externe), archives Office bornées contre les « zip bombs ». pdf.js est appelé avec `isEvalSupported: false`.
 - **Fichiers 3D** : lus localement, jamais envoyés ; 60 Mo et 3 millions de triangles maximum ; un glTF qui référence une ressource externe est **refusé** (l'ouvrir déclencherait des requêtes réseau vers un tiers).
 - **Scènes 3D et expressions** venues de l'IA : JSON validé et borné (formes connues, nombres plafonnés, 300 objets, couleurs filtrées, textes sans balisage) ; les expressions mathématiques sont compilées par un analyseur à liste blanche, **sans aucune évaluation de code**.
@@ -93,3 +93,14 @@ Alternative : un domaine personnel (*Settings › Pages › Custom domain*), par
 5. Ne modifiez pas les fichiers `vendor-*` à la main : régénérez-les avec `npm run vendor` puis `npm run verify` (les empreintes sont contrôlées).
 6. SENSE mode : préférez « Autoriser cette fois » à « Toujours autoriser » pour la caméra tant que G.E.N.I.S n'a pas sa propre origine.
 6. Mettez en place la règle de débit Cloudflare et surveillez la consommation de vos clés d'IA.
+
+## Pages web et constats (v4.7)
+
+Les fenêtres « Page web » et les outils `web_open_page` / `web_read_page` ouvrent ou lisent des pages choisies par vous **ou par l'IA** (donc potentiellement soufflées par une page piégée). Défenses, toutes dans le code :
+
+- **Adresses** (`web-url.js`) : https public seulement, jamais d'IP, de réseau local ou d'identifiant ; paramètres limités à 200 caractères (« une adresse n'a pas à transporter de données » : cela borne l'exfiltration par adresse, sans l'interdire totalement : l'adresse est toujours visible dans la fenêtre et dans l'historique des actions) ; une adresse de **même origine que G.E.N.I.S** n'est jamais ouverte.
+- **Cadre isolé** : `<iframe sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox">` **sans `allow-same-origin`** : le site a une origine opaque. Raison : G.E.N.I.S partage son origine avec vos autres pages GitHub ; sans cela, un site pourrait rediriger son cadre vers l'une d'elles et, s'il s'y trouvait une faille, hériter de nos droits (stockage, coffre). Contrepartie : certains sites qui exigent leurs cookies se comportent mal ; le lien « Autoriser le stockage du site » (par fenêtre, explicite) ajoute `allow-same-origin` en connaissance de cause. Jamais de navigation du haut, de caméra, de micro, de téléchargement ni de fenêtre modale ; `referrerpolicy=no-referrer`.
+- **Lecture** : le texte lu est une donnée non fiable, renvoyé marqué comme tel, affiché en texte brut (aucun HTML d'origine n'atteint l'interface). Permission **« Lire le contenu de pages web » : Demander** par défaut. Hors Wikipédia, elle passe par la passerelle (voir ci-dessus).
+- **Pas de restauration** : les fenêtres web ne sont pas rouvertes au lancement (aucun site tiers ne se charge tout seul).
+- **Constats** : stockés sur l'appareil, textes nettoyés (balises retirées) et bornés, adresses de source validées.
+- **Édition 3D** : toute modification passe par des opérations validées (`model-edit.js`) ; la scène d'entrée n'est jamais modifiée ; les exports (STL, OBJ, JSON) sont générés localement et ne quittent pas l'appareil.

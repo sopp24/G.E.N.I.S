@@ -1,7 +1,7 @@
 /* G.E.N.I.S — registre des connecteurs. Un connecteur = un module indépendant qui déclare :
    id, name, icon, category, agent, auth, limits[], status(), capabilities{ <id>: { label, description, level, permission, params, required, preview?, run, … } }.
    Ajouter un service (ex. Spotify) = créer connector-spotify.js + ajouter son chemin dans MODULES. Rien d'autre à réécrire. */
-export const MODULES = ['./connector-genis.js', './connector-system.js', './connector-weather.js', './connector-maps.js', './connector-knowledge.js', './connector-deezer.js', './connector-media.js', './connector-google.js', './connector-travel.js', './connector-booking.js', './connector-shopping.js', './connector-files.js', './connector-sopp.js', './connector-studio.js', './connectors-prepared.js'];
+export const MODULES = ['./connector-genis.js', './connector-system.js', './connector-weather.js', './connector-maps.js', './connector-knowledge.js', './connector-web.js', './connector-deezer.js', './connector-media.js', './connector-google.js', './connector-travel.js', './connector-booking.js', './connector-shopping.js', './connector-files.js', './connector-sopp.js', './connector-studio.js', './connectors-prepared.js'];
 const connectors = new Map(), tools = new Map(), loadErrors = [];
 /* Résultats normalisés : status = done | unverified | needs_manual | needs_config | needs_auth | needs_confirmation | denied | cancelled | failed.
    « verified » n'est vrai que si l'action est confirmée par le service ou mesurable localement. G.E.N.I.S n'annonce jamais une réussite sans cela. */

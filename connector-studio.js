@@ -5,6 +5,7 @@ import { PRESETS, validateScene, validatePlot, compileExpr, cleanExpr, parseColo
 import { available, openWindow, getWindow, listWindows, closeWindow, closeAll, arrange } from './windows.js';
 import { lastModelWindow } from './atelier.js';
 import { collectDiagnostics, summarize } from './hud.js';
+import { addFindings, getReport, SEVERITIES } from './findings.js';
 
 const NO_UI = () => fail('UNSUPPORTED', 'L’affichage des fenêtres n’est pas disponible dans ce contexte.');
 async function show(kind, title, props) {
@@ -17,6 +18,7 @@ async function show(kind, title, props) {
 const OBJ_DOC = 'Liste d’objets. Chaque objet : { name, shape (box, sphere, cylinder, cone, pyramid, torus, torusKnot, capsule, plane, ring, tetrahedron, octahedron, dodecahedron, icosahedron, line, tube, label, gear, surface), position [x,y,z], rotation [degrés x,y,z], scale (nombre ou [x,y,z]), color (#rrggbb ou nom français), opacity 0–1, wireframe, emissive, '
   + 'size [l,h,p] (box/plane), radius, radius_top, radius_bottom, height, tube, p, q, inner, outer, length, teeth, thickness, from/to [x,y,z] (cylindre orienté entre deux points : poutres, liaisons), points [[x,y,z]…] (line/tube), text (label), expression + range [xmin,xmax,ymin,ymax] (surface), '
   + 'spin [°/s x,y,z], orbit { radius, speed °/s, phase, tilt } }. Unités libres (l’axe Y est vertical), 300 objets maximum.';
+const EDIT_DOC = 'Liste d’opérations appliquées dans l’ordre : { op, target, … } où target = nom de la pièce, « #3 » (3e pièce) ou « tout » (sans target : la pièce sélectionnée). op : move { to:[x,y,z] ou by:[dx,dy,dz] ; null = axe inchangé } · rotate { to ou by, en degrés } · scale { factor: nombre ou [fx,fy,fz] } ou { to:[sx,sy,sz] } · color { color } · opacity { value 0.05–1 } · rename { to } · delete · duplicate { offset:[dx,dy,dz], count } · add { object: { shape, name, position, size/radius/height… } } · set { radius, height, size, text… }. Annulable avec undo. L’axe Y est vertical.';
 export default {
   id: 'studio', name: 'Atelier', icon: 'cube', category: 'Création', agent: 'studio', auth: { type: 'none' }, status: 'ready',
   limits: ['Rendu 3D : nécessite WebGL (presque tous les navigateurs récents).', 'Fichiers 3D : GLB, glTF autonome, OBJ, STL ; 60 Mo et 3 millions de triangles maximum ; lus localement, jamais envoyés.', 'Les fenêtres affichent des contenus locaux : elles n’agissent sur aucun service extérieur.'],
@@ -38,8 +40,8 @@ export default {
         let v; try { v = validateScene({ title: title || `z = ${cleanExpr(expression, ['x', 'y'])}`, objects: [{ shape: 'surface', name: 'surface', expression, range: [x_min, x_max, y_min, y_max] }] }); } catch (e) { return fail('BAD_INPUT', e.message); }
         const r = await show('model3d', v.scene.title, { scene: v.scene }); return r.error || ok(`Surface ${v.scene.title} tracée.`, { window: r.w.id });
       } },
-    model_update: { label: 'Modifier le modèle', description: 'Agit sur la visionneuse 3D ouverte : mode (holo = ferrofluide, solid, wire), explode 0–1 (vue éclatée), auto_rotate, color (+ target = nom de pièce), add (objets à ajouter, même format que model_scene), remove (nom), zoom (facteur), reset_view, select (nom).', level: 1,
-      params: { mode: { type: 'string', enum: ['holo', 'solid', 'wire'] }, explode: { type: 'number' }, auto_rotate: { type: 'boolean' }, color: { type: 'string', maxLength: 20 }, target: { type: 'string', maxLength: 60 }, add: { type: 'array', items: { type: 'object' } }, remove: { type: 'string', maxLength: 60 }, zoom: { type: 'number' }, reset_view: { type: 'boolean' }, select: { type: 'string', maxLength: 60 } },
+    model_update: { label: 'Modifier le modèle', description: `Agit sur la visionneuse 3D ouverte. ÉDITION : edits (déplacer, pivoter, redimensionner, colorer, renommer, dupliquer, supprimer, ajouter des pièces), undo / redo (nombre de pas). Vue : mode (holo = ferrofluide ou hologramme selon le thème, solid, wire), explode 0–1 (vue éclatée), auto_rotate, zoom (facteur), reset_view, select (nom). Raccourcis : color (+ target = nom de pièce), add (objets, même format que model_scene), remove (nom). ${EDIT_DOC}`, level: 1,
+      params: { edits: { type: 'array', items: { type: 'object' }, description: EDIT_DOC }, undo: { type: 'number', description: 'Nombre de modifications à annuler.' }, redo: { type: 'number' }, mode: { type: 'string', enum: ['holo', 'solid', 'wire'] }, explode: { type: 'number' }, auto_rotate: { type: 'boolean' }, color: { type: 'string', maxLength: 20 }, target: { type: 'string', maxLength: 60 }, add: { type: 'array', items: { type: 'object' } }, remove: { type: 'string', maxLength: 60 }, zoom: { type: 'number' }, reset_view: { type: 'boolean' }, select: { type: 'string', maxLength: 60 } },
       run: ({ color, ...u }) => {
         const w = lastModelWindow(); if (!w?.inst?.update) return fail('NOT_FOUND', 'Aucun modèle 3D n’est ouvert : demandez d’abord un modèle.');
         if (color) { u.color = parseColor(color); if (!u.color) return fail('BAD_INPUT', `Couleur « ${color} » non reconnue (nom français ou #rrggbb).`); }
@@ -52,12 +54,29 @@ export default {
         let spec; try { spec = validatePlot(args); } catch (e) { return fail('BAD_INPUT', e.message); }
         const r = await show('plot', spec.title, args); return r.error || { ...ok(`Tracé terminé : ${spec.title}.`, { window: r.w.id }), brief: true };
       } },
-    window_open: { label: 'Ouvrir une fenêtre', description: 'Ouvre une fenêtre holographique : note (texte libre, enregistré sur l’appareil), diagnostics (état réel du système), launcher (Atelier : modèles, fichiers 3D, graphiques).', level: 1,
-      params: { kind: { type: 'string', enum: ['note', 'diagnostics', 'launcher'] }, title: { type: 'string', maxLength: 80 }, text: { type: 'string', maxLength: 20000 } }, required: ['kind'],
-      run: async ({ kind, title, text }) => { const r = await show(kind, title || { note: 'Note', diagnostics: 'Diagnostic système', launcher: 'Atelier' }[kind], kind === 'note' ? { text: text || '' } : {}); return r.error || { ...ok(`Fenêtre « ${r.w.title} » ouverte.`, { window: r.w.id }), brief: true }; } },
+    model_inspect: { label: 'Mesurer le modèle', progress: 'Mesure du modèle…', description: 'Mesure réellement le modèle 3D ouvert (boîtes englobantes de chaque pièce) : dimensions, nombre de triangles, chevauchements, pièces isolées ou minuscules, noms en double. Renvoie des constats chiffrés ; report = true les ajoute au rapport « Constats ». À utiliser avant d’affirmer quoi que ce soit sur le modèle.', level: 1,
+      params: { report: { type: 'boolean', description: 'Ajouter les constats automatiques au rapport.' } },
+      run: ({ report } = {}) => {
+        const w = lastModelWindow(); if (!w?.inst?.analyze) return fail('NOT_FOUND', 'Aucun modèle 3D n’est ouvert : demandez d’abord un modèle.');
+        let res; try { res = w.inst.analyze({ report: !!report }); } catch (e) { return fail('FAILED', e.message || 'Mesure impossible.'); }
+        const parts = res.parts.slice(0, 40).map(p => ({ name: p.name, shape: p.shape, size: p.max.map((v, k) => +(v - p.min[k]).toFixed(3)), center: p.max.map((v, k) => +((v + p.min[k]) / 2).toFixed(3)) }));
+        return ok(`Modèle mesuré : ${res.stats.parts} pièce(s), encombrement ${res.stats.size?.map(v => v.toFixed(2)).join(' × ')}, ${res.stats.overlaps || 0} chevauchement(s) possible(s).${report ? ' Constats ajoutés au rapport.' : ''}`, { stats: res.stats, findings: res.findings, parts, note: 'Mesures par boîtes englobantes : un chevauchement signalé est à vérifier, pas une certitude.' });
+      } },
+    finding_add: { label: 'Ajouter des constats', progress: 'Rédaction des constats…', description: 'Ajoute un ou plusieurs constats au rapport « Constats » (fenêtre modifiable et exportable par l’utilisateur). Chaque constat : title (court, factuel), detail (chiffres, citation exacte, comment le vérifier), severity (info, attention, critique), source_url (page web concernée, https) ou part (nom de pièce 3D). Ne note que ce que tu as réellement lu ou mesuré ; distingue le fait de l’hypothèse.', level: 1,
+      params: { findings: { type: 'array', maxItems: 12, items: { type: 'object', properties: { title: { type: 'string', maxLength: 140 }, detail: { type: 'string', maxLength: 1500 }, severity: { type: 'string', enum: SEVERITIES }, source_url: { type: 'string', maxLength: 400 }, part: { type: 'string', maxLength: 60 } }, required: ['title'] } } }, required: ['findings'],
+      run: async ({ findings }) => {
+        const r = addFindings(findings); if (!r.added.length) return fail('BAD_INPUT', r.skipped ? 'Constats vides ou déjà présents dans le rapport.' : 'Aucun constat fourni.');
+        const s = await show('report', 'Constats', {}); // vérifié : la fenêtre existe
+        return { ...ok(`${r.added.length} constat${r.added.length > 1 ? 's' : ''} ajouté${r.added.length > 1 ? 's' : ''} au rapport (${r.total} au total).${r.skipped ? ` ${r.skipped} ignoré${r.skipped > 1 ? 's' : ''} (vides ou déjà présents).` : ''}`, { added: r.added.length, total: r.total, window: s.w?.id }), brief: true };
+      } },
+    report_open: { label: 'Ouvrir le rapport', description: 'Ouvre la fenêtre « Constats » (le rapport de l’utilisateur) et renvoie le nombre de constats par gravité.', level: 1, params: {},
+      run: async () => { const s = await show('report', 'Constats', {}); if (s.error) return s.error; const r = getReport(); return { ...ok(`Rapport « ${r.title} » ouvert : ${r.items.length} constat${r.items.length > 1 ? 's' : ''}.`, { window: s.w.id, count: r.items.length, titles: r.items.slice(-10).map(x => x.title) }), brief: true }; } },
+    window_open: { label: 'Ouvrir une fenêtre', description: 'Ouvre une fenêtre holographique : note (texte libre, enregistré sur l’appareil), diagnostics (état réel du système), launcher (Atelier : modèles, fichiers 3D, graphiques), report (constats). Pour une page web : web_open_page.', level: 1,
+      params: { kind: { type: 'string', enum: ['note', 'diagnostics', 'launcher', 'report'] }, title: { type: 'string', maxLength: 80 }, text: { type: 'string', maxLength: 20000 } }, required: ['kind'],
+      run: async ({ kind, title, text }) => { const r = await show(kind, title || { note: 'Note', diagnostics: 'Diagnostic système', launcher: 'Atelier', report: 'Constats' }[kind], kind === 'note' ? { text: text || '' } : {}); return r.error || { ...ok(`Fenêtre « ${r.w.title} » ouverte.`, { window: r.w.id }), brief: true }; } },
     window_list: { label: 'Fenêtres ouvertes', description: 'Liste les fenêtres holographiques ouvertes.', level: 1, params: {},
       run: () => { const l = listWindows(); return ok(l.length ? `${l.length} fenêtre(s) : ${l.map(w => w.title).join(', ')}.` : 'Aucune fenêtre ouverte.', { windows: l }); } },
-    window_close: { label: 'Fermer des fenêtres', description: 'Ferme une fenêtre (id, focused = celle au premier plan, ou kind : model3d, plot, note, diagnostics, launcher, card) ou toutes (all).', level: 1,
+    window_close: { label: 'Fermer des fenêtres', description: 'Ferme une fenêtre (id, focused = celle au premier plan, ou kind : model3d, plot, note, diagnostics, launcher, card, web, report) ou toutes (all).', level: 1,
       params: { id: { type: 'string' }, kind: { type: 'string' }, focused: { type: 'boolean' }, all: { type: 'boolean' } },
       run: ({ id, kind, focused, all }) => {
         const before = listWindows(); if (!before.length) return ok('Aucune fenêtre ouverte.');

@@ -8,6 +8,7 @@ export const PERMISSIONS = {
   'location.read': P('Lire ma position', 1, 'Appareil', 'ask'),
   'notifications.send': P('Envoyer des notifications', 1, 'Appareil', 'ask'),
   'web.open': P('Ouvrir des sites et applications', 2, 'Appareil', 'granted'),
+  'web.read': P('Lire le contenu de pages web (via la passerelle)', 2, 'Appareil', 'ask'),
   'media.control': P('Contrôler musique et vidéos', 1, 'Médias', 'granted'),
   'memory.write': P('Écrire dans ma mémoire', 2, 'Mémoire', 'granted'),
   'memory.delete': P('Supprimer des souvenirs', 3, 'Mémoire', 'granted'),

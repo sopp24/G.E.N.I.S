@@ -10,7 +10,9 @@ import { collectDiagnostics, renderDiagnostics } from './hud.js';
 let registered = false;
 export function registerAtelier() {
   if (registered) return; registered = true;
-  registerKind('model3d', { title: 'Modèle 3D', icon: 'cube', w: 620, h: 500, load: async () => { const m = await import('./modeler.js'); return { mount: m.mountModel }; } });
+  registerKind('model3d', { title: 'Modèle 3D', icon: 'cube', w: 720, h: 560, load: async () => { const m = await import('./modeler.js'); return { mount: m.mountModel }; } });
+  registerKind('web', { title: 'Page web', icon: 'link', w: 720, h: 520, load: async () => { const m = await import('./webview.js'); return { mount: m.mountWeb }; } });
+  registerKind('report', { title: 'Constats', icon: 'pin', w: 480, h: 520, singleton: true, load: async () => { const m = await import('./report.js'); return { mount: m.mountReport }; } });
   registerKind('plot', { title: 'Graphique', icon: 'chart', w: 600, h: 420, load: async () => { const m = await import('./plotter.js'); return { mount: m.mountPlot }; } });
   registerKind('note', { title: 'Note', icon: 'edit', w: 420, h: 340, mount(body, props, api) {
     const ta = h('textarea', { class: 'note-ta', 'aria-label': 'Contenu de la note', placeholder: 'Écrivez ici… (enregistré sur cet appareil)', spellcheck: 'true' }); ta.value = String(props.text || '').slice(0, 20000);
@@ -27,8 +29,8 @@ export function registerAtelier() {
     fileIn.addEventListener('change', async () => { const f = fileIn.files?.[0]; fileIn.value = ''; if (f) openModelFile(f); });
     const tile = (label, ic, fn) => h('button', { type: 'button', class: 'tile', onclick: fn }, h('span', { class: 'ic' }, icon(ic)), h('b', {}, label));
     body.classList.add('launcher');
-    body.append(h('p', { class: 'why' }, 'Demandez aussi à voix haute : « modélise une molécule d’eau », « trace sin(x) », « surface z = x·y », « éclate le modèle ».'),
-      h('div', { class: 'grid' }, tile('Ouvrir un fichier 3D', 'folder', () => fileIn.click()), tile('Tracer une fonction', 'chart', () => openPlot({ functions: ['sin(x)', 'cos(x)'], x_min: -6.3, x_max: 6.3 })), tile('Note', 'edit', () => openNote('')), tile('Diagnostic système', 'shield', () => openDiagnostics())),
+    body.append(h('p', { class: 'why' }, 'Demandez aussi à voix haute : « modélise une molécule d’eau », « ouvre la page wikipedia.org/wiki/Paris », « fais un constat sur ce modèle », « déplace la base à droite ».'),
+      h('div', { class: 'grid' }, tile('Ouvrir un fichier 3D', 'folder', () => fileIn.click()), tile('Tracer une fonction', 'chart', () => openPlot({ functions: ['sin(x)', 'cos(x)'], x_min: -6.3, x_max: 6.3 })), tile('Note', 'edit', () => openNote('')), tile('Page web', 'link', () => openWeb('')), tile('Constats', 'pin', () => openReport()), tile('Diagnostic système', 'shield', () => openDiagnostics())),
       h('h3', { class: 'sub' }, 'Modèles'), h('div', { class: 'chips wrap' }, presetList().map(p => h('button', { type: 'button', class: 'chip', onclick: () => openModel({ preset: p.id }) }, p.label))), fileIn);
     return {};
   } });
@@ -38,6 +40,8 @@ export const openModel = (props = {}, title) => openWindow({ kind: 'model3d', ti
 export async function openModelFile(file) { const w = await openWindow({ kind: 'model3d', title: file.name, props: { preset: 'icosahedron' } }).catch(fail); if (w?.inst) await w.inst.loadFile?.(file); return w; }
 export const openPlot = (spec = {}) => openWindow({ kind: 'plot', title: spec.title || 'Graphique', props: spec }).catch(fail);
 export const openNote = (text = '', title = 'Note') => openWindow({ kind: 'note', title, props: { text } }).catch(fail);
+export const openWeb = (url = '', opts = {}) => openWindow({ kind: 'web', title: opts.title || 'Page web', props: { url, reader: !!opts.reader } }).catch(fail);
+export const openReport = () => openWindow({ kind: 'report' }).catch(fail);
 export const openDiagnostics = () => openWindow({ kind: 'diagnostics' }).catch(fail);
 export const openLauncher = () => openWindow({ kind: 'launcher' }).catch(fail);
 export const detachCard = card => openWindow({ kind: 'card', title: card.title || 'Résultat', props: { card } }).catch(fail);

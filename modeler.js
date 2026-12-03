@@ -4,7 +4,11 @@
    sélection d'une pièce (nom affiché), capture PNG. Rendu à la demande (aucune image calculée quand rien ne bouge) et pause quand la fenêtre est cachée.
    Sécurité des fichiers : lus localement (jamais envoyés), taille et nombre de triangles bornés, aucune ressource externe autorisée dans un glTF. */
 import { h, icon, download, clamp, toast, bus } from './util.js';
-import { validateScene, compileExpr, presetScene, presetList } from './model-spec.js';
+import { validateScene, compileExpr, presetScene, presetList, parseColor } from './model-spec.js';
+import { applyEdits, findTargets, History, analyzeParts, isBond, isOrbiting } from './model-edit.js';
+import { createEditor } from './model-editor.js';
+import { addFindings } from './findings.js';
+import { openWindow } from './windows.js';
 
 export const MAX_FILE = 60 * 1048576, MAX_TRIS = 3_000_000;
 const DEFAULT_COLOR = '#dfe7ea';
@@ -91,11 +95,13 @@ export async function mountModel(body, props = {}, api = {}) {
   const stage = h('div', { class: 'm3d-stage' }), info = h('p', { class: 'm3d-info', role: 'status', 'aria-live': 'polite' }), pick = h('p', { class: 'm3d-pick', hidden: true });
   const fileIn = h('input', { type: 'file', accept: '.glb,.gltf,.obj,.stl', hidden: true, 'aria-label': 'Ouvrir un modèle 3D' });
   const st = { mode: props.mode || 'holo', explode: 0, auto: props.autoRotate ?? true, grid: true, parts: [], scene: null, source: null, raf: 0, last: 0, dirty: true, paused: false, picked: null, t: 0, disposed: false };
+  let editor = null;
   const mk = (label, ic, fn, extra = {}) => h('button', { type: 'button', class: 'm3d-btn', title: label, 'aria-label': label, onclick: fn, ...extra }, icon(ic));
   const modeSel = h('select', { class: 'm3d-sel', 'aria-label': 'Mode de rendu', onchange: e => setMode(e.target.value) }, [['holo', isJarvis() ? 'Holographique' : 'Ferrofluide'], ['solid', 'Solide'], ['wire', 'Filaire']].map(([v, l]) => h('option', { value: v, selected: v === st.mode }, l)));
   const explode = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Éclater le modèle', class: 'm3d-range', oninput: e => setExplode(+e.target.value) });
   const autoBtn = mk('Rotation automatique', 'refresh', () => setAuto(!st.auto), { 'aria-pressed': String(st.auto) });
-  const tools = h('div', { class: 'm3d-tools' }, modeSel, h('label', { class: 'm3d-lab' }, h('span', {}, 'Éclater'), explode), autoBtn, mk('Recentrer la vue', 'search', () => frame(true)), mk('Capture PNG', 'download', () => capture()), mk('Ouvrir un fichier 3D (GLB, glTF, OBJ, STL)', 'folder', () => fileIn.click()), fileIn);
+  const editBtn = mk('Éditer le modèle (déplacer, ajouter, supprimer, exporter)', 'edit', () => { const on = editor.toggle(); editBtn.setAttribute('aria-pressed', String(on)); }, { 'aria-pressed': 'false' });
+  const tools = h('div', { class: 'm3d-tools' }, modeSel, editBtn, h('label', { class: 'm3d-lab' }, h('span', {}, 'Éclater'), explode), autoBtn, mk('Recentrer la vue', 'search', () => frame(true)), mk('Capture PNG', 'download', () => capture()), mk('Ouvrir un fichier 3D (GLB, glTF, OBJ, STL)', 'folder', () => fileIn.click()), fileIn);
   body.classList.add('m3d'); body.append(stage, tools, info, pick);
 
   let renderer;
@@ -122,7 +128,7 @@ export async function mountModel(body, props = {}, api = {}) {
     const p = { mesh, solid, holo, edges, spec, base: mesh.position.clone(), name: spec.name || mesh.name || 'pièce', tris };
     mesh.userData.part = p; st.parts.push(p); return p;
   }
-  function buildScene(spec) {
+  function buildScene(spec, opts = {}) {
     clear(); st.note = ''; st.scene = spec; st.source = { kind: 'scene', scene: spec };
     for (const o of spec.objects) {
       let obj;
@@ -136,7 +142,7 @@ export async function mountModel(body, props = {}, api = {}) {
       root.add(obj);
       if (obj.isMesh) makePart(obj, o); else st.parts.push({ mesh: obj, spec: o, base: obj.position.clone(), name: o.name, tris: 0, flat: true });
     }
-    st.explode = 0; explode.value = '0'; measure(); applyMode(); frame(true, spec.camera); describe();
+    st.explode = 0; explode.value = '0'; measure(); applyMode(); if (opts.keepView) { const bb = new T.Box3().setFromObject(root); if (!bb.isEmpty()) grid.position.y = bb.min.y - bb.getBoundingSphere(new T.Sphere()).radius * 0.02; } else frame(true, spec.camera); describe();
   }
   function describe() {
     const box = new T.Box3().setFromObject(root), size = box.getSize(new T.Vector3()), tris = st.parts.reduce((s, p) => s + (p.tris || 0), 0);
@@ -196,16 +202,93 @@ export async function mountModel(body, props = {}, api = {}) {
     for (const q of st.parts) { if (q.holo) q.holo.uniforms.uHi.value = 0; if (q.solid?.emissive && !q.spec?.emissive) q.solid.emissive.setHex(0); }
     st.picked = p || null;
     if (p) { if (p.holo) p.holo.uniforms.uHi.value = 1; if (p.solid?.emissive && !p.spec?.emissive) p.solid.emissive.setHex(0x0d4a46); pick.hidden = false; pick.textContent = `Sélection : ${p.name}`; } else pick.hidden = true;
-    st.dirty = true;
+    st.dirty = true; editor?.refresh(); schedule();
   }
-  function pickAt(clientX, clientY) {
-    const r = renderer.domElement.getBoundingClientRect(); if (!r.width) return;
+  function hitAt(clientX, clientY) {
+    const r = renderer.domElement.getBoundingClientRect(); if (!r.width) return null;
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(st.parts.filter(p => !p.flat).map(p => p.mesh), false)[0]; selectPart(hit?.object?.userData.part || null);
+    return ray.intersectObjects(st.parts.filter(p => !p.flat && p.mesh.visible).map(p => p.mesh), false)[0]?.object?.userData.part || null; // une pièce masquée (supprimée d'un fichier) ne se sélectionne plus
   }
+  function pickAt(clientX, clientY) { selectPart(hitAt(clientX, clientY)); }
   let down = null;
   renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
   renderer.domElement.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 || !e.isTrusted) pickAt(e.clientX, e.clientY); down = null; });
+
+  /* ---------- Édition : historique, opérations validées, export, analyse ---------- */
+  const hist = new History(), sceneMode = () => st.source?.kind === 'scene', slug = s => String(s || 'modele').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'modele';
+  const snapshot = () => (sceneMode() ? JSON.stringify(st.scene) : JSON.stringify(st.parts.map(p => [p.mesh.position.toArray(), [p.mesh.rotation.x, p.mesh.rotation.y, p.mesh.rotation.z], p.mesh.scale.toArray(), p.mesh.visible, p.name])));
+  const targetOf = p => (sceneMode() ? `#${st.scene.objects.indexOf(p.spec) + 1}` : `#${st.parts.indexOf(p) + 1}`);
+  const visibleParts = () => (sceneMode() ? st.parts : st.parts.filter(p => p.mesh.visible));
+  function afterChange() { measure(); describe(); st.dirty = true; schedule(); api.persist?.(); editor?.refresh(); }
+  function rebuild(scene, selectIdx) { buildScene(scene, { keepView: true }); const o = selectIdx >= 0 ? scene.objects[selectIdx] : null; selectPart(o ? st.parts.find(p => p.spec === o) || null : null); }
+  /** Applique des opérations (déplacer, pivoter, redimensionner, colorer, renommer, dupliquer, supprimer, ajouter…) à la sélection ou aux pièces nommées. */
+  function edit(edits, { noHistory = false } = {}) {
+    if (!Array.isArray(edits) || !edits.length) return { changed: false, done: [], errors: [] };
+    if (!sceneMode()) return editFile(edits, noHistory);
+    const before = snapshot(), idx = st.picked ? st.scene.objects.indexOf(st.picked.spec) : -1, r = applyEdits(st.scene, edits, { selected: idx >= 0 ? `#${idx + 1}` : '' });
+    if (r.changed) { if (!noHistory) hist.push(before); rebuild(r.scene, edits.some(e => e.op === 'delete') ? -1 : idx); afterChange(); }
+    return r;
+  }
+  /** Modèles importés (GLB, OBJ, STL) : déplacer, pivoter, redimensionner, colorer, renommer et masquer (« supprimer », réversible) les pièces. */
+  function editFile(edits, noHistory) {
+    const before = snapshot(), done = [], errors = [], list = st.parts.map(p => ({ name: p.name })), cur = st.picked ? `#${st.parts.indexOf(st.picked) + 1}` : '', n3 = v => [0, 1, 2].map(k => (v?.[k] == null || v[k] === '' ? null : Number(v[k]))), rad = d => d * Math.PI / 180;
+    for (const e of edits) {
+      const op = String(e?.op || '').toLowerCase(), idx = findTargets(list, e?.target ?? cur); if (!idx.length) { errors.push(`Aucune pièce ne correspond à « ${String(e?.target ?? '').slice(0, 30)} ».`); continue; }
+      if (!['move', 'rotate', 'scale', 'delete', 'rename', 'color'].includes(op)) { errors.push(`« ${op} » n’est pas disponible sur un fichier importé (déplacer, pivoter, redimensionner, colorer, renommer, supprimer le sont).`); continue; }
+      if (op === 'rename' && idx.length > 1) { errors.push('Renommer : une seule pièce à la fois.'); continue; }
+      for (const i of idx) {
+        const p = st.parts[i], m = p.mesh;
+        if (op === 'move') { if (e.by) m.position.add(new T.Vector3(...n3(e.by).map(v => v || 0))); else n3(e.to).forEach((v, k) => { if (v != null && Number.isFinite(v)) m.position.setComponent(k, v); }); p.base.copy(m.position); }
+        else if (op === 'rotate') { n3(e.by ?? e.to).forEach((d, k) => { if (d == null || !Number.isFinite(d)) return; const key = 'xyz'[k]; m.rotation[key] = e.by ? m.rotation[key] + rad(d) : rad(d); }); }
+        else if (op === 'scale') { const f = e.factor != null ? (Array.isArray(e.factor) ? n3(e.factor) : [Number(e.factor), Number(e.factor), Number(e.factor)]) : null; if (f) f.forEach((v, k) => { if (v != null && v > 0.001 && v < 1000) m.scale.setComponent(k, m.scale.getComponent(k) * v); }); else n3(e.to).forEach((v, k) => { if (v != null && v > 0.001 && v < 1000) m.scale.setComponent(k, v); }); }
+        else if (op === 'delete') m.visible = false;
+        else if (op === 'rename') p.name = String(e.to ?? e.name ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60) || p.name;
+        else if (op === 'color') { const col = parseColor(e.color); if (!col) { errors.push(`Couleur « ${String(e.color).slice(0, 20)} » non reconnue.`); break; } p.solid?.color?.set?.(col); p.holo?.uniforms.uColor.value.set(col); p.edges?.material.color.set(col); }
+      }
+      done.push(`${idx.length === 1 ? `« ${st.parts[idx[0]].name} »` : `${idx.length} pièces`} : ${op}`);
+    }
+    const changed = done.length > 0; if (changed) { if (!noHistory) hist.push(before); if (edits.some(e => e.op === 'delete')) selectPart(null); afterChange(); }
+    return { changed, done, errors, scene: null };
+  }
+  function restore(v) {
+    if (sceneMode()) { const i = st.picked ? st.scene.objects.indexOf(st.picked.spec) : -1; rebuild(v, Math.min(i, v.objects.length - 1)); }
+    else v.forEach(([pos, rot, scl, vis, nm], i) => { const p = st.parts[i]; if (!p) return; p.mesh.position.fromArray(pos); p.base.copy(p.mesh.position); p.mesh.rotation.set(rot[0], rot[1], rot[2]); p.mesh.scale.fromArray(scl); p.mesh.visible = vis; p.name = nm; });
+    afterChange();
+  }
+  const undo = () => { const v = hist.undo(snapshot()); if (!v) { toast('Rien à annuler.', 'info'); return false; } restore(v); return true; };
+  const redo = () => { const v = hist.redo(snapshot()); if (!v) { toast('Rien à rétablir.', 'info'); return false; } restore(v); return true; };
+  function values(p) {
+    const s = p.spec || {}, deg = r => r * 180 / Math.PI;
+    if (sceneMode()) return { pos: isBond(s) ? s.from.map((v, k) => (v + s.to[k]) / 2) : p.mesh.position.toArray(), rot: s.rotation || [0, 0, 0], scl: s.scale || [1, 1, 1], color: s.color || '#dfe7ea', opacity: s.opacity ?? 1, editableLook: true };
+    const col = p.solid?.color; return { pos: p.mesh.position.toArray(), rot: [deg(p.mesh.rotation.x), deg(p.mesh.rotation.y), deg(p.mesh.rotation.z)], scl: p.mesh.scale.toArray(), color: col ? '#' + col.getHexString() : '#dfe7ea', opacity: 1, editableLook: true };
+  }
+  const lockReason = p => (!sceneMode() ? null : isOrbiting(p.spec) ? { transform: true, text: 'Cette pièce est en orbite : son mouvement est automatique, on ne la déplace pas à la main.' } : isBond(p.spec) ? { transform: false, text: 'Liaison entre deux points : déplacement, couleur et suppression seulement.' } : null);
+  /* Export : triangles en coordonnées monde, tels qu'affichés (pièces visibles) */
+  function exportAs(fmt) {
+    if (fmt === 'json') { if (!sceneMode()) return toast('L’export JSON ne concerne que les modèles construits dans G.E.N.I.S. (utilisez STL ou OBJ pour un fichier importé).', 'warn'); download(`genis-${slug(st.scene.title)}.json`, JSON.stringify(st.scene, null, 2), 'application/json'); return toast('Scène exportée (JSON).', 'info'); }
+    root.updateMatrixWorld(true); const tris = [], v = new T.Vector3(); let count = 0;
+    for (const p of st.parts) { if (p.flat || !p.mesh.visible || !p.mesh.isMesh) continue; const g = p.mesh.geometry, pos = g.attributes.position, idx = g.index; if (!pos) continue; const n = idx ? idx.count : pos.count, at = i => { v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(p.mesh.matrixWorld); return [v.x, v.y, v.z]; }; const verts = []; for (let i = 0; i + 2 < n; i += 3) verts.push([at(i), at(i + 1), at(i + 2)]); tris.push({ name: p.name, verts }); count += verts.length; if (count > 1500000) return toast('Modèle trop lourd pour l’export (1,5 million de triangles maximum).', 'warn'); }
+    if (!count) return toast('Aucune surface à exporter (lignes et textes ne s’exportent pas).', 'warn');
+    const base = `genis-${slug(st.scene?.title)}`;
+    if (fmt === 'obj') { const out = [`# G.E.N.I.S — ${String(st.scene?.title || '').replace(/[\r\n]/g, ' ')}`]; let off = 1; for (const { name, verts } of tris) { out.push(`o ${name.replace(/\s+/g, '_')}`); for (const t of verts) for (const q of t) out.push(`v ${q.map(x => +x.toFixed(5)).join(' ')}`); for (let i = 0; i < verts.length; i++) out.push(`f ${off + i * 3} ${off + i * 3 + 1} ${off + i * 3 + 2}`); off += verts.length * 3; } download(`${base}.obj`, out.join('\n'), 'model/obj'); }
+    else { const buf = new ArrayBuffer(84 + 50 * count), dv = new DataView(buf); new TextEncoder().encodeInto('G.E.N.I.S binary STL', new Uint8Array(buf, 0, 80)); dv.setUint32(80, count, true); let o = 84; const a = new T.Vector3(), b = new T.Vector3(), nrm = new T.Vector3(), o0 = new T.Vector3(); for (const { verts } of tris) for (const t of verts) { o0.set(...t[0]); a.set(...t[1]).sub(o0); b.set(...t[2]).sub(o0); nrm.crossVectors(a, b).normalize(); for (const q of [[nrm.x, nrm.y, nrm.z], ...t]) for (const x of q) { dv.setFloat32(o, Number.isFinite(x) ? x : 0, true); o += 4; } dv.setUint16(o, 0, true); o += 2; } download(`${base}.stl`, buf, 'model/stl'); }
+    toast(`Modèle exporté (${fmt.toUpperCase()}, ${count.toLocaleString('fr-FR')} triangles, unités du modèle).`, 'info');
+  }
+  /* Analyse : mesures réelles des pièces (boîtes englobantes) → constats chiffrés */
+  function inspectParts() { root.updateMatrixWorld(true); return st.parts.filter(p => !p.flat && p.mesh.visible).map(p => { const b = new T.Box3().setFromObject(p.mesh); return { name: p.name, shape: p.spec?.shape, min: b.min.toArray().map(x => +x.toFixed(4)), max: b.max.toArray().map(x => +x.toFixed(4)), tris: p.tris }; }); }
+  function analyze({ report = true } = {}) {
+    const parts = inspectParts(), res = analyzeParts(parts, { units: st.scene?.units });
+    if (report) { const r = addFindings(res.findings.map(f => ({ ...f, source: f.part ? { type: 'model', part: f.part } : { type: 'model' } }))); openWindow({ kind: 'report' }).catch(() => {}); toast(r.added.length ? `${r.added.length} constat${r.added.length > 1 ? 's' : ''} ajouté${r.added.length > 1 ? 's' : ''} au rapport.` : 'Aucun nouveau constat : le rapport est à jour.', 'info'); }
+    return { ...res, parts };
+  }
+  editor = createEditor({
+    h, icon, toast, T, st, stage, renderer, camera, controls, ray, ndc, hist, edit, undo, redo, exportAs, analyze, snapshot, targetOf, values, lockReason,
+    parts: visibleParts, picked: () => st.picked, select: selectPart, selectByIndex: i => selectPart(st.parts.find(q => q.spec === st.scene?.objects?.[i]) || null),
+    hit: hitAt, size: () => st.radius || 1, target: () => controls.target.toArray(), canUndo: () => hist.canUndo, canRedo: () => hist.canRedo,
+    markDirty: () => { st.dirty = true; schedule(); }, prepare: () => { if (st.explode > 0) setExplode(0); if (st.auto) setAuto(false); },
+    live: (p, v) => { p.mesh.position.copy(v); p.base.copy(v); st.dirty = true; schedule(); editor.refresh(); },
+    commitMove: (p, arr, before) => { const r = edit([{ op: 'move', target: targetOf(p), to: arr }], { noHistory: true }); if (r.changed) hist.push(before); editor.refresh(); }
+  });
 
   /* ---------- Fichiers locaux ---------- */
   async function loadFile(file) {
@@ -229,7 +312,7 @@ export async function mountModel(body, props = {}, api = {}) {
       const meshes = []; obj.traverse(m => { if (m.isMesh) meshes.push(m); });
       for (const m of meshes.slice(0, 600)) { makePart(m, { name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`, fromFile: true, color: null, opacity: 1 }); }
       for (const p of st.parts) p.base = p.mesh.position.clone();
-      st.explode = 0; explode.value = '0'; measure(); applyMode(); frame(true); describe(); api.setTitle?.(file.name); toast(`« ${file.name} » chargé localement.`, 'info');
+      hist.clear(); st.explode = 0; explode.value = '0'; measure(); applyMode(); frame(true); describe(); api.setTitle?.(file.name); toast(`« ${file.name} » chargé localement.`, 'info');
     } catch (e) { info.textContent = e.message || 'Fichier illisible.'; toast(e.message || 'Fichier 3D illisible.', 'error'); }
   }
   fileIn.addEventListener('change', () => { const f = fileIn.files?.[0]; fileIn.value = ''; loadFile(f); });
@@ -274,12 +357,15 @@ export async function mountModel(body, props = {}, api = {}) {
     loadFile,
     pause() { st.paused = true; cancelAnimationFrame(st.raf); st.raf = 0; },
     resume() { st.paused = false; st.last = 0; resize(); },
-    destroy() { st.disposed = true; offTheme(); cancelAnimationFrame(st.raf); ro?.disconnect(); document.removeEventListener('visibilitychange', onVis); controls.dispose(); clear(); grid.geometry.dispose(); grid.material.dispose(); renderer.dispose(); try { renderer.forceContextLoss(); } catch {} },
+    destroy() { st.disposed = true; editor?.dispose(); offTheme(); cancelAnimationFrame(st.raf); ro?.disconnect(); document.removeEventListener('visibilitychange', onVis); controls.dispose(); clear(); grid.geometry.dispose(); grid.material.dispose(); renderer.dispose(); try { renderer.forceContextLoss(); } catch {} },
     serialize() { return st.source?.kind === 'scene' ? { scene: st.scene, mode: st.mode, autoRotate: st.auto } : null; },
     /** Modification pilotée par la voix ou l'IA : mode, éclatement, rotation, couleurs, ajout/retrait d'objets, sélection. Retourne un résumé. */
     update(u = {}) {
-      const done = [];
-      if (u.scene || u.preset) { const v = u.scene ? validateScene(u.scene) : { scene: presetScene(u.preset), warnings: [] }; buildScene(v.scene); api.setTitle?.(v.scene.title); done.push('modèle remplacé'); }
+      const done = [], legacy = !!(u.add?.length || u.remove || u.color);
+      if (u.scene || u.preset) { const v = u.scene ? validateScene(u.scene) : { scene: presetScene(u.preset), warnings: [] }; buildScene(v.scene); hist.clear(); api.setTitle?.(v.scene.title); done.push('modèle remplacé'); }
+      else if (legacy) hist.push(snapshot()); // ajouts, retraits et couleurs par nom restent annulables
+      for (const [key, fn, word] of [['undo', undo, 'annulé'], ['redo', redo, 'rétabli']]) if (u[key]) { const n = Math.min(20, Math.max(1, Math.round(+u[key] || 1))); let k = 0; for (; k < n && fn(); k++); if (k) done.push(`${k} modification${k > 1 ? 's' : ''} ${word}${k > 1 ? 'es' : 'e'}`); else done.push(`rien à ${key === 'undo' ? 'annuler' : 'rétablir'}`); }
+      if (Array.isArray(u.edits) && u.edits.length) { const r = edit(u.edits.slice(0, 40)); if (!r.done.length && r.errors.length) throw new Error(r.errors.slice(0, 2).join(' ')); done.push(...r.done, ...r.errors.slice(0, 2).map(e => `attention : ${e}`)); }
       if (u.add?.length && st.source?.kind === 'scene') { const v = validateScene({ ...st.scene, objects: [...st.scene.objects, ...u.add] }); buildScene(v.scene); done.push(`${u.add.length} objet(s) ajouté(s)`); }
       if (u.remove && st.source?.kind === 'scene') { const n = String(u.remove).toLowerCase(), keep = st.scene.objects.filter(o => !o.name.toLowerCase().includes(n)); if (keep.length && keep.length < st.scene.objects.length) { buildScene({ ...st.scene, objects: keep }); done.push('objet(s) retiré(s)'); } }
       if (u.color) { const target = String(u.target || '').toLowerCase(), list = st.parts.filter(p => !target || p.name.toLowerCase().includes(target)); for (const p of list) { p.solid?.color?.set?.(u.color); p.holo?.uniforms.uColor.value.set(u.color); p.edges?.material.color.set(u.color); if (p.spec && !p.spec.fromFile) p.spec.color = u.color; } if (list.length) done.push(`couleur appliquée à ${list.length} pièce(s)`); }
@@ -291,6 +377,8 @@ export async function mountModel(body, props = {}, api = {}) {
       if (u.select) { const p = st.parts.find(q => q.name.toLowerCase().includes(String(u.select).toLowerCase())); selectPart(p); done.push(p ? `« ${p.name} » sélectionné` : 'aucune pièce de ce nom'); }
       describe(); st.dirty = true; schedule(); api.persist?.(); return done;
     },
+    screenOf: name => { const p = st.parts.find(q => q.name === name); if (!p) return null; const c = new T.Box3().setFromObject(p.mesh).getCenter(new T.Vector3()).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height }; }, // position à l'écran d'une pièce (tests, SENSE)
+    edit, undo, redo, analyze, inspect: () => analyze({ report: false }), edition: () => editor?.on || false,
     info: () => ({ parts: st.parts.length, names: st.parts.slice(0, 40).map(p => p.name), mode: st.mode, explode: st.explode, autoRotate: st.auto, title: st.scene?.title, source: st.source?.kind })
   };
 }
