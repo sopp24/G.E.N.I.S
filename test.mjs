@@ -291,8 +291,17 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
   assert.equal(sph.radius, 1); assert.equal(sph.color, '#dfe7ea', 'couleur invalide → couleur par défaut'); assert.deepEqual(cyl.to, [0, 3, 0]);
   assert.throws(() => M.validateScene({ objects: [{ shape: 'virus' }] }), /Aucun objet/); assert.throws(() => M.validateScene('{pas du json'), /JSON/);
   const many = M.validateScene({ objects: Array.from({ length: 900 }, () => ({ shape: 'sphere' })) }); assert.equal(many.scene.objects.length, M.LIMITS.objects); assert.ok(many.warnings[0].includes('300'));
-  for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^Ateliers\/Modèles\/.+\.glb$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
-  assert.equal(M.presetFile('brainHologram'), 'Ateliers/Modèles/Cerveau.glb'); assert.equal(M.presetFile('dnaHologram'), 'Ateliers/Modèles/DNA (2).glb'); assert.equal(M.presetFile('heartHologram'), 'Ateliers/Modèles/Cœur.glb'); assert.equal(M.presetFile('arcReactor'), 'Ateliers/Modèles/Réacteur ARC.glb');
+  for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^models\/.+\.glb$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
+  const modelAssets = { brainHologram: 'models/Cerveau.glb', dnaHologram: 'models/DNA (2).glb', heartHologram: 'models/Cœur.glb', arcReactor: 'models/Réacteur ARC.glb' };
+  for (const [id, file] of Object.entries(modelAssets)) {
+    assert.equal(M.presetFile(id), file);
+    const bin = readFileSync(file); assert.ok(bin.length <= 60 * 1048576, file + ' dépasse 60 Mio');
+    assert.equal(bin.toString('ascii', 0, 4), 'glTF', file + ' : magic GLB invalide'); assert.equal(bin.readUInt32LE(4), 2, file + ' : GLB v2 requis'); assert.equal(bin.readUInt32LE(8), bin.length, file + ' : longueur d\\'en-tête incorrecte'); assert.equal(bin.readUInt32LE(16), 0x4e4f534a, file + ' : chunk JSON absent');
+    const gltf = JSON.parse(bin.subarray(20, 20 + bin.readUInt32LE(12)).toString('utf8'));
+    for (const item of [...(gltf.buffers || []), ...(gltf.images || [])]) assert.ok(!item.uri || item.uri.startsWith('data:'), file + ' : ressource externe interdite');
+    const triangles = (gltf.meshes || []).reduce((sum, mesh) => sum + (mesh.primitives || []).reduce((n, prim) => { if ((prim.mode ?? 4) !== 4) return n; const count = prim.indices != null ? gltf.accessors[prim.indices]?.count : gltf.accessors[prim.attributes?.POSITION]?.count; return n + Math.floor((count || 0) / 3); }, 0), 0);
+    assert.ok(triangles > 0 && triangles <= 3_000_000, file + ' : nombre de triangles invalide (' + triangles + ')');
+  }
   assert.throws(() => M.presetScene('brainHologram'), /fichier GLB/);
   assert.equal(M.findPreset("modélise une molécule d'eau"), 'water'); assert.equal(M.findPreset('le système solaire'), 'solar'); assert.equal(M.findPreset('une double hélice'), 'dna'); assert.equal(M.findPreset('ouvre le Cerveau'), 'brainHologram'); assert.equal(M.findPreset('montre le cœur'), 'heartHologram'); assert.equal(M.findPreset('DNA (2)'), 'dnaHologram'); assert.equal(M.findPreset('Réacteur ARC'), 'arcReactor'); assert.equal(M.findPreset('mon agenda'), null);
   assert.equal(M.parseColor('turquoise'), '#4ff0e2'); assert.equal(M.parseColor('#ABC'), '#aabbcc'); assert.equal(M.parseColor('url(x)'), '');
