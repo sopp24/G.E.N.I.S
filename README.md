@@ -50,7 +50,7 @@ Tout ce qui « vit » à l'écran est fait de la même matière : un **ferroflui
 - **Analyser** : mesure réellement les pièces (boîtes englobantes) et note des constats chiffrés : dimensions, chevauchements, pièces isolées ou minuscules, noms en double, modèle lourd.
 - À la voix ou à l'écrit : *« déplace la pièce Mur de 2 vers la droite »*, *« ajoute une sphère rouge »*, *« supprime la pièce Toit »*, *« annule la dernière modification »*, *« mesure le modèle »*.
 
-**Catalogue GLB (v4.14.1)** — dans **Atelier > Modèles**, quatre modèles 3D sont disponibles sans IA : **Cerveau**, **ADN**, **Cœur** et **Réacteur ARC**. Le catalogue les charge à la demande depuis le dossier technique `models/` à la racine du dépôt. Ce dossier de ressources n'est pas l'arborescence de l'interface ; voir `models/README.md`.
+**Catalogue GLB (v4.14.2)** — dans **Atelier > Modèles**, quatre modèles 3D sont disponibles sans IA : **Cerveau**, **ADN**, **Cœur** et **Réacteur ARC**. Le catalogue les charge à la demande depuis le dossier technique `models/` à la racine du dépôt. Ce dossier de ressources n'est pas l'arborescence de l'interface ; voir `models/README.md`.
 
 
 **Pages web** — fenêtre « Page web » (tuile *Atelier › Page web*, ou *« ouvre wikipedia.org/wiki/Paris »*) : la page s'ouvre dans un onglet du navigateur courant (Chrome si G.E.N.I.S y est ouverte), avec le profil et la session Google de ce navigateur. Elle n'est pas intégrée dans une iframe. Le **mode lecture** (texte seul, liens cliquables) reste disponible dans G.E.N.I.S ; l'IA peut **ouvrir** une page (`web_open_page`) ou la **lire** (`web_read_page`) pour la résumer : Wikipédia se lit directement, les autres sites demandent la passerelle (voir ci-dessous) et l'autorisation « Lire le contenu de pages web ».
