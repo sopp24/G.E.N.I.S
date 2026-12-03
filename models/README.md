@@ -9,9 +9,11 @@ Dans le site, ces modèles apparaissent dans **Atelier > Modèles**. Le menu est
 | Nom dans l'interface | Fichier dans ce dossier | Identifiant |
 |---|---|---|
 | Cerveau | `Cerveau.glb` | `brainHologram` |
-| DNA (2) | `DNA (2).glb` | `dnaHologram` |
+| ADN | `DNA (2).glb` | `dna` |
 | Cœur | `Cœur.glb` | `heartHologram` |
 | Réacteur ARC | `Réacteur ARC.glb` | `arcReactor` |
+
+Le Réacteur ARC est un assemblage de **90 pièces indépendantes** (châssis, blindages, verrous, bras, bobinages, ailettes et noyau lumineux). Dans la visionneuse 3D, le curseur **Éclater** sépare les composants et permet de les rassembler.
 
 Les quatre fichiers sont suivis par Git. Conservez leurs noms exacts et leurs chemins relatifs afin que le chargement fonctionne sur GitHub Pages, y compris sous le chemin du projet `/G.E.N.I.S/`.
 
