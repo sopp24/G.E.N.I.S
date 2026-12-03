@@ -40,6 +40,7 @@
 | Responsive (ordinateur, tablette, mobile), accessibilité | Réel | `styles.css`, `ui.js` |
 | Réglages complets, PWA installable, hors ligne partiel | Réel | `panels.js`, `sw.js`, `manifest.webmanifest` |
 | Dépôt prêt pour GitHub (plat), vérifications locales (`npm run verify`), variables d'environnement, docs | Réel | ce dépôt |
+| **v4.6 — Thème JARVIS** (hologramme de particules orange avec anneaux, cœur blanc et éclairs cyan réactifs au son, réseau neuronal lié aux actions en cours, interface bleu nuit à cadres HUD, Atelier 3D holographique ; repli Canvas 2D) | Réel | `holo.js`, `waveform.js`, `styles.css`, `modeler.js` |
 | **v4.3 — Thèmes et confort de lecture** (sombre par défaut avec matière argent clair, clair en option avec interface blanche et matière grise, automatique, couleurs centralisées en variables, contrastes AA, état en phrase lisible, un seul bouton principal dans la barre de commande, onglet actif repéré par une pastille, graphiques et matière adaptés au thème) | Réel | `styles.css`, `ui.js`, `ferrofluid.js`, `plotter.js` |
 | **v4.1 — DA ferrofluide** (une seule matière blanche/argent : cœur à pics réactif au son, orbite de gouttelettes, réseau neuronal liquide relié aux actions réellement en cours, anneau liquide de confirmation, limaille et ondes de surface ; WebGL2 avec repli Canvas 2D) | Réel | `waveform.js`, `ferrofluid.js`, `styles.css` |
 | **v4 — HUD** (matière réactive aux états, télémétrie mesurée, démarrage avec vraies vérifications, salutation, formule d'adresse) | Réel | `hud.js`, `styles.css` |

@@ -447,3 +447,89 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
 /* SENSE : clic au survol — la jauge circulaire se remplit pendant que l'index reste immobile sur un bouton */
 .sense-cursor[data-st=dwell] .sc-ring{width:40px;height:40px;opacity:1;-webkit-mask:radial-gradient(circle,transparent 15px,#000 16px);mask:radial-gradient(circle,transparent 15px,#000 16px)}
 .sense-cursor[data-st=dwell] .sc-halo{width:66px;height:66px}.sense-cursor[data-st=dwell] .sc-core{width:11px;height:11px}
+
+/* ======================================================================
+   THÈME JARVIS (Réglages › Apparence) — interface et matière façon J.A.R.V.I.S. (Iron Man).
+   Fond bleu nuit, traits cyan, orange pour la matière et les états actifs ; cadres HUD aux angles, grille discrète, typographie technique.
+   La matière est un hologramme de particules (holo.js) au lieu du métal liquide ; fenêtres, curseur SENSE et Atelier 3D suivent.
+   Contrastes : texte principal ≈ 17:1, secondaire ≈ 9:1, discret ≈ 6:1 sur le fond (WCAG AA).
+   ====================================================================== */
+:root[data-theme=jarvis]{color-scheme:dark;
+  --void:#030a14;--graphite:#071522;--slate:#0b1d2f;--raised:#12304a;--surface:#040d18;--stage-hi:#0b2640;
+  --line:rgba(110,200,255,.17);--line2:rgba(110,200,255,.34);
+  --paper:#eaf7ff;--mist:#a3c9dc;--dim:#7da3b8;
+  --ice:#5fd8ff;--amber:#ffb14a;--mint:#55e6b0;--coral:#ff6b5e;
+  --accent:#5fd8ff;--on-accent:#021019;
+  --ink-rgb:150,215,255;--hl-rgb:190,235,255;--panel-rgb:4,14,26;--field-rgb:6,20,34;--shadow-rgb:0,6,16;--shadow-k:1.25;--scrim:rgba(1,6,14,.76);
+  --glass:rgba(5,16,28,.86);--holo:#5fd8ff;--holo-rgb:95,216,255;--hot:#ff9f43;--hot-rgb:255,159,67;
+  --chrome:radial-gradient(circle at 36% 30%,#fff 0,#ffd9a0 22%,#ff9f43 54%,#7a2d00 100%)}
+[data-theme=jarvis] .app::before{background:radial-gradient(ellipse 60% 50% at 50% 36%,rgba(var(--hot-rgb),.05),transparent 70%),radial-gradient(ellipse 90% 70% at 50% 100%,rgba(var(--holo-rgb),.05),transparent 70%)}
+/* scène : grille, cadre à angles, balayage très discret */
+[data-theme=jarvis] .stage{border-color:rgba(var(--holo-rgb),.3);border-radius:10px;
+  background:linear-gradient(rgba(var(--holo-rgb),.045) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(var(--holo-rgb),.045) 1px,transparent 1px) 0 0/44px 44px,radial-gradient(ellipse 70% 60% at 50% 38%,var(--stage-hi) 0%,var(--surface) 72%);
+  box-shadow:inset 0 0 60px rgba(var(--holo-rgb),.05),0 0 0 1px rgba(var(--holo-rgb),.05),0 0 40px rgba(var(--holo-rgb),.06)}
+[data-theme=jarvis] .stage::after{content:"";position:absolute;inset:7px;pointer-events:none;z-index:4;opacity:.85;background-repeat:no-repeat;
+  background-image:linear-gradient(var(--holo),var(--holo)),linear-gradient(var(--holo),var(--holo)),linear-gradient(var(--holo),var(--holo)),linear-gradient(var(--holo),var(--holo)),linear-gradient(var(--holo),var(--holo)),linear-gradient(var(--holo),var(--holo)),linear-gradient(var(--holo),var(--holo)),linear-gradient(var(--holo),var(--holo));
+  background-position:left top,left top,right top,right top,left bottom,left bottom,right bottom,right bottom;
+  background-size:22px 1.5px,1.5px 22px,22px 1.5px,1.5px 22px,22px 1.5px,1.5px 22px,22px 1.5px,1.5px 22px}
+[data-theme=jarvis] .stage::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px);opacity:.45}
+/* texte : états et télémétrie en capitales techniques, légende lumineuse */
+[data-theme=jarvis] .state-label{font:600 .68rem var(--mono);letter-spacing:.26em;text-transform:uppercase;color:var(--holo)}
+[data-theme=jarvis] .state-label::before{background:var(--hot);box-shadow:0 0 9px var(--hot)}
+[data-theme=jarvis] .caption{font-weight:300;text-shadow:0 0 24px rgba(var(--holo-rgb),.32)}
+[data-theme=jarvis] .rail{border-color:rgba(var(--holo-rgb),.3);border-radius:6px;background:rgba(var(--panel-rgb),.78);font:.74rem/1.45 var(--mono)}
+[data-theme=jarvis] .tele{font:500 .62rem var(--mono);letter-spacing:.1em;text-transform:uppercase}
+[data-theme=jarvis] .tele h6{font:600 .6rem var(--mono);letter-spacing:.26em;color:var(--hot)}[data-theme=jarvis] .tele h6::before{background:var(--hot)}
+[data-theme=jarvis] .tele ul{border-color:rgba(var(--holo-rgb),.3)}[data-theme=jarvis] .tele [data-s=ok] b{color:var(--holo)}
+[data-theme=jarvis] .diag-sum{font:600 .8rem var(--mono);letter-spacing:.08em}
+/* barre supérieure et navigation */
+[data-theme=jarvis] .brand .mark{background:var(--chrome);box-shadow:0 0 18px rgba(var(--hot-rgb),.55),0 0 0 1px rgba(var(--hot-rgb),.4)}
+[data-theme=jarvis] .brand b{color:var(--holo)}
+[data-theme=jarvis] .status{border-color:rgba(var(--holo-rgb),.28);border-radius:8px;box-shadow:0 0 20px rgba(var(--holo-rgb),.06)}
+[data-theme=jarvis] .status .chip-btn{border-radius:6px}
+[data-theme=jarvis] .tab[aria-current=true]{box-shadow:inset 0 0 0 1px rgba(var(--holo-rgb),.4),0 0 14px rgba(var(--holo-rgb),.12)}
+[data-theme=jarvis] .dock-label{font:600 .54rem var(--mono);letter-spacing:.14em;text-transform:uppercase}
+[data-theme=jarvis] .dock-item[aria-current=true]{color:var(--holo);text-shadow:0 0 12px rgba(var(--holo-rgb),.6)}
+[data-theme=jarvis] .dock-item[aria-current=true] .i{background:rgba(var(--holo-rgb),.12);box-shadow:0 0 16px rgba(var(--holo-rgb),.25),inset 0 0 0 1px rgba(var(--holo-rgb),.35)}
+[data-theme=jarvis] .dock-item:hover{color:var(--holo)}
+@media (max-width:899px){[data-theme=jarvis] .dock{border-top-color:rgba(var(--holo-rgb),.3);box-shadow:0 -8px 30px rgba(var(--holo-rgb),.06)}}
+/* barre de commande */
+[data-theme=jarvis] .composer-row{border-color:rgba(var(--holo-rgb),.34);border-radius:12px;background:rgba(var(--field-rgb),.9);box-shadow:0 0 0 1px rgba(var(--holo-rgb),.05),0 0 32px rgba(var(--holo-rgb),.08),inset 0 1px 0 rgba(var(--hl-rgb),.06)}
+[data-theme=jarvis] .composer-row:focus-within{border-color:var(--holo);box-shadow:0 0 0 1px rgba(var(--holo-rgb),.45),0 0 38px rgba(var(--holo-rgb),.22)}
+[data-theme=jarvis] .send-btn,[data-theme=jarvis] .composer[data-mode=voice] .mic-btn:not([aria-pressed=true]){background:var(--holo);color:var(--on-accent);border-radius:10px;box-shadow:0 0 18px rgba(var(--holo-rgb),.45)}
+[data-theme=jarvis] .send-btn:disabled{background:var(--raised);color:var(--dim);box-shadow:none}
+[data-theme=jarvis] .mic-btn{border-radius:10px}
+[data-theme=jarvis] .mic-btn[aria-pressed=true]{background:var(--chrome);color:#1a0900;border-color:transparent;animation:micLiveJ 1.6s ease-in-out infinite}
+@keyframes micLiveJ{0%,100%{box-shadow:0 0 0 4px rgba(var(--hot-rgb),.2),0 0 22px rgba(var(--hot-rgb),.55)}50%{box-shadow:0 0 0 8px rgba(var(--hot-rgb),.08),0 0 32px rgba(var(--hot-rgb),.7)}}
+[data-theme=jarvis] .chip{border-color:rgba(var(--holo-rgb),.3);border-radius:8px;background:rgba(var(--holo-rgb),.04)}
+[data-theme=jarvis] .chip::before{background:var(--hot)}
+[data-theme=jarvis] .chip:hover{border-color:var(--holo);color:var(--paper);box-shadow:0 0 18px rgba(var(--holo-rgb),.2),inset 0 0 14px rgba(var(--holo-rgb),.08)}
+/* panneaux, cartes, fenêtres, modales */
+[data-theme=jarvis] .drawer,[data-theme=jarvis] .overview,[data-theme=jarvis] .modal,[data-theme=jarvis] .media{border-color:rgba(var(--holo-rgb),.4);border-radius:10px;box-shadow:0 0 0 1px rgba(var(--holo-rgb),.06),0 30px 80px rgba(0,6,16,.7),0 0 40px rgba(var(--holo-rgb),.1)}
+[data-theme=jarvis] .drawer>header,[data-theme=jarvis] .thread>header{border-bottom-color:rgba(var(--holo-rgb),.3);background:linear-gradient(90deg,rgba(var(--holo-rgb),.08),transparent 60%)}
+[data-theme=jarvis] .drawer h2,[data-theme=jarvis] .thread h2{font:600 .78rem var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--holo)}
+[data-theme=jarvis] .card,[data-theme=jarvis] .item,[data-theme=jarvis] .tile,[data-theme=jarvis] .rule,[data-theme=jarvis] .space-card{border-color:rgba(var(--holo-rgb),.2);border-radius:8px}
+[data-theme=jarvis] .tile:hover,[data-theme=jarvis] .space-card:hover{border-color:rgba(var(--holo-rgb),.55);box-shadow:0 0 18px rgba(var(--holo-rgb),.14)}
+[data-theme=jarvis] .msg.user{background:rgba(var(--holo-rgb),.1);border:1px solid rgba(var(--holo-rgb),.28);border-radius:10px 10px 2px 10px}
+[data-theme=jarvis] .toast{border-color:rgba(var(--holo-rgb),.5);box-shadow:0 0 28px rgba(var(--holo-rgb),.16)}
+[data-theme=jarvis] .btn.primary{box-shadow:0 0 18px rgba(var(--holo-rgb),.35)}
+[data-theme=jarvis] .hwin{border-color:rgba(var(--holo-rgb),.36);border-radius:8px;box-shadow:0 0 0 1px rgba(var(--holo-rgb),.06),0 24px 70px rgba(0,6,16,.7),0 0 30px rgba(var(--holo-rgb),.1)}
+[data-theme=jarvis] .hwin.focused{border-color:rgba(var(--holo-rgb),.7);box-shadow:0 0 0 1px rgba(var(--holo-rgb),.2),0 28px 80px rgba(0,6,16,.75),0 0 44px rgba(var(--holo-rgb),.22)}
+[data-theme=jarvis] .hwin-corner{display:block}
+[data-theme=jarvis] .hwin-bar{border-bottom-color:rgba(var(--holo-rgb),.28);background:linear-gradient(90deg,rgba(var(--holo-rgb),.14),transparent 65%)}
+[data-theme=jarvis] .hwin-bar h3{font:600 .68rem var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--holo)}
+[data-theme=jarvis] .hwin-in::after{content:"";position:absolute;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,var(--holo),transparent);animation:scan .46s ease-out forwards;pointer-events:none}
+@keyframes scan{from{top:0;opacity:1}to{top:100%;opacity:0}}
+[data-theme=jarvis] .wchip{font:500 .64rem var(--mono);letter-spacing:.08em;text-transform:uppercase;border-radius:6px;border-color:rgba(var(--holo-rgb),.3)}
+[data-theme=jarvis] .m3d-stage{background:radial-gradient(ellipse at 50% 60%,rgba(var(--holo-rgb),.12),transparent 65%)}
+/* démarrage et curseur SENSE */
+[data-theme=jarvis] .boot{background:radial-gradient(ellipse at center,#0b2640 0%,#030a14 70%)}
+[data-theme=jarvis] .boot-title{color:var(--holo);text-shadow:0 0 24px rgba(var(--holo-rgb),.5)}
+[data-theme=jarvis] .boot-bar i{background:linear-gradient(90deg,var(--hot),var(--holo));box-shadow:0 0 12px rgba(var(--holo-rgb),.6)}
+[data-theme=jarvis] .boot-lines .final{color:var(--hot)}
+[data-theme=jarvis] .ferro-mini{width:300px;height:240px}
+[data-theme=jarvis] .sc-core{box-shadow:0 0 14px rgba(var(--hot-rgb),.75)}
+[data-theme=jarvis] .sense-cursor[data-st=hold] .sc-core,[data-theme=jarvis] .sense-cursor[data-st=dwell] .sc-core{background:var(--hot);box-shadow:0 0 16px var(--hot)}
+[data-theme=jarvis] .sense-hover{outline-color:var(--hot)!important;box-shadow:0 0 20px rgba(var(--hot-rgb),.35)}
+[data-theme=jarvis] .sense-preview{border-color:rgba(var(--holo-rgb),.6);border-radius:6px}
+@media (prefers-reduced-motion:reduce){[data-theme=jarvis] .hwin-in::after,[data-theme=jarvis] .mic-btn[aria-pressed=true]{animation:none!important}}

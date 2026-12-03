@@ -401,3 +401,19 @@ test('SENSE : clic au survol (0,7 s) — déclenchement, tolérance, anti-répé
   assert.match(fn, /isGuarded\(el\)/); assert.match(fn, /isPad\(el\)/); assert.match(sense, /const DWELL = '[^']*'/);
   assert.equal(/select|input\[type=range\]|textarea|input:not/.test(sense.match(/const DWELL = '([^']*)'/)[1]), false, 'pas de survol sur les champs qui changent de valeur');
 });
+
+test('thème JARVIS : repli Canvas 2D dans tous les états, filaments bornés et plafonnés', async () => {
+  globalThis.Path2D ??= class { moveTo() {} quadraticCurveTo() {} closePath() {} };
+  const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : t[k] ?? (() => {})), set: () => true });
+  const { Waveform } = await import('./waveform.js'), w = new Waveform({ getContext: () => ctx, parentElement: { clientWidth: 900, clientHeight: 700 }, style: {}, width: 0, height: 0 });
+  w.setTheme('jarvis'); assert.equal(w.theme, 'jarvis'); w.setTheme('nimporte'); assert.equal(w.theme, 'dark', 'thème inconnu : sombre'); w.setTheme('jarvis');
+  for (const st of ['idle', 'listening', 'understanding', 'thinking', 'speaking', 'error', 'confirm']) { w.setState(st); w.setSource(o => o.fill(220)); for (let i = 0; i < 90; i++) { w.time += 0.016; w.step(0.016); } assert.doesNotThrow(() => w.draw(), `dessin JARVIS en état ${st}`); }
+  w.low = true; assert.doesNotThrow(() => w.draw());
+  // moteur d'hologramme : génération des filaments sans WebGL
+  const { HoloRenderer } = await import('./holo.js'), r = Object.create(HoloRenderer.prototype); Object.assign(r, { dyn: new Float32Array(7000 * 7), n: 0, off: new Float32Array(40), maxPt: 64 });
+  const o = { t: 1.2, seed: 0.3, act: 1, amp: 24, col: [0.3, 0.8, 1], size: 2, a: 0.8, w: 800, h: 600 };
+  const end = r.streak(400, 300, 100, 0.2, 2000, o); assert.ok(r.n > 60, 'un éclair est fait de dizaines de points'); assert.ok(end[0] > 800 && end[0] < 900, 'un éclair long s’arrête au bord de l’écran (' + Math.round(end[0]) + ')');
+  for (let i = 0; i < r.n * 7; i++) assert.ok(Number.isFinite(r.dyn[i]), 'valeurs finies'); for (let i = 0; i < r.n; i++) assert.ok(r.dyn[i * 7 + 2] <= 64 && r.dyn[i * 7 + 6] > 0, 'taille plafonnée, intensité positive');
+  r.n = 0; r.line(0, 0, 0, 0, { ...o, bead: 2, jit: 0 }); assert.equal(r.n, 0, 'ligne de longueur nulle : rien');
+  for (let i = 0; i < 80; i++) r.streak(400, 300, 100, i * 0.4, 1500, { ...o, seed: i * 0.1 }); assert.ok(r.n <= 7000, 'la passe dynamique est plafonnée (' + r.n + ')');
+});

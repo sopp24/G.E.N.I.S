@@ -22,6 +22,7 @@ await import('./app.js');
 await until(() => $$('#dock .dock-item').length === 9 && $$('#spaceTabs .tab').length >= 2, 'démarrage de l’interface');
 assert.equal(w.document.documentElement.dataset.theme, 'dark', 'thème sombre par défaut'); assert.equal($('#composer').dataset.mode, 'voice', 'champ vide : le micro est l’action principale');
 $('#prompt').value = 'Bonjour'; $('#prompt').dispatchEvent(new w.Event('input')); assert.equal($('#composer').dataset.mode, 'text', 'texte saisi : l’envoi devient l’action principale'); $('#prompt').value = ''; $('#prompt').dispatchEvent(new w.Event('input'));
+{ const { patchSettings: ps } = await import('./storage.js'), ui = await import('./ui.js'); ps({ theme: 'jarvis' }); ui.applyAppearance(); assert.equal(w.document.documentElement.dataset.theme, 'jarvis', 'thème JARVIS appliqué'); assert.equal(ui.themeOf({ theme: 'auto' }) === 'light' || ui.themeOf({ theme: 'auto' }) === 'dark', true); ps({ theme: 'dark' }); ui.applyAppearance(); assert.equal(w.document.documentElement.dataset.theme, 'dark', 'retour au thème sombre'); }
 assert.equal($('.brand').textContent, 'G.E.N.I.S'); assert.equal(w.document.title, 'G.E.N.I.S'); assert.ok($('.sopp-home-float'), 'le raccourci SOPP Agents est conservé');
 assert.equal($('#micChip').textContent, 'Micro coupé'); assert.match($('#stateLabel').textContent, /En veille/); assert.equal($('#app').dataset.mic, 'off');
 // 1. une commande locale de bout en bout : saisie → orchestrateur → exécuteur → minuteur réel → légende, fil et rail d'actions

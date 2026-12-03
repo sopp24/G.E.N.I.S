@@ -3,10 +3,10 @@
 import { h, icon, clamp, toast } from './util.js';
 import { validatePlot, compileExpr } from './model-spec.js';
 const DARK = ['#f4f6f7', '#9bd7ff', '#f2c46d', '#86dba6', '#f2766d', '#c9b8ff'], LIGHT = ['#15191d', '#2b6fa8', '#9a5b00', '#1c7a45', '#c03a32', '#6a4fb3'];
-const isLight = () => globalThis.document?.documentElement?.dataset?.theme === 'light';
+const themeNow = () => globalThis.document?.documentElement?.dataset?.theme, isLight = () => themeNow() === 'light', isJarvis = () => themeNow() === 'jarvis', JARVIS = ['#5fd8ff', '#ff9f43', '#eaf7ff', '#55e6b0', '#ff6b5e', '#b9a5ff'];
 /** Couleurs des courbes et encre des axes selon le thème (sombre par défaut). */
-const COLORS = new Proxy([], { get: (_, k) => (isLight() ? LIGHT : DARK)[k] });
-const ink = a => `rgba(${isLight() ? '22,28,36' : '223,229,232'},${a})`;
+const COLORS = new Proxy([], { get: (_, k) => (isJarvis() ? JARVIS : isLight() ? LIGHT : DARK)[k] });
+const ink = a => `rgba(${isLight() ? '22,28,36' : isJarvis() ? '150,215,255' : '223,229,232'},${a})`;
 const nice = span => { const p = Math.pow(10, Math.floor(Math.log10(span))), m = span / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
 const fmtN = (v, step = 0) => { if (step && Math.abs(v) < step * 1e-6) v = 0; return (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : +v.toFixed(4)).toString().replace('.', ','); };
 

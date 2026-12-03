@@ -21,7 +21,14 @@ C'est une application web installable (PWA) : ordinateur, téléphone, tablette.
 
 ### Direction artistique (v4.1) : une seule matière, le ferrofluide
 
-**Thèmes** (*Réglages › Apparence › Thème*) : **sombre par défaut**, avec un ferrofluide argent très clair ; **clair** en option (interface blanche, encre graphite, matière gris mercure, contrastes WCAG AA) ; **automatique** pour suivre l'appareil.
+**Thèmes** (*Réglages › Apparence › Thème*) : **Sombre** (par défaut, ferrofluide argent très clair) · **Clair** (interface blanche, matière gris mercure, contrastes WCAG AA) · **JARVIS** · **Automatique** (suit l'appareil).
+
+**Thème JARVIS** (v4.6) — la matière et l'interface sont pensées comme l'hologramme de J.A.R.V.I.S. dans Iron Man :
+- **La matière** devient un **hologramme de particules** (~9 000 points lumineux calculés sur le GPU) : une sphère dense orange/ambre dont certaines particules dessinent des parallèles et des méridiens (aspect circuit imprimé), sept **anneaux concentriques en arcs** qui tournent en sens inverse, un **cœur blanc**, de la poussière en spirale, une lueur chaude et des cercles fins.
+- **Des éclairs cyan et blancs** jaillissent de la sphère jusqu'aux bords de l'écran : discrets au repos, nombreux et longs quand G.E.N.I.S écoute ou parle (leur nombre suit le volume), avec des perles lumineuses qui les parcourent et un fin réseau de fils entre leurs extrémités. Ils s'effacent vers le bas pour ne pas gêner la lecture.
+- **Les états** : réflexion = les nœuds et leurs filaments forment le réseau neuronal (chaque action réellement en cours allume un nœud en orange) ; compréhension = la sphère se contracte et tourne vite ; confirmation = tout passe à l'or ; erreur = tout passe au rouge et les éclairs se déchirent.
+- **L'interface** : fond bleu nuit, traits cyan, orange pour la matière et les états actifs ; scène encadrée par des **angles HUD** sur une grille discrète ; états, télémétrie et navigation en capitales techniques ; fenêtres à coins avec balayage lumineux à l'ouverture ; boutons et saisie qui s'illuminent ; l'Atelier 3D passe en rendu **holographique** (cyan, additif) et le curseur SENSE devient une goutte orange. L'accent choisi dans les réglages est ignoré dans ce thème (cyan).
+- Sans WebGL2, la même chorégraphie est dessinée en Canvas 2D (anneaux, particules, filaments). Changer de thème s'applique immédiatement, sans recharger.
 
 Tout ce qui « vit » à l'écran est fait de la même matière : un **ferrofluide argenté** (presque blanc sur fond sombre, gris mercure sur fond clair), un métal liquide que le son et l'activité de G.E.N.I.S modèlent en temps réel (rendu WebGL2, `ferrofluid.js`).
 

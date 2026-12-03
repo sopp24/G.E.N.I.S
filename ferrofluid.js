@@ -97,6 +97,7 @@ export class FerroRenderer {
     const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS); if (!vs || !fs) return;
     const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr); if (gl.getProgramParameter(pr, gl.LINK_STATUS) !== true) return;
     this.p = pr; gl.useProgram(pr);
+    this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); // état d'attributs propre à ce rendu : le moteur d'hologramme (holo.js) partage le contexte
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     this.u = {}; for (const n of ['uRes', 'uScale', 'uC', 'uB', 'uDisp', 'uRot', 'uSpike', 'uSpikeK', 'uSpikePh', 'uSpikeIdle', 'uN', 'uNode', 'uE', 'uEdge', 'uEdgeP', 'uTime', 'uAlpha', 'uTint', 'uTintAmt', 'uLevel', 'uField', 'uRipple', 'uK', 'uBound', 'uErr', 'uLight']) this.u[n] = gl.getUniformLocation(pr, n);
@@ -123,7 +124,7 @@ export class FerroRenderer {
     this.tintAmt += ((target ? (st === 'listening' || st === 'idle' ? 0.45 : 0.8) : 0) - this.tintAmt) * k; if (target) this.tint = target;
     this.err += ((st === 'error' ? 1 : 0) - this.err) * k;
     const speaking = st === 'speaking' || st === 'listening';
-    gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(this.p);
+    gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(this.p); gl.bindVertexArray(this.vao);
     gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uScale, s); gl.uniform2f(u.uC, cx, cy); gl.uniform1f(u.uB, base); gl.uniform4fv(u.uDisp, this.disp); gl.uniform1f(u.uRot, w.rotNow || 0);
     gl.uniform1f(u.uSpike, speaking ? 1.6 : st === 'thinking' ? 0.5 : 0.9); gl.uniform1f(u.uSpikeK, w.compact ? 18 : 26); gl.uniform1f(u.uSpikePh, w.reduced ? 0 : w.time * 0.35); gl.uniform1f(u.uSpikeIdle, w.micOn || st !== 'idle' ? 0.025 : 0.012);
     gl.uniform1i(u.uN, nn); gl.uniform4fv(u.uNode, this.node); gl.uniform1i(u.uE, ne); gl.uniform4fv(u.uEdge, this.edge); gl.uniform4fv(u.uEdgeP, this.edgeP);

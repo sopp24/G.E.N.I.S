@@ -6,15 +6,17 @@
    confirmation → un anneau liquide fermé · erreur → elles se dispersent.
    Rendu : WebGL2 (ferrofluid.js, reflets métalliques et pics de Rosensweig) ; repli Canvas 2D si WebGL2 est indisponible. Qualité adaptative sur mobile. */
 import { FerroRenderer, TINT } from './ferrofluid.js';
+import { HoloRenderer } from './holo.js';
 
 const N = 112, TAU = Math.PI * 2, NN = 16, TILT = 0.36;
 const PROFILE = { idle: { gain: 0, k: 70, d: 9, breathe: 0.022, swirl: 0 }, listening: { gain: 1, k: 170, d: 12, breathe: 0.016, swirl: 0 }, understanding: { gain: 0.6, k: 200, d: 14, breathe: 0.01, swirl: 0 }, thinking: { gain: 0, k: 110, d: 10, breathe: 0.012, swirl: 1 }, speaking: { gain: 1.2, k: 150, d: 10.5, breathe: 0.016, swirl: 0 }, error: { gain: 0, k: 220, d: 8, breathe: 0, swirl: 0 }, confirm: { gain: 0, k: 90, d: 8, breathe: 0.03, swirl: 0 } };
 const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
+const themeOfDom = () => { const t = globalThis.document?.documentElement?.dataset?.theme; return t === 'light' || t === 'jarvis' ? t : 'dark'; };
 export class Waveform {
   /** `compact` : petite scène centrée (séquence de démarrage), sans zone réservée sous l'onde. */
   constructor(canvas, { compact = false } = {}) {
-    this.c = canvas; this.compact = compact; this.theme = globalThis.document?.documentElement?.dataset?.theme === 'light' ? 'light' : 'dark'; this.state = 'idle'; this.micOn = false; this.source = null; this.intensity = 1; this.reduced = false;
+    this.c = canvas; this.compact = compact; this.theme = themeOfDom(); this.state = 'idle'; this.micOn = false; this.source = null; this.intensity = 1; this.reduced = false;
     this.r = new Float32Array(N); this.v = new Float32Array(N); this.t = new Float32Array(N); this.spec = new Uint8Array(64);
     this.time = 0; this.rot = 0; this.rotNow = 0; this.enter = 0; this.level = 0; this.bass = 0; this.hi = 0; this.kick = 0; this.running = false; this.low = false; this.frames = 0; this.acc = 0; this.last = 0;
     this.dpr = 1; this.w = 0; this.h = 0; this.geo = null;
@@ -38,8 +40,8 @@ export class Waveform {
   setSource(fn) { this.source = fn; }
   setIntensity(v) { this.intensity = Math.max(0.3, Math.min(1.6, v)); }
   setReduced(v) { this.reduced = !!v; }
-  /** 'dark' (défaut) ou 'light' : la matière s'adapte au fond (effets en encre ou en lumière). */
-  setTheme(t) { this.theme = t === 'light' ? 'light' : 'dark'; }
+  /** 'dark' (défaut), 'light' ou 'jarvis' : la matière s'adapte au thème (métal sombre, mercure clair, hologramme de particules). */
+  setTheme(t) { this.theme = t === 'light' || t === 'jarvis' ? t : 'dark'; }
   pulse(a = 1) { this.kick = Math.max(this.kick, a); }
   /** Actions réellement en cours (événements « step » de l'exécuteur) : chacune allume un nœud du réseau ; terminée, son résultat revient au cœur. */
   setTask(id, status) {
@@ -158,8 +160,28 @@ export class Waveform {
     const g = this.geom(); this.fit(g);
     if (this.onGeom && (Math.abs(g.geo - (this.geo?.r || 0)) > 0.5 || Math.abs(g.cx - (this.geo?.cx || 0)) > 0.5 || Math.abs(g.cy - (this.geo?.cy || 0)) > 0.5)) { this.geo = { cx: g.cx, cy: g.cy, r: g.geo }; this.onGeom(this.geo); }
     const alpha = !this.micOn && this.state === 'idle' && !this.compact ? (this.theme === 'light' ? 0.55 : 0.74) : 1; // micro coupé : matière atténuée (reste distincte de l'écoute)
+    if (this.theme === 'jarvis') {
+      if (this.gl) { this.holo ||= HoloRenderer.create(this.gl.g, this.c) || false; if (this.holo) { this.holo.render(this, g, alpha); return; } } // si l'hologramme est refusé, retombe sur le rendu métallique
+      else { this.drawJarvis2d(g, alpha); return; }
+    }
     if (this.gl) { this.gl.render(this, g, alpha); return; }
     this.draw2d(g, alpha);
+  }
+  /** Repli Canvas 2D du thème JARVIS : lueur, anneaux en arcs, particules de la sphère, filaments et nœuds (sans WebGL). */
+  drawJarvis2d({ cx, cy, base }, alpha) {
+    const { x, w, h, dpr } = this, t = this.time, st = this.state, mot = this.reduced ? 0 : 1, lvl = Math.min(1, this.level * 1.6), err = st === 'error', warm = st === 'confirm';
+    const O = err ? '255,80,60' : warm ? '255,190,60' : '255,143,41', C = err ? '255,110,80' : warm ? '255,225,130' : '77,209,255', act = st === 'speaking' || st === 'listening' ? 0.4 + lvl : st === 'thinking' ? 0.6 : 0.15;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); x.globalAlpha = alpha; x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, base * 1.9); g.addColorStop(0, `rgba(${O},${0.3 + 0.15 * act})`); g.addColorStop(0.5, `rgba(${C},.07)`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const R = [0.46, 0.62, 0.78, 0.92, 1.08, 1.24], rot = this.rot * 4 + t * 0.2 * mot; x.lineWidth = 1.4;
+    R.forEach((r, i) => { x.strokeStyle = `rgba(${i % 2 ? C : O},${0.55 + 0.3 * act})`; x.setLineDash([base * r * 0.9, base * r * 0.5]); x.lineDashOffset = -rot * base * r * (i % 2 ? -1 : 1); x.beginPath(); x.arc(cx, cy, base * r * (1 + lvl * 0.04 * i), 0, TAU); x.stroke(); }); x.setLineDash([]);
+    const n = this.low ? 260 : 520, sp = t * (0.25 + act * 0.6) * mot;
+    for (let i = 0; i < n; i++) { const a = (Math.sin(i * 12.9898) * 43758.5453) % 1, b = (Math.sin(i * 78.233) * 12345.6789) % 1, z = 1 - 2 * Math.abs(a), th = TAU * Math.abs(b) + sp, sr = Math.sqrt(1 - z * z), px = sr * Math.cos(th), pz = sr * Math.sin(th), d = this.r[Math.floor((Math.atan2(z, px) / TAU + 1) % 1 * N) % N] || 0, rr = base * 0.97 * (1 + d * 0.5 * Math.abs(px)), dep = 0.35 + 0.65 * (pz + 1) / 2;
+      x.fillStyle = `rgba(${i % 11 === 0 ? C : O},${dep * 0.85})`; x.fillRect(cx + px * rr, cy + z * rr, 1.6 + dep, 1.6 + dep); }
+    const P = i => [cx + this.nx[i] * base, cy + this.ny[i] * base]; x.lineWidth = 1.2;
+    for (const [a, b, wd, ac = 0] of this.edges) { if ((a >= 0 && this.nr[a] * base < 0.5) || this.nr[b] * base < 0.5) continue; const A = a < 0 ? [cx, cy] : P(a), B = P(b); x.strokeStyle = `rgba(${ac > 0.3 ? O : C},${0.45 + ac * 0.4})`; x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke(); }
+    for (let i = 0; i < NN; i++) { const r = this.nr[i] * base; if (r < 0.5) continue; const [px, py] = P(i); x.fillStyle = `rgba(${this.nact[i] > 0.3 ? O : C},.9)`; x.beginPath(); x.arc(px, py, r + 1.5, 0, TAU); x.fill(); }
+    x.fillStyle = 'rgba(255,240,215,.95)'; x.beginPath(); x.arc(cx, cy, base * 0.07 * (1 + lvl * 0.6), 0, TAU); x.fill(); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   }
   /** Repli Canvas 2D : même chorégraphie, rendu simplifié (dégradé argenté, filaments en traits). */
   draw2d({ cx, cy, base }, alpha) {
