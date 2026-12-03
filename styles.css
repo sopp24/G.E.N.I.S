@@ -184,6 +184,14 @@ input[type=range]{width:160px;accent-color:var(--accent)}.acc{border-bottom:1px 
 .sense-cursor[data-st=open] .sc-halo{width:64px;height:64px;opacity:.7}.sense-cursor[data-st=paused] .sc-core{background:var(--amber);opacity:.6}
 .sense-cursor.fx-click .sc-halo{animation:scClick .35s ease-out}.sense-cursor.fx-ok .sc-halo{animation:scOk .45s ease-out}.sense-cursor.fx-no .sc-core{animation:scNo .3s}
 @keyframes scClick{from{width:20px;height:20px;opacity:1}to{width:90px;height:90px;opacity:0}}@keyframes scOk{from{width:20px;height:20px;opacity:1;box-shadow:0 0 0 2px var(--holo)}to{width:120px;height:120px;opacity:0}}@keyframes scNo{25%{translate:-80% -50%}75%{translate:-20% -50%}}
+
+/* SENSE : repères gauche/droite persistants, identifiables même en zoom à deux mains */
+.sense-cursor[data-hand=left]{--sense-hand:#43d9ff}
+.sense-cursor[data-hand=right]{--sense-hand:#ff9a45}
+.sense-cursor[data-hand=left] .sc-core,.sense-cursor[data-hand=right] .sc-core{background:var(--sense-hand);box-shadow:0 0 14px var(--sense-hand)}
+.sense-cursor[data-hand=left] .sc-halo,.sense-cursor[data-hand=right] .sc-halo{background:radial-gradient(circle,color-mix(in srgb,var(--sense-hand) 32%,transparent),transparent 72%)}
+.sense-cursor[data-hand=left] .sc-ring,.sense-cursor[data-hand=right] .sc-ring{background:conic-gradient(var(--sense-hand) calc(var(--p)*360deg),transparent 0)}
+.sense-cursor[data-hand=left] .sc-tip,.sense-cursor[data-hand=right] .sc-tip{color:var(--sense-hand)}
 .sense-hover{outline:2px solid rgba(var(--holo-rgb),.85)!important;outline-offset:3px;box-shadow:0 0 18px rgba(var(--holo-rgb),.25)}
 [data-sense=on] button:not(:disabled),[data-sense=on] a[href],[data-sense=on] summary{transition:box-shadow .2s}
 [data-sense=on] .dock-item,[data-sense=on] .chip,[data-sense=on] .btn{box-shadow:inset 0 0 0 1px rgba(var(--holo-rgb),.12)}
@@ -209,6 +217,26 @@ input[type=range]{width:160px;accent-color:var(--accent)}.acc{border-bottom:1px 
 .sense-swipe{position:fixed;top:0;bottom:0;width:120px;z-index:440;pointer-events:none;animation:swipeFx .5s ease-out forwards}
 .sense-swipe.left{right:0;background:linear-gradient(270deg,rgba(var(--holo-rgb),.35),transparent)}.sense-swipe.right{left:0;background:linear-gradient(90deg,rgba(var(--holo-rgb),.35),transparent)}
 @keyframes swipeFx{from{opacity:1}to{opacity:0}}
+
+/* ---------- SENSE : clavier holographique avec saisie QuickPath ---------- */
+.sense-keyboard{position:fixed;z-index:470;left:50%;bottom:calc(var(--dock-h,64px) + 10px);translate:-50% 0;width:min(760px,calc(100vw - 22px));padding:10px 12px 12px;border:1px solid rgba(var(--holo-rgb),.42);border-radius:16px;background:rgba(var(--panel-rgb),.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 16px 54px rgba(var(--shadow-rgb),.48),inset 0 1px 0 rgba(var(--hl-rgb),.1);display:flex;flex-direction:column;gap:7px;touch-action:manipulation}
+.sk-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 .62rem var(--mono);letter-spacing:.14em;color:var(--holo);text-transform:uppercase}
+.sk-caption{margin-left:auto;color:var(--dim);font:500 .58rem var(--mono);letter-spacing:.07em}
+.sk-close{flex:0 0 34px!important;max-width:34px!important;height:28px!important;color:var(--coral)!important}
+.sk-suggestions{min-height:28px;display:flex;align-items:center;justify-content:center;gap:8px;border-block:1px solid rgba(var(--holo-rgb),.14);padding:3px}
+.sk-hint{color:var(--dim);font:500 .55rem var(--mono);letter-spacing:.1em;text-align:center}
+.sk-suggestion{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;border:1px solid transparent;border-radius:7px;color:var(--paper);font:600 .7rem var(--font);background:rgba(var(--holo-rgb),.07)}
+.sk-suggestion:first-child{color:var(--holo);border-color:rgba(var(--holo-rgb),.3);background:rgba(var(--holo-rgb),.11)}
+.sk-rows{display:flex;flex-direction:column;gap:5px}
+.sk-row{display:flex;justify-content:center;gap:5px}
+.sk-key{flex:1;min-width:0;height:39px;border:1px solid rgba(var(--holo-rgb),.22);border-radius:8px;background:linear-gradient(180deg,rgba(var(--hl-rgb),.09),rgba(var(--panel-rgb),.88));color:var(--paper);font:600 .78rem var(--font);box-shadow:0 2px 0 rgba(var(--shadow-rgb),.35);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.sk-key:active,.sk-key.sense-hover{border-color:var(--holo);background:rgba(var(--holo-rgb),.2);color:var(--holo);box-shadow:0 0 14px rgba(var(--holo-rgb),.2)}
+.sk-key.sk-action{flex:1.35;color:var(--holo);background:rgba(var(--holo-rgb),.1);font:600 .68rem var(--mono)}
+.sk-key.sk-space{flex:5;color:var(--mist)}
+.sk-row-bottom .sk-action{max-width:68px}
+.sk-row-foot .sk-action{max-width:76px}
+.sk-symbols .sk-key{color:var(--hot)}
+@media(max-width:560px){.sense-keyboard{width:calc(100vw - 12px);bottom:calc(var(--dock-h,60px) + 6px);padding:7px 6px 8px;gap:5px;border-radius:12px}.sk-row{gap:3px}.sk-rows{gap:4px}.sk-key{height:36px;border-radius:6px;font-size:.7rem}.sk-key.sk-action{font-size:.58rem}.sk-suggestions{min-height:26px;gap:4px}.sk-suggestion{font-size:.62rem;padding:4px 3px}.sk-caption{font-size:.48rem}}
 .sense-consent .bul{margin:2px 0 4px}
 /* application installée (Windows/macOS/Linux) : barre de titre native intégrée */
 @media (display-mode: window-controls-overlay){
