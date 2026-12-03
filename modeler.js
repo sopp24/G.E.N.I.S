@@ -98,10 +98,12 @@ export async function mountModel(body, props = {}, api = {}) {
   let editor = null;
   const mk = (label, ic, fn, extra = {}) => h('button', { type: 'button', class: 'm3d-btn', title: label, 'aria-label': label, onclick: fn, ...extra }, icon(ic));
   const modeSel = h('select', { class: 'm3d-sel', 'aria-label': 'Mode de rendu', onchange: e => setMode(e.target.value) }, [['holo', isJarvis() ? 'Holographique' : 'Ferrofluide'], ['solid', 'Solide'], ['wire', 'Filaire']].map(([v, l]) => h('option', { value: v, selected: v === st.mode }, l)));
-  const explode = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Éclater le modèle', class: 'm3d-range', oninput: e => setExplode(+e.target.value) });
+  const explode = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Amplitude de l’éclatement', class: 'm3d-range', oninput: e => setExplode(+e.target.value) });
+  const explodeLabel = h('span', {}, 'Éclater');
+  const explodeBtn = h('button', { type: 'button', class: 'm3d-explode-btn', title: 'Afficher la vue éclatée', 'aria-label': 'Afficher la vue éclatée', 'aria-pressed': 'false', onclick: () => setExplode(st.explode > 0.001 ? 0 : 1) }, icon('layers'), explodeLabel);
   const autoBtn = mk('Rotation automatique', 'refresh', () => setAuto(!st.auto), { 'aria-pressed': String(st.auto) });
   const editBtn = mk('Éditer le modèle (déplacer, ajouter, supprimer, exporter)', 'edit', () => { const on = editor.toggle(); editBtn.setAttribute('aria-pressed', String(on)); }, { 'aria-pressed': 'false' });
-  const tools = h('div', { class: 'm3d-tools' }, modeSel, editBtn, h('label', { class: 'm3d-lab' }, h('span', {}, 'Éclater'), explode), autoBtn, mk('Recentrer la vue', 'search', () => frame(true)), mk('Capture PNG', 'download', () => capture()), mk('Ouvrir un fichier 3D (GLB, glTF, OBJ, STL)', 'folder', () => fileIn.click()), fileIn);
+  const tools = h('div', { class: 'm3d-tools' }, modeSel, editBtn, explodeBtn, h('label', { class: 'm3d-lab' }, h('span', {}, 'Amplitude'), explode), autoBtn, mk('Recentrer la vue', 'search', () => frame(true)), mk('Capture PNG', 'download', () => capture()), mk('Ouvrir un fichier 3D (GLB, glTF, OBJ, STL)', 'folder', () => fileIn.click()), fileIn);
   body.classList.add('m3d'); body.append(stage, tools, info, pick);
 
   let renderer;
@@ -142,7 +144,7 @@ export async function mountModel(body, props = {}, api = {}) {
       root.add(obj);
       if (obj.isMesh) makePart(obj, o); else st.parts.push({ mesh: obj, spec: o, base: obj.position.clone(), name: o.name, tris: 0, flat: true });
     }
-    st.explode = 0; explode.value = '0'; measure(); applyMode(); if (opts.keepView) { const bb = new T.Box3().setFromObject(root); if (!bb.isEmpty()) grid.position.y = bb.min.y - bb.getBoundingSphere(new T.Sphere()).radius * 0.02; } else frame(true, spec.camera); describe();
+    st.explode = 0; measure(); setExplode(0); applyMode(); if (opts.keepView) { const bb = new T.Box3().setFromObject(root); if (!bb.isEmpty()) grid.position.y = bb.min.y - bb.getBoundingSphere(new T.Sphere()).radius * 0.02; } else frame(true, spec.camera); describe();
   }
   function describe() {
     const box = new T.Box3().setFromObject(root), size = box.getSize(new T.Vector3()), tris = st.parts.reduce((s, p) => s + (p.tris || 0), 0);
@@ -183,7 +185,7 @@ export async function mountModel(body, props = {}, api = {}) {
   /* Éclatement : chaque pièce s'éloigne du centre du modèle (calculé en coordonnées monde, appliqué dans le repère de son parent). */
   function measure() { root.updateMatrixWorld(true); const box = new T.Box3().setFromObject(root); st.center = box.getCenter(new T.Vector3()); st.radius = box.getBoundingSphere(new T.Sphere()).radius || 1; for (const p of st.parts) { p.center0 = new T.Box3().setFromObject(p.mesh).getCenter(new T.Vector3()); } }
   function setExplode(k) {
-    st.explode = clamp(k, 0, 1); explode.value = String(st.explode); if (!st.center) measure();
+    st.explode = clamp(k, 0, 1); explode.value = String(st.explode); const opened = st.explode > 0.001; explodeBtn.setAttribute('aria-pressed', String(opened)); explodeLabel.textContent = opened ? 'Rassembler' : 'Éclater'; const action = opened ? 'Rassembler le modèle' : 'Afficher la vue éclatée'; explodeBtn.title = action; explodeBtn.setAttribute('aria-label', action); if (!st.center) measure();
     for (const p of st.parts) {
       if (p.spec?.orbit || !p.center0) continue;
       const dir = p.center0.clone().sub(st.center), dist = dir.length(); if (dist < 1e-6) dir.set(0, 1, 0);
@@ -313,7 +315,7 @@ export async function mountModel(body, props = {}, api = {}) {
       const meshes = []; obj.traverse(m => { if (m.isMesh) meshes.push(m); });
       for (const m of meshes.slice(0, 600)) { makePart(m, { name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`, fromFile: true, color: null, opacity: 1 }); }
       for (const p of st.parts) p.base = p.mesh.position.clone();
-      hist.clear(); st.explode = 0; explode.value = '0'; measure(); applyMode(); frame(true); describe(); api.setTitle?.(title); toast(`« ${title} » chargé localement.`, 'info'); return true;
+      hist.clear(); st.explode = 0; measure(); setExplode(0); applyMode(); frame(true); describe(); api.setTitle?.(title); toast(`« ${title} » chargé localement.`, 'info'); return true;
     } catch (e) { info.textContent = e.message || 'Fichier illisible.'; toast(e.message || 'Fichier 3D illisible.', 'error'); return false; }
   }
   async function loadPresetAsset(id) {
@@ -363,7 +365,8 @@ export async function mountModel(body, props = {}, api = {}) {
   const sense = {
     drag(dx, dy) { const off = camera.position.clone().sub(controls.target), sp = new T.Spherical().setFromVector3(off); sp.theta -= dx * 0.008; sp.phi = clamp(sp.phi - dy * 0.008, 0.05, Math.PI - 0.05); off.setFromSpherical(sp); camera.position.copy(controls.target).add(off); controls.update(); st.dirty = true; schedule(); },
     zoom(f) { const off = camera.position.clone().sub(controls.target), len = clamp(off.length() / f, controls.minDistance, controls.maxDistance); camera.position.copy(controls.target).add(off.setLength(len)); controls.update(); st.dirty = true; schedule(); },
-    click(x, y) { pickAt(x, y); }
+    click(x, y) { pickAt(x, y); },
+    explodeToggle() { if (st.parts.length < 2) return false; setExplode(st.explode > 0.001 ? 0 : 1); return true; }
   };
   return {
     sense,
