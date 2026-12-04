@@ -325,13 +325,13 @@ export async function mountModel(body, props = {}, api = {}) {
   }
   async function loadPresetAsset(id) {
     const path = presetFile(id); if (!path) return false;
-    const label = presetList().find(p => p.id === id)?.label || path.split('/').pop().replace(/\.glb$/i, '');
+    const label = presetList().find(p => p.id === id)?.label || path.split('/').pop().replace(/\.glb(?:\.gz)?$/i, '');
     try {
       const url = new URL(path.split('/').map(encodeURIComponent).join('/'), import.meta.url);
       const response = await fetch(url, { credentials: 'same-origin' });
       if (!response.ok) throw new Error(`Modèle « ${label} » introuvable dans les ressources 3D du dépôt (${response.status}).`);
       let blob = await response.blob();
-      if (/\\.gz$/i.test(path)) {
+      if (/\.gz$/i.test(path)) {
         if (typeof DecompressionStream !== 'function') throw new Error('Ce navigateur ne prend pas en charge le décompactage du modèle 3D.');
         blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
       }
