@@ -12,7 +12,7 @@ Dans le site, ces modèles apparaissent dans **Atelier > Modèles**. Le menu est
 | Armure Mark LXXXV | `Armure Mark LXXXV.glb` | `ironManMark85` |
 | Cerveau | `Cerveau.glb` | `brainHologram` |
 | Cœur | `Cœur.glb` | `heartHologram` |
-| E.D.I.T.H. holographique | `E.D.I.T.H. holographique.glb` | `edithHologram` |
+| E.D.I.T.H. holographique | `E.D.I.T.H.glb` | `edithHologram` |
 | Réacteur ARC | `Réacteur ARC.glb` | `arcReactor` |
 
 L’armure Mark LXXXV (Avengers: Endgame) est une reconstitution haute définition en **369 pièces indépendantes** et **129 k triangles**, réparties entre casque, torse, réacteur ARC, dos, bras, mains, bassin, jambes, pieds et éléments énergétiques. Les 180 pièces structurelles sont conservées et affinées par subdivision ; les pièces complémentaires ajoutent blindages profilés, lignes de panneaux, charnières, évents, visserie et renforts lumineux. Chaque pièce dispose d’un vecteur et d’une distance d’éclatement dédiés.
