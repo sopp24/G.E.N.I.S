@@ -30,6 +30,12 @@ export function mountWeb(body, props = {}, api = {}) {
   const noteBox = h('form', { class: 'web-note', hidden: true, onsubmit: e => { e.preventDefault(); const r = addFindings({ title: noteTitle.value, detail: noteText.value, severity: sev.value, source_url: st.url }); if (r.added.length) { toast('Constat ajouté au rapport.', 'info'); noteTitle.value = noteText.value = ''; toggleNote(false); openWindow({ kind: 'report' }).catch(() => {}); } else toast('Constat vide ou déjà présent.', 'warn'); } },
     noteTitle, noteText, h('div', { class: 'btn-row' }, sev, h('button', { type: 'submit', class: 'btn primary' }, 'Ajouter au rapport'), h('button', { type: 'button', class: 'btn ghost', onclick: () => toggleNote(false) }, 'Annuler')));
   const view = h('div', { class: 'web-view', dataset: { genisChromeActive: '1' } }); body.classList.add('web'); body.append(bar, hint, noteBox, view);
+  const activateChromeSurface = () => {
+    document.querySelectorAll('.web-view[data-genis-chrome-active="1"]').forEach(el => { delete el.dataset.genisChromeActive; });
+    view.dataset.genisChromeActive = '1';
+  };
+  activateChromeSurface();
+  body.addEventListener('pointerdown', activateChromeSurface, true);
   const onBridgeMessage = event => {
     if (event.source !== globalThis || event.origin !== here || event.data?.source !== 'GENIS_CHROME_BRIDGE') return;
     const data = event.data;
@@ -75,6 +81,7 @@ export function mountWeb(body, props = {}, api = {}) {
     const my = ++st.n;
     if (st.mode === 'page') {
       if (chromeState.connected) {
+        bridge('show');
         bridge('navigate', { url: st.url });
         view.querySelector('.web-msg')?.remove();
       } else {
@@ -83,6 +90,7 @@ export function mountWeb(body, props = {}, api = {}) {
       }
       return true;
     }
+    bridge('hide');
     hint.hidden = true; message('Lecture en cours…', `${v.host}`);
     try {
       const r = await readPage(v.url, { maxChars: 20000 }); if (my !== st.n) return true; st.title = r.title; api.setTitle?.((r.title || prettyUrl(v.url)).slice(0, 60));
@@ -102,6 +110,6 @@ export function mountWeb(body, props = {}, api = {}) {
   return {
     navigate: (u, o) => go(u, o), info: () => ({ url: st.url, mode: st.mode, title: st.title }),
     sense: { drag(dx, dy) { view.scrollTop -= dy; } },
-    destroy() { st.n++; bridge('stop'); globalThis.removeEventListener('message', onBridgeMessage); view.replaceChildren(); } // coupe la capture Chrome quand la fenêtre est fermée
+    destroy() { st.n++; bridge('stop'); body.removeEventListener('pointerdown', activateChromeSurface, true); globalThis.removeEventListener('message', onBridgeMessage); view.replaceChildren(); } // coupe la capture Chrome quand la fenêtre est fermée
   };
 }
