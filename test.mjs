@@ -410,7 +410,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.equal(outFrame.hands, 0, 'paume hors du cadre pointillé : aucune main acceptée');
   assert.equal(outFrame.detectedHands.length, 0, 'une main hors zone est absente de l’aperçu traité');
   // Une paume à l'intérieur ne suffit pas : si un doigt franchit la bordure, la main entière disparaît.
-  g = new GestureEngine({ width: 1000, height: 800 }); const partial = synthHand('open', 0.68, 0.45);
+  g = new GestureEngine({ width: 1000, height: 800 }); const partial = synthHand('open', 0.65, 0.45);
   partial[8].x = 0.9;
   const partialFrame = g.update([{ landmarks: partial, handedness: 'Right' }], 33, 1);
   assert.equal(partialFrame.hands, 0, 'un repère de la main à l’extérieur du cadre masque la main entière');
