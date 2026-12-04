@@ -17,7 +17,7 @@ Ce dossier contient les modèles chargés dans **Atelier > Modèles**. Le catalo
 
 ### Armure Mark LXXXV
 
-La ressource utilise le modèle source **Iron Man** de Grant Riley ([Sketchfab](https://sketchfab.com/3d-models/iron-man-69dde1ad49e94852984e3d83928efd65)). Le maillage source est conservé : **137 800 sommets et 142 622 triangles**, répartis en **109 panneaux** pour permettre un éclatement lisible. Les surfaces sont segmentées à partir des fragments topologiques du modèle ; aucun volume d’armure n’est redessiné.
+La ressource utilise directement le modèle source **Iron Man** de Grant Riley ([Sketchfab](https://sketchfab.com/3d-models/iron-man-69dde1ad49e94852984e3d83928efd65)). Le titre « Armure Mark LXXXV » est conservé dans le catalogue G.E.N.I.S. ; le titre original de la source est « Iron Man ». Les **trois groupes de maillage d’origine** sont conservés sans segmentation : **137 800 sommets et 142 622 triangles**, avec les transformations et l’orientation du modèle source. Le curseur d’éclatement sépare uniquement ces trois groupes réels ; aucune pièce artificielle n’est ajoutée.
 
 Le fichier est stocké en gzip (`.glb.gz`) pour réduire le poids du dépôt. Le chargeur le décompacte en mémoire avant de l’envoyer au lecteur glTF. **Licence source : CC BY-NC 4.0**. Cette ressource doit rester utilisée et redistribuée dans un cadre non commercial, avec attribution à Grant Riley.
 
