@@ -489,10 +489,10 @@ test('SENSE : zone de contrôle réduite, curseur réactif et anticipable', asyn
   assert.ok(DEFAULT_ZONE >= 0.82 && DEFAULT_ZONE <= 0.9, 'le cadre est légèrement agrandi sans couvrir toute la calibration');
   assert.ok(span(DEFAULT_ZONE) <= span(1) * 0.86, 'la zone reste plus compacte que toute la calibration');
   const senseUi = readFileSync('sense.js', 'utf8'), styles = readFileSync('styles.css', 'utf8');
-  assert.match(senseUi, /function attachPreviewDrag\\(handle\\)/, 'l’aperçu caméra possède une poignée de déplacement');
-  assert.match(senseUi, /handle\\.setPointerCapture\\?\\.\\(pointerId\\)/, 'le déplacement reste suivi même si le pointeur sort de la poignée');
-  assert.match(senseUi, /e\\.key === 'ArrowLeft'/, 'la position peut aussi être ajustée au clavier');
-  assert.match(styles, /\\.sense-preview-grip\\{[^}]*pointer-events:auto/, 'la poignée reste interactive sans bloquer le reste de l’aperçu');
+  assert.match(senseUi, /function attachPreviewDrag\(handle\)/, 'l’aperçu caméra possède une poignée de déplacement');
+  assert.match(senseUi, /handle\.setPointerCapture\?\.\(pointerId\)/, 'le déplacement reste suivi même si le pointeur sort de la poignée');
+  assert.match(senseUi, /e\.key === 'ArrowLeft'/, 'la position peut aussi être ajustée au clavier');
+  assert.match(styles, /\.sense-preview-grip\{[^}]*pointer-events:auto/, 'la poignée reste interactive sans bloquer le reste de l’aperçu');
   const g = new GestureEngine({ width: 1000, height: 800 }), r = g.zoneRect();
   assert.equal(Math.round(g.map({ x: 1 - r.x1, y: r.cy }).x), 1000, 'bord de la zone → bord droit de l’écran (image miroir)');
   assert.equal(Math.round(g.map({ x: 1 - r.x0, y: r.cy }).x), 0, 'bord opposé → bord gauche');
