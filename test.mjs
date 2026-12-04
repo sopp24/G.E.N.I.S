@@ -404,16 +404,21 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   for (let i = 0; i < 4; i++) { dualTime += 33; const r = dualFrame('pinch'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
   for (let i = 0; i < 30; i++) { dualTime += 33; const r = dualFrame('point'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
   assert.ok(dualControl.some(e => e.type === 'press') && dualControl.some(e => e.type === 'click') && dualControl.some(e => e.type === 'explode' && e.side === 'left'), 'la droite clique pendant que la gauche règle la vue éclatée');
-  // Le cadre pointillé est une limite de détection réelle, pas seulement un clamp de coordonnées.
+  // Le cadre pointillé est une limite de détection réelle fondée sur les cinq bouts des doigts.
   g = new GestureEngine({ width: 1000, height: 800 }); let outFrame;
   for (let i = 0; i < 5; i++) outFrame = g.update([{ landmarks: synthHand('point', 0.05, 0.45), handedness: 'Right' }], (i + 1) * 33, 1);
-  assert.equal(outFrame.hands, 0, 'paume hors du cadre pointillé : aucune main acceptée');
+  assert.equal(outFrame.hands, 0, 'les bouts des doigts hors du cadre : aucune main acceptée');
   assert.equal(outFrame.detectedHands.length, 0, 'une main hors zone est absente de l’aperçu traité');
-  // Une paume à l'intérieur ne suffit pas : si un doigt franchit la bordure, la main entière disparaît.
+  // Un poignet peut sortir du cadre : tant que les cinq bouts des doigts restent dedans, la main reste détectée.
   g = new GestureEngine({ width: 1000, height: 800 }); const partial = synthHand('open', 0.65, 0.45);
-  partial[8].x = 0.9;
+  partial[0].y = 0.76;
   const partialFrame = g.update([{ landmarks: partial, handedness: 'Right' }], 33, 1);
-  assert.equal(partialFrame.hands, 0, 'un repère de la main à l’extérieur du cadre masque la main entière');
+  assert.equal(partialFrame.hands, 1, 'poignet hors cadre : les doigts restent suivis');
+  // Dès qu’un seul bout de doigt franchit la bordure, les mouvements de cette main sont ignorés.
+  g = new GestureEngine({ width: 1000, height: 800 }); const fingerOut = synthHand('open', 0.65, 0.45);
+  fingerOut[16].y = 0.9;
+  const fingerOutFrame = g.update([{ landmarks: fingerOut, handedness: 'Right' }], 33, 1);
+  assert.equal(fingerOutFrame.hands, 0, 'un bout de doigt à l’extérieur du cadre masque immédiatement la main entière');
   // Si un appui droit quitte le cadre, il est annulé immédiatement et ne se transforme pas en clic.
   g = new GestureEngine({ width: 1000, height: 800 }); let ts = 0;
   for (let i = 0; i < 4; i++) { ts += 33; g.update([{ landmarks: synthHand('point', 0.5, 0.45), handedness: 'Right' }], ts, 1); }
@@ -481,7 +486,8 @@ test('SENSE : zone de contrôle réduite, curseur réactif et anticipable', asyn
   const { GestureEngine, synthHand, analyzeHand, DEFAULT_ZONE } = await import('./gestures.js');
   assert.ok(DEFAULT_ZONE >= 0.7 && DEFAULT_ZONE < 1, 'zone utile plus petite que la calibration');
   const span = zone => { const r = new GestureEngine({ width: 1000, height: 800, zone }).zoneRect(); return r.x1 - r.x0; };
-  assert.ok(span(DEFAULT_ZONE) <= span(1) * 0.8, 'un geste plus court suffit pour traverser l’écran');
+  assert.ok(DEFAULT_ZONE >= 0.82 && DEFAULT_ZONE <= 0.9, 'le cadre est légèrement agrandi sans couvrir toute la calibration');
+  assert.ok(span(DEFAULT_ZONE) <= span(1) * 0.86, 'la zone reste plus compacte que toute la calibration');
   const g = new GestureEngine({ width: 1000, height: 800 }), r = g.zoneRect();
   assert.equal(Math.round(g.map({ x: 1 - r.x1, y: r.cy }).x), 1000, 'bord de la zone → bord droit de l’écran (image miroir)');
   assert.equal(Math.round(g.map({ x: 1 - r.x0, y: r.cy }).x), 0, 'bord opposé → bord gauche');

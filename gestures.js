@@ -29,9 +29,8 @@ export function tuning({ smoothing = 5, pinch = 5, speed = 1 } = {}) {
   return { minCutoff: lerp(2.8, 0.5, s), beta: lerp(42, 9, s), pinchOn: lerp(0.2, 0.38, p), pinchOff: lerp(0.3, 0.5, p), speed: clamp(speed, 0.6, 2.2) };
 }
 export const DEFAULT_CALIBRATION = { x0: 0.14, y0: 0.1, x1: 0.86, y1: 0.74 };
-/** Part de la zone calibrée réellement utilisée pour couvrir l'écran : < 1 = petite zone au centre de l'image, un petit geste traverse l'écran
-    (et la main reste au centre de l'image, là où la détection est la plus fiable). */
-export const DEFAULT_ZONE = 0.78;
+/** Part de la zone calibrée réellement utilisée pour couvrir l'écran : < 1 garde une marge de précision tout en laissant les doigts bouger plus librement. */
+export const DEFAULT_ZONE = 0.84;
 
 /* ---------- Géométrie de la main ---------- */
 export function analyzeHand(lm, aspect = 4 / 3) {
@@ -50,7 +49,7 @@ export function analyzeHand(lm, aspect = 4 / 3) {
   const up = ['index', 'middle', 'ring', 'pinky'].filter(f => ext[f]).length;
   const pose = up === 4 ? 'open' : ext.index && !ext.middle && !ext.ring && !ext.pinky ? 'point' : up === 0 ? 'fist' : ext.index && ext.middle && !ext.ring && !ext.pinky ? 'two' : 'other';
   const palmCenter = [0, 5, 9, 13, 17].reduce((c, i) => ({ x: c.x + lm[i].x / 5, y: c.y + lm[i].y / 5 }), { x: 0, y: 0 });
-  const inFrame = [0, 4, 8, 12, 20].every(i => lm[i].x > 0.015 && lm[i].x < 0.985 && lm[i].y > 0.015 && lm[i].y < 0.985);
+  const inFrame = [4, 8, 12, 16, 20].every(i => lm[i].x > 0.015 && lm[i].x < 0.985 && lm[i].y > 0.015 && lm[i].y < 0.985);
   return { pose, ext, palm, pinchRatio: reach > 0.95 ? pinchRatio : 9, reach, tip: { x: lm[8].x, y: lm[8].y }, mid: { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }, wrist: { x: lm[0].x, y: lm[0].y }, palmCenter, inFrame };
 }
 
@@ -90,8 +89,17 @@ export class GestureEngine {
     const z = this.zoneRect(), x = this.opts.mirror ? 1 - point.x : point.x;
     return x >= z.x0 && x <= z.x1 && point.y >= z.y0 && point.y <= z.y1;
   }
-  /** Une main n'est suivie que si ses 21 repères restent dans le cadre pointillé. */
-  insideHandZone(hand) { return hand?.landmarks?.length === 21 && hand.landmarks.every(point => this.insideZone(point)); }
+  /** Le suivi dépend des cinq bouts des doigts, pas du poignet ni du reste de la main. */
+  insideHandZone(hand) {
+    const points = hand?.landmarks;
+    if (points?.length !== 21) return false;
+    return [4, 8, 12, 16, 20].every(i => {
+      const p = points[i];
+      return Number.isFinite(p?.x) && Number.isFinite(p?.y)
+        && p.x > 0.015 && p.x < 0.985 && p.y > 0.015 && p.y < 0.985
+        && this.insideZone(p);
+    });
+  }
   /** Deux positions visuelles indépendantes, une par main, sans changer le pointeur qui pilote les actions. */
   handCursorMap(hands, t) {
     const out = {}, used = new Set(), W = this.opts.width, H = this.opts.height;
@@ -120,7 +128,7 @@ export class GestureEngine {
     const candidates = raw.filter(h => h?.landmarks?.length === 21)
       .map(h => ({ ...h, a: analyzeHand(h.landmarks, aspect), side: /left/i.test(h.handedness || '') ? 'left' : /right/i.test(h.handedness || '') ? 'right' : '' }))
       .filter(h => h.a.palm > 0.035);
-    // Le centre de la paume (poignet + articulations) doit rester dans le cadre pointillé.
+    // Les cinq bouts des doigts doivent rester dans le cadre pointillé ; poignet et articulations peuvent en sortir.
     const hands = candidates.filter(h => this.insideHandZone(h));
     const outsideZone = candidates.length > 0 && hands.length === 0;
     if (!hands.length) {
