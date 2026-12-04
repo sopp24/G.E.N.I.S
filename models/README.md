@@ -9,13 +9,16 @@ Dans le site, ces modèles apparaissent dans **Atelier > Modèles**. Le menu est
 | Nom dans l'interface | Fichier dans ce dossier | Identifiant |
 |---|---|---|
 | ADN | `DNA (2).glb` | `dna` |
+| Armure Mark LXXXV | `Armure Mark LXXXV.glb` | `ironManMark85` |
 | Cerveau | `Cerveau.glb` | `brainHologram` |
 | Cœur | `Cœur.glb` | `heartHologram` |
 | Réacteur ARC | `Réacteur ARC.glb` | `arcReactor` |
 
+L’armure Mark LXXXV (Avengers: Endgame) est une reconstitution originale en **180 pièces indépendantes**, réparties entre casque, torse, réacteur ARC, dos, bras, mains, bassin, jambes, pieds et éléments énergétiques. Chaque pièce dispose d’un vecteur et d’une distance d’éclatement dédiés.
+
 Le Réacteur ARC est un assemblage de **90 pièces indépendantes** (châssis, blindages, verrous, bras, bobinages, ailettes et noyau lumineux). Dans la visionneuse 3D, le curseur **Éclater** sépare les composants et permet de les rassembler.
 
-Les quatre fichiers sont suivis par Git. Conservez leurs noms exacts et leurs chemins relatifs afin que le chargement fonctionne sur GitHub Pages, y compris sous le chemin du projet `/G.E.N.I.S/`.
+Les cinq fichiers sont suivis par Git. Conservez leurs noms exacts et leurs chemins relatifs afin que le chargement fonctionne sur GitHub Pages, y compris sous le chemin du projet `/G.E.N.I.S/`.
 
 ## Format et limites
 
