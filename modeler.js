@@ -344,7 +344,10 @@ export async function mountModel(body, props = {}, api = {}) {
       const presetVisual = ({
         brainHologram: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.88, holoEdgeOpacity: 0.22, explodeGroup: 'Cerveau', explodeStatic: true },
         heartHologram: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.88, holoEdgeOpacity: 0.22, explodeDistance: 0.22 },
-        dna: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.88, holoEdgeOpacity: 0.22, explodeGroup: 'ADN', explodeStatic: true }
+        dna: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.88, holoEdgeOpacity: 0.22, explodeGroup: 'ADN', explodeStatic: true },
+        ironManMark85: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.82, holoEdgeOpacity: 0.14 },
+        arcReactor: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.8, holoEdgeOpacity: 0.12 },
+        edithHologram: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.84, holoEdgeOpacity: 0.12 }
       })[presetId] || null;
       for (const m of meshes.slice(0, 600)) {
         const nodeName = `${m.name || ''} ${m.parent?.name || ''}`;
