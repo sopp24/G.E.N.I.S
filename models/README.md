@@ -15,6 +15,20 @@ Ce dossier contient les modèles chargés dans **Atelier > Modèles**. Le catalo
 
 ## Reproductions holographiques fondées sur les sources
 
+### Cerveau
+
+Le modèle Sketchfab **Cerveau** de oxterium ([source](https://sketchfab.com/3d-models/brain-hologram-09d686a1a1f745cba6b2385d0c831214) ; licence signalée dans le GLB : **Sketchfab Standard**) est chargé à partir du GLB d’origine. Ses **400 000 triangles**, ses six lots de maillage, ses normales et ses transformations sont conservés. Les lots restent regroupés comme un seul ensemble : le découpage technique de l’export ne crée pas de fausses pièces dans la vue éclatée.
+
+### Cœur
+
+Le modèle Sketchfab **Heart Hologram** de oxterium ([source](https://sketchfab.com/3d-models/heart-hologram-oxterium-83bb0df20ca04f1887f94e2f670507e9) ; licence signalée dans le GLB : **Sketchfab Standard**) est chargé à partir du GLB d’origine. Ses **120 000 triangles**, ses six lots de maillage et ses transformations sont conservés. Les trois lots de chaque sous-ensemble source Heart_1 et Heart_2 restent solidaires ; seule la séparation de ces deux groupes réels est utilisée pour la vue éclatée.
+
+### ADN
+
+Le modèle Sketchfab **DNA (2)** de oxterium ([source](https://sketchfab.com/3d-models/dna-hologram-c4a30768ac7044f182b4c4a36a7608ca) ; licence signalée dans le GLB : **Sketchfab Standard**) est chargé à partir du GLB d’origine. Ses **235 056 triangles**, ses quatre lots de maillage et ses transformations sont conservés. Les lots constituent un seul modèle et restent solidaires.
+
+Pour ces trois fichiers, les GLB sources ne sont pas réécrits. G.E.N.I.S. applique au chargement le shader holographique cyan, l’opacité et l’intensité des arêtes. Les groupes d’éclatement sont définis en mémoire selon la structure des nœuds d’origine. Aucune primitive, pièce ou texture artificielle n’est ajoutée.
+
 ### Armure Mark LXXXV
 
 La ressource utilise directement le modèle source **Iron Man** de Grant Riley ([Sketchfab](https://sketchfab.com/3d-models/iron-man-69dde1ad49e94852984e3d83928efd65)). Le titre « Armure Mark LXXXV » est conservé dans le catalogue G.E.N.I.S. ; le titre original de la source est « Iron Man ». Les **trois groupes de maillage d’origine** sont conservés sans segmentation : **137 800 sommets et 142 622 triangles**, avec les transformations et l’orientation du modèle source. Le curseur d’éclatement sépare uniquement ces trois groupes réels ; aucune pièce artificielle n’est ajoutée.

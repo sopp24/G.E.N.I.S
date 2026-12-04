@@ -148,8 +148,9 @@ export async function mountModel(body, props = {}, api = {}) {
   }
   function describe() {
     const box = new T.Box3().setFromObject(root), size = box.getSize(new T.Vector3()), tris = st.parts.reduce((s, p) => s + (p.tris || 0), 0);
-    info.textContent = `${st.parts.length} pièce${st.parts.length > 1 ? 's' : ''} · ${Math.round(tris).toLocaleString('fr-FR')} triangles · ${[size.x, size.y, size.z].map(v => v.toFixed(2)).join(' × ')}${st.scene?.units ? ' ' + st.scene.units : ''}${st.note ? ' · ' + st.note : ''}`;
-    api.setMeta?.(`${st.parts.length} pièce${st.parts.length > 1 ? 's' : ''}`);
+    const logical = new Set(st.parts.map((p, i) => p.spec?.explodeGroup ? 'group:' + p.spec.explodeGroup : 'part:' + i)).size;
+    info.textContent = `${logical} pièce${logical > 1 ? 's' : ''} · ${Math.round(tris).toLocaleString('fr-FR')} triangles · ${[size.x, size.y, size.z].map(v => v.toFixed(2)).join(' × ')}${st.scene?.units ? ' ' + st.scene.units : ''}${st.note ? ' · ' + st.note : ''}`;
+    api.setMeta?.(`${logical} pièce${logical > 1 ? 's' : ''}`);
   }
   function frame(reset, cam) {
     const box = new T.Box3().setFromObject(root); if (box.isEmpty()) return;
@@ -184,17 +185,39 @@ export async function mountModel(body, props = {}, api = {}) {
   const setMode = m => { if (['holo', 'solid', 'wire'].includes(m)) { st.mode = m; applyMode(); api.persist?.(); } };
   /* Éclatement guidé par l'assemblage : les GLB peuvent définir un axe et une course par pièce.
      Les scènes sans métadonnées conservent le comportement radial historique. */
-  function measure() { root.updateMatrixWorld(true); const box = new T.Box3().setFromObject(root); st.center = box.getCenter(new T.Vector3()); st.radius = box.getBoundingSphere(new T.Sphere()).radius || 1; for (const p of st.parts) { p.center0 = new T.Box3().setFromObject(p.mesh).getCenter(new T.Vector3()); } }
+  function measure() {
+    root.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(root);
+    st.center = box.getCenter(new T.Vector3());
+    st.radius = box.getBoundingSphere(new T.Sphere()).radius || 1;
+    const groups = new Map();
+    for (const p of st.parts) {
+      const partBox = new T.Box3().setFromObject(p.mesh);
+      p.center0 = partBox.getCenter(new T.Vector3());
+      const key = p.spec?.explodeGroup;
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, new T.Box3());
+      groups.get(key).union(partBox);
+    }
+    for (const p of st.parts) {
+      const group = p.spec?.explodeGroup;
+      p.groupCenter0 = group && groups.has(group) ? groups.get(group).getCenter(new T.Vector3()) : null;
+    }
+  }
   function setExplode(k) {
     st.explode = clamp(k, 0, 1); explode.value = String(st.explode); const opened = st.explode > 0.001; explodeBtn.setAttribute('aria-pressed', String(opened)); explodeLabel.textContent = opened ? 'Rassembler' : 'Éclater'; const action = opened ? 'Rassembler le modèle' : 'Afficher la vue éclatée'; explodeBtn.title = action; explodeBtn.setAttribute('aria-label', action); if (!st.center) measure();
     for (const p of st.parts) {
       if (p.spec?.orbit || !p.center0) continue;
+      if (p.spec?.explodeStatic) { p.mesh.position.copy(p.base); continue; }
       const inv = p.mesh.parent.matrixWorld.clone().invert();
-      const dir = Array.isArray(p.spec?.explodeVector) && p.spec.explodeVector.length === 3
-        ? new T.Vector3(...p.spec.explodeVector).transformDirection(root.matrixWorld)
-        : p.center0.clone().sub(st.center);
-      if (dir.length() < 1e-6) dir.set(0, 0, 1);
-      const amount = st.explode * st.radius * (Number.isFinite(p.spec?.explodeDistance) ? clamp(p.spec.explodeDistance, 0.05, 0.8) : 0.9 * (0.4 + Math.min(1.6, p.center0.distanceTo(st.center) / st.radius)));
+      const center = p.groupCenter0 || p.center0;
+      const guided = Array.isArray(p.spec?.explodeVector) && p.spec.explodeVector.length === 3;
+      const dir = guided ? new T.Vector3(...p.spec.explodeVector).transformDirection(root.matrixWorld) : center.clone().sub(st.center);
+      if (dir.length() < 1e-6) {
+        if (guided || p.spec?.explodeGroup) { p.mesh.position.copy(p.base); continue; }
+        dir.set(0, 0, 1);
+      }
+      const amount = st.explode * st.radius * (Number.isFinite(p.spec?.explodeDistance) ? clamp(p.spec.explodeDistance, 0.05, 0.8) : 0.9 * (0.4 + Math.min(1.6, center.distanceTo(st.center) / st.radius)));
       const local = dir.normalize().multiplyScalar(amount).applyMatrix4(inv).sub(new T.Vector3().applyMatrix4(inv));
       p.mesh.position.copy(p.base).add(local);
     }
@@ -298,7 +321,7 @@ export async function mountModel(body, props = {}, api = {}) {
   });
 
   /* ---------- Fichiers locaux ---------- */
-  async function loadFile(file, displayTitle = file?.name) {
+  async function loadFile(file, displayTitle = file?.name, presetId = null) {
     if (!file) return false;
     if (file.size > MAX_FILE) { toast(`Fichier trop volumineux (max ${MAX_FILE / 1048576} Mo).`, 'warn'); return false; }
     const ext = (file.name.split('.').pop() || '').toLowerCase(), title = String(displayTitle || file.name).slice(0, 80); info.textContent = `Lecture de « ${title} »…`;
@@ -318,7 +341,29 @@ export async function mountModel(body, props = {}, api = {}) {
       const box = new T.Box3().setFromObject(obj), size = box.getSize(new T.Vector3()).length() || 1, k = 6 / size; obj.scale.multiplyScalar(k); obj.position.sub(box.getCenter(new T.Vector3()).multiplyScalar(k));
       root.add(obj); obj.updateMatrixWorld(true);
       const meshes = []; obj.traverse(m => { if (m.isMesh) meshes.push(m); });
-      for (const m of meshes.slice(0, 600)) { makePart(m, { name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`, fromFile: true, color: null, opacity: Number.isFinite(m.userData?.holoOpacity) ? m.userData.holoOpacity : 1, holoColor: m.userData?.holoColor, holoMode: m.userData?.holoMode, holoEdgeOpacity: m.userData?.holoEdgeOpacity, explodeVector: m.userData?.explodeVector, explodeDistance: m.userData?.explodeDistance }); }
+      const presetVisual = ({
+        brainHologram: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.88, holoEdgeOpacity: 0.22, explodeGroup: 'Cerveau', explodeStatic: true },
+        heartHologram: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.88, holoEdgeOpacity: 0.22, explodeDistance: 0.22 },
+        dna: { holoMode: 'hologram', holoColor: '#5fd8ff', holoOpacity: 0.88, holoEdgeOpacity: 0.22, explodeGroup: 'ADN', explodeStatic: true }
+      })[presetId] || null;
+      for (const m of meshes.slice(0, 600)) {
+        const nodeName = `${m.name || ''} ${m.parent?.name || ''}`;
+        const heartGroup = nodeName.includes('Heart_1') ? 'Heart_1' : nodeName.includes('Heart_2') ? 'Heart_2' : 'Heart';
+        const visual = presetId === 'heartHologram' ? { ...presetVisual, explodeGroup: heartGroup } : (presetVisual || {});
+        makePart(m, {
+          name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`,
+          fromFile: true,
+          color: null,
+          opacity: Number.isFinite(m.userData?.holoOpacity) ? m.userData.holoOpacity : (visual.holoOpacity ?? 1),
+          holoColor: m.userData?.holoColor ?? visual.holoColor,
+          holoMode: m.userData?.holoMode ?? visual.holoMode,
+          holoEdgeOpacity: m.userData?.holoEdgeOpacity ?? visual.holoEdgeOpacity,
+          explodeVector: m.userData?.explodeVector,
+          explodeDistance: m.userData?.explodeDistance ?? visual.explodeDistance,
+          explodeGroup: m.userData?.explodeGroup ?? visual.explodeGroup,
+          explodeStatic: m.userData?.explodeStatic ?? visual.explodeStatic
+        });
+      }
       for (const p of st.parts) p.base = p.mesh.position.clone();
       hist.clear(); st.explode = 0; measure(); setExplode(0); applyTheme(); frame(true); describe(); api.setTitle?.(title); toast(`« ${title} » chargé localement.`, 'info'); return true;
     } catch (e) { info.textContent = e.message || 'Fichier illisible.'; toast(e.message || 'Fichier 3D illisible.', 'error'); return false; }
@@ -336,7 +381,7 @@ export async function mountModel(body, props = {}, api = {}) {
         blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
       }
       if (blob.size > MAX_FILE) throw new Error(`Le modèle « ${label} » dépasse la taille maximale autorisée.`);
-      return await loadFile(new File([blob], `${label}.glb`, { type: 'model/gltf-binary' }), label);
+      return await loadFile(new File([blob], `${label}.glb`, { type: 'model/gltf-binary' }), label, id);
     } catch (e) { info.textContent = e.message || 'Chargement du modèle impossible.'; toast(e.message || 'Chargement du modèle impossible.', 'error'); return false; }
   }
   fileIn.addEventListener('change', () => { const f = fileIn.files?.[0]; fileIn.value = ''; loadFile(f); });
