@@ -13,13 +13,21 @@ import { senseTarget, senseMove, senseSize, listWindows, focusWindow, arrange } 
 import { live } from './hud.js';
 
 export const GUARD_MS = 1500;
-const S = { gen: 0, detects: 0, delegate: '', tuned: false, state: 'off', stream: null, video: null, lm: null, engine: null, raf: 0, vfc: 0, lastTs: 0, cursor: null, secondaryCursor: null, disp: null, dispHands: {}, handCursors: null, press: null, menu: null, preview: null, previewCv: null, hover: null, magnet: null, aimCursor: null, keyboard: null, frame: 0, detectMs: 0, hands: 0, calib: null, overlay: null, startedAt: 0, hintZoom: false, cb: {} };
+const S = { gen: 0, detects: 0, delegate: '', tuned: false, state: 'off', stream: null, video: null, lm: null, engine: null, raf: 0, vfc: 0, lastTs: 0, cursor: null, secondaryCursor: null, disp: null, dispHands: {}, handCursors: null, press: null, menu: null, preview: null, previewCv: null, previewPosition: null, hover: null, magnet: null, aimCursor: null, keyboard: null, frame: 0, detectMs: 0, hands: 0, calib: null, overlay: null, startedAt: 0, hintZoom: false, cb: {} };
 const base = () => new URL('./', location.href).href;
 let lastState = 'off';
 const emit = () => { live.sense = S.state; bus.emit('sense', { state: S.state, hands: S.hands }); if (S.state !== lastState) { lastState = S.state; bus.emit('sense:state', S.state); } };
 export const senseState = () => S.state;
 export const senseActive = () => S.state !== 'off' && S.state !== 'error';
-export function initSense(callbacks = {}) { S.cb = callbacks; addEventListener('resize', () => S.engine?.setViewport(innerWidth, innerHeight)); document.addEventListener('visibilitychange', onVisibility); addEventListener('pagehide', () => stopCamera()); }
+export function initSense(callbacks = {}) {
+  S.cb = callbacks;
+  addEventListener('resize', () => {
+    S.engine?.setViewport(innerWidth, innerHeight);
+    if (S.preview && S.previewPosition) placePreview(S.previewPosition.left, S.previewPosition.top);
+  });
+  document.addEventListener('visibilitychange', onVisibility);
+  addEventListener('pagehide', () => stopCamera());
+}
 
 /* ---------- Compatibilité : expliquer précisément, ne jamais simuler ---------- */
 export function senseSupport() {
@@ -632,11 +640,70 @@ function resume() { if (S.state !== 'paused') return; S.state = 'tracking'; emit
 export const pauseSense = () => (S.state === 'paused' ? resume() : pause());
 
 /* ---------- Aperçu caméra (local) avec squelette de la main ---------- */
+function placePreview(left, top) {
+  if (!S.preview) return;
+  const rect = S.preview.getBoundingClientRect(), margin = 6;
+  const maxLeft = Math.max(margin, innerWidth - rect.width - margin);
+  const maxTop = Math.max(margin, innerHeight - rect.height - margin);
+  const position = { left: clamp(left, margin, maxLeft), top: clamp(top, margin, maxTop) };
+  S.preview.style.left = `${position.left}px`;
+  S.preview.style.top = `${position.top}px`;
+  S.preview.style.right = 'auto';
+  S.preview.style.bottom = 'auto';
+  S.previewPosition = position;
+}
+function attachPreviewDrag(handle) {
+  handle.addEventListener('pointerdown', e => {
+    if ((e.button !== 0 && e.pointerType !== 'touch') || !S.preview) return;
+    e.preventDefault(); e.stopPropagation();
+    const rect = S.preview.getBoundingClientRect(), pointerId = e.pointerId;
+    const start = { x: e.clientX, y: e.clientY, left: rect.left, top: rect.top };
+    S.preview.classList.add('is-moving');
+    handle.setPointerCapture?.(pointerId);
+    const move = ev => {
+      if (ev.pointerId !== pointerId) return;
+      placePreview(start.left + ev.clientX - start.x, start.top + ev.clientY - start.y);
+    };
+    const end = ev => {
+      if (ev.pointerId !== pointerId) return;
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      S.preview?.classList.remove('is-moving');
+      if (handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  });
+  handle.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 30 : 10;
+    const delta = e.key === 'ArrowLeft' ? [-step, 0]
+      : e.key === 'ArrowRight' ? [step, 0]
+      : e.key === 'ArrowUp' ? [0, -step]
+      : e.key === 'ArrowDown' ? [0, step] : null;
+    if (!delta || !S.preview) return;
+    e.preventDefault();
+    const rect = S.preview.getBoundingClientRect();
+    placePreview(rect.left + delta[0], rect.top + delta[1]);
+  });
+}
 function showPreview(on) {
-  if (!on) { S.preview?.remove(); S.preview = null; return; }
-  if (S.preview || !S.video) return; S.previewCv = h('canvas', { width: 160, height: 120 });
-  S.preview = h('figure', { class: 'sense-preview', 'aria-label': 'Aperçu local de la caméra' }, S.video, S.previewCv, h('figcaption', {}, h('i'), 'Caméra active · local'));
+  if (!on) { S.preview?.remove(); S.preview = null; S.previewCv = null; return; }
+  if (S.preview || !S.video) return;
+  S.previewCv = h('canvas', { width: 160, height: 120 });
+  const grip = h('button', {
+    type: 'button', class: 'sense-preview-grip',
+    'aria-label': 'Déplacer la fenêtre de caméra',
+    title: 'Glisser pour déplacer · flèches pour ajuster',
+    'aria-keyshortcuts': 'ArrowLeft ArrowRight ArrowUp ArrowDown'
+  }, '⠿');
+  S.preview = h('figure', { class: 'sense-preview', 'aria-label': 'Aperçu local de la caméra' },
+    S.video, S.previewCv,
+    h('figcaption', {}, grip, h('i'), h('span', {}, 'Caméra active · local')));
   document.body.append(S.preview);
+  attachPreviewDrag(grip);
+  if (S.previewPosition) placePreview(S.previewPosition.left, S.previewPosition.top);
 }
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 function drawPreview(hands) {
