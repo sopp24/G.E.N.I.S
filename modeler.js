@@ -182,14 +182,19 @@ export async function mountModel(body, props = {}, api = {}) {
   }
   const offTheme = bus.on('theme', () => applyTheme());
   const setMode = m => { if (['holo', 'solid', 'wire'].includes(m)) { st.mode = m; applyMode(); api.persist?.(); } };
-  /* Éclatement : chaque pièce s'éloigne du centre du modèle (calculé en coordonnées monde, appliqué dans le repère de son parent). */
+  /* Éclatement guidé par l'assemblage : les GLB peuvent définir un axe et une course par pièce.
+     Les scènes sans métadonnées conservent le comportement radial historique. */
   function measure() { root.updateMatrixWorld(true); const box = new T.Box3().setFromObject(root); st.center = box.getCenter(new T.Vector3()); st.radius = box.getBoundingSphere(new T.Sphere()).radius || 1; for (const p of st.parts) { p.center0 = new T.Box3().setFromObject(p.mesh).getCenter(new T.Vector3()); } }
   function setExplode(k) {
     st.explode = clamp(k, 0, 1); explode.value = String(st.explode); const opened = st.explode > 0.001; explodeBtn.setAttribute('aria-pressed', String(opened)); explodeLabel.textContent = opened ? 'Rassembler' : 'Éclater'; const action = opened ? 'Rassembler le modèle' : 'Afficher la vue éclatée'; explodeBtn.title = action; explodeBtn.setAttribute('aria-label', action); if (!st.center) measure();
     for (const p of st.parts) {
       if (p.spec?.orbit || !p.center0) continue;
-      const dir = p.center0.clone().sub(st.center), dist = dir.length(); if (dist < 1e-6) dir.set(0, 1, 0);
-      const amount = st.explode * st.radius * 0.9 * (0.4 + Math.min(1.6, dist / st.radius)), inv = p.mesh.parent.matrixWorld.clone().invert();
+      const inv = p.mesh.parent.matrixWorld.clone().invert();
+      const dir = Array.isArray(p.spec?.explodeVector) && p.spec.explodeVector.length === 3
+        ? new T.Vector3(...p.spec.explodeVector).transformDirection(root.matrixWorld)
+        : p.center0.clone().sub(st.center);
+      if (dir.length() < 1e-6) dir.set(0, 0, 1);
+      const amount = st.explode * st.radius * (Number.isFinite(p.spec?.explodeDistance) ? clamp(p.spec.explodeDistance, 0.05, 0.8) : 0.9 * (0.4 + Math.min(1.6, p.center0.distanceTo(st.center) / st.radius)));
       const local = dir.normalize().multiplyScalar(amount).applyMatrix4(inv).sub(new T.Vector3().applyMatrix4(inv));
       p.mesh.position.copy(p.base).add(local);
     }
@@ -313,7 +318,7 @@ export async function mountModel(body, props = {}, api = {}) {
       const box = new T.Box3().setFromObject(obj), size = box.getSize(new T.Vector3()).length() || 1, k = 6 / size; obj.scale.multiplyScalar(k); obj.position.sub(box.getCenter(new T.Vector3()).multiplyScalar(k));
       root.add(obj); obj.updateMatrixWorld(true);
       const meshes = []; obj.traverse(m => { if (m.isMesh) meshes.push(m); });
-      for (const m of meshes.slice(0, 600)) { makePart(m, { name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`, fromFile: true, color: null, opacity: 1 }); }
+      for (const m of meshes.slice(0, 600)) { makePart(m, { name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`, fromFile: true, color: null, opacity: 1, explodeVector: m.userData?.explodeVector, explodeDistance: m.userData?.explodeDistance }); }
       for (const p of st.parts) p.base = p.mesh.position.clone();
       hist.clear(); st.explode = 0; measure(); setExplode(0); applyMode(); frame(true); describe(); api.setTitle?.(title); toast(`« ${title} » chargé localement.`, 'info'); return true;
     } catch (e) { info.textContent = e.message || 'Fichier illisible.'; toast(e.message || 'Fichier 3D illisible.', 'error'); return false; }

@@ -311,6 +311,11 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
     assert.ok(triangles > 0 && triangles <= 3_000_000, file + ' : nombre de triangles invalide (' + triangles + ')');
     if (id === 'arcReactor') {
       assert.ok(gltf.nodes?.length >= 80 && gltf.meshes?.length >= 80, 'Réacteur ARC composé de pièces séparées');
+      const arcParts = gltf.nodes.filter(n => n.mesh != null), arcGroups = gltf.nodes.filter(n => n.extras?.assemblyGroup);
+      assert.equal(arcGroups.length, 9, 'le réacteur est organisé en neuf sous-ensembles fonctionnels');
+      assert.equal(gltf.scenes[0].nodes.length, 9, 'la scène expose les sous-ensembles, pas une liste plate de pièces');
+      assert.ok(arcParts.every(n => Array.isArray(n.extras?.explodeVector) && n.extras.explodeVector.length === 3 && Number.isFinite(n.extras.explodeDistance)), 'chaque pièce porte son axe et sa course d’éclatement');
+      assert.ok(arcParts.some(n => n.extras?.assemblyRole === 'axial-layer') && arcParts.some(n => n.extras?.assemblyRole === 'radial-module'), 'l’éclatement distingue les couches axiales des modules radiaux');
       const centers = gltf.meshes.map(mesh => { const a = gltf.accessors[mesh.primitives[0].attributes.POSITION]; return (a.min[2] + a.max[2]) / 2; });
       assert.ok(Math.max(...centers) - Math.min(...centers) > 1.8, 'les couches du Réacteur ARC sont séparées sur l’axe de montage');
       const binStart = 20 + bin.readUInt32LE(12) + 8;
@@ -348,7 +353,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.match(senseSource, /const pointer = !\['move', 'size'\]\.includes\(p\.wt\?\.kind\)/, 'les fenêtres déplacées par SENSE ne reçoivent pas de second pointeur');
   assert.match(senseSource, /el\.closest\('\.m3d-stage canvas, \.plot-cv'\)/, 'les canvases 3D et graphiques conservent leur gestion de gestes');
   assert.match(senseSource, /case 'twoHold'[\s\S]*?explodeToggle/, 'le geste V pilote la vue éclatée du modèle ciblé');
-  const modelerSource = readFileSync('modeler.js', 'utf8'); assert.match(modelerSource, /m3d-explode-btn/); assert.match(modelerSource, /explodeToggle\(\)/);
+  const modelerSource = readFileSync('modeler.js', 'utf8'); assert.match(modelerSource, /m3d-explode-btn/); assert.match(modelerSource, /explodeToggle\(\)/); assert.match(modelerSource, /explodeVector/); assert.match(modelerSource, /explodeDistance/); assert.match(modelerSource, /transformDirection\(root\.matrixWorld\)/, 'les axes d’éclatement GLB sont appliqués dans le repère monde');
   assert.match(senseSource, /case 'click': \{[\\s\\S]*?releaseMousePress\(p, e\.x, e\.y\)/, 'l’appui se termine à l’ouverture des doigts');
   assert.equal(swipeSuggestions('bonjor', 'fr')[0]?.word, 'bonjour', 'correction glissée locale : bonjor → bonjour');
   assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');
