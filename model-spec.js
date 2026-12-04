@@ -154,7 +154,8 @@ export const PRESETS = {
   ironManMark85: { label: 'Armure Mark LXXXV', words: ['mark 85', 'mark lxxxv', 'armure iron man', 'armure mark 85', 'iron man endgame', 'armure iron man endgame'], file: 'models/Armure Mark LXXXV.glb' },
   brainHologram: { label: 'Cerveau', words: ['cerveau', 'brain'], file: 'models/Cerveau.glb' },
   heartHologram: { label: 'Cœur', words: ['coeur', 'heart'], file: 'models/Cœur.glb' },
-  arcReactor: { label: 'Réacteur ARC', words: ['reacteur arc', 'arc reactor'], file: 'models/Réacteur ARC.glb' }
+  arcReactor: { label: 'Réacteur ARC', words: ['reacteur arc', 'arc reactor'], file: 'models/Réacteur ARC.glb' },
+  edithHologram: { label: 'E.D.I.T.H. holographique', words: ['edith', 'lunettes edith', 'edith holographique', 'lunettes holographiques edith'], file: 'models/E.D.I.T.H. holographique.glb' }
 };
 /** Retrouve un préréglage à partir d'un mot (« molécule d'eau », « ADN », « système solaire »…). */
 export function findPreset(words) {
