@@ -1,34 +1,50 @@
-# Ressources 3D de G.E.N.I.S
+# Ressources 3D de G.E.N.I.S.
 
-Ce dossier est le **répertoire technique des fichiers GLB** servis par GitHub Pages. Il ne représente pas l'arborescence de navigation de l'application.
-
-Dans le site, ces modèles apparaissent dans **Atelier > Modèles**. Le menu est construit à partir du catalogue `PRESETS` de `model-spec.js`, puis `modeler.js` charge le fichier indiqué par `presetFile()` lorsque l'utilisateur ouvre une entrée.
+Ce dossier contient les modèles chargés dans **Atelier > Modèles**. Le catalogue est défini dans `model-spec.js`; `modeler.js` charge chaque ressource à la demande depuis GitHub Pages.
 
 ## Fichiers du catalogue
 
-| Nom dans l'interface | Fichier dans ce dossier | Identifiant |
+| Nom dans l’interface | Fichier | Identifiant |
 |---|---|---|
 | ADN | `DNA (2).glb` | `dna` |
-| Armure Mark LXXXV | `Armure Mark LXXXV.glb` | `ironManMark85` |
+| Armure Mark LXXXV | `Armure Mark LXXXV.glb.gz` | `ironManMark85` |
 | Cerveau | `Cerveau.glb` | `brainHologram` |
 | Cœur | `Cœur.glb` | `heartHologram` |
 | E.D.I.T.H. holographique | `E.D.I.T.H.glb` | `edithHologram` |
 | Réacteur ARC | `Réacteur ARC.glb` | `arcReactor` |
 
-L’armure Mark LXXXV (Avengers: Endgame) est une reconstitution haute définition en **369 pièces indépendantes** et **129 k triangles**, réparties entre casque, torse, réacteur ARC, dos, bras, mains, bassin, jambes, pieds et éléments énergétiques. Les 180 pièces structurelles sont conservées et affinées par subdivision ; les pièces complémentaires ajoutent blindages profilés, lignes de panneaux, charnières, évents, visserie et renforts lumineux. Chaque pièce dispose d’un vecteur et d’une distance d’éclatement dédiés.
+## Reproductions holographiques fondées sur les sources
 
-Le Réacteur ARC est un assemblage de **90 pièces indépendantes** (châssis, blindages, verrous, bras, bobinages, ailettes et noyau lumineux). Dans la visionneuse 3D, le curseur **Éclater** sépare les composants et permet de les rassembler.
+### Armure Mark LXXXV
 
-E.D.I.T.H. est une paire de lunettes reconstruite en **17 composants indépendants** : verres HUD translucides, montures, pont nasal, plaquettes et branches. Les matériaux cyan semi-transparents et leur émission lumineuse créent un rendu holographique cohérent avec l'univers G.E.N.I.S. Chaque sous-ensemble possède un axe et une course d'éclatement propres pour révéler la construction sans perdre la lisibilité de l'objet assemblé. Le GLB est autonome et volontairement léger.
+La ressource utilise le modèle source **Iron Man** de Grant Riley ([Sketchfab](https://sketchfab.com/3d-models/iron-man-69dde1ad49e94852984e3d83928efd65)). Le maillage source est conservé : **137 800 sommets et 142 622 triangles**, répartis en **109 panneaux** pour permettre un éclatement lisible. Les surfaces sont segmentées à partir des fragments topologiques du modèle ; aucun volume d’armure n’est redessiné.
 
-Les six fichiers sont suivis par Git. Conservez leurs noms exacts et leurs chemins relatifs afin que le chargement fonctionne sur GitHub Pages, y compris sous le chemin du projet `/G.E.N.I.S/`.
+Le fichier est stocké en gzip (`.glb.gz`) pour réduire le poids du dépôt. Le chargeur le décompacte en mémoire avant de l’envoyer au lecteur glTF. **Licence source : CC BY-NC 4.0**. Cette ressource doit rester utilisée et redistribuée dans un cadre non commercial, avec attribution à Grant Riley.
+
+### Réacteur ARC
+
+La ressource dérive directement du modèle haute définition **Arc Reactor - Tony Stark - HIGH POLY** de Atmo ([Sketchfab](https://sketchfab.com/3d-models/arc-reactor-tony-stark-high-poly-7c57e1f6b3034194a1e3c8abb3a49df2)). Elle conserve les **121 430 sommets et 123 694 triangles** de la source, avec **150 composants** répartis en 15 groupes issus des sous-ensembles d’origine. Les vecteurs d’éclatement sont définis par composant.
+
+**Licence source : CC BY 4.0**. Attribution : Atmo.
+
+### E.D.I.T.H.
+
+La ressource reprend le modèle original **E.D.I.T.H. Glasses | Iron-Man | Tony Stark** de 9A Films / Nihar Arora ([Sketchfab](https://sketchfab.com/3d-models/edith-glasses-iron-man-tony-stark-ed9fb5457c3c4b6e9577cdd11677c352)). Les quatre maillages réels de la source sont conservés : **13 220 sommets et 9 888 triangles**. Les axes et courses d’éclatement sont ajoutés aux quatre sous-ensembles, sans reconstruire les lunettes en primitives.
+
+**Licence source : CC BY 4.0**. Attribution : 9A Films / Nihar Arora.
+
+## Rendu holographique et données
+
+Les trois ressources ci-dessus utilisent le shader holographique cyan G.E.N.I.S. (`#5fd8ff`) même lorsque le thème global n’est pas JARVIS. La transparence et l’intensité des arêtes sont réglées par composant ; la vue éclatée utilise les métadonnées `explodeVector` et `explodeDistance`.
+
+Les positions, normales et indices des maillages ainsi que le nombre de triangles des sources sont conservés. Les images de texture, coordonnées UV et tangentes PBR ne sont pas incluses dans ces fichiers holographiques : le shader cyan remplace la surface texturée. Les facteurs de matériau et les noms de matériaux sont conservés. La vue holographique est donc la représentation de référence ; la vue « Solide » n’affiche pas les textures PBR originales.
 
 ## Format et limites
 
-- GLB 2.0 autonome : les buffers et images sont intégrés au fichier.
-- Chargement à la demande depuis la même origine que G.E.N.I.S ; les fichiers ne sont pas préchargés au démarrage.
-- Taille maximale par fichier : 60 Mio.
+- GLB 2.0 autonome après décompactage ; aucune ressource externe n’est chargée.
+- Chargement à la demande depuis la même origine que G.E.N.I.S.
+- Taille maximale décompactée : 60 Mio.
 - Nombre maximal de triangles par modèle : 3 millions.
-- Les ressources externes glTF non intégrées sont refusées.
+- Les fichiers `.glb.gz` sont décompressés dans le navigateur avant le chargement glTF.
 
-Ces GLB sont des ressources 3D, pas des bibliothèques JavaScript ni des dépendances npm. Ils ne sont pas inclus dans `vendor-manifest.json` et ne sont pas régénérés par `npm run vendor`. La Mark LXXXV du dépôt est une reconstruction procédurale originale : le maillage tiers de référence n’est pas intégré ni redistribué. Le modèle E.D.I.T.H. est une reconstruction stylisée et optimisée à partir de la référence Sketchfab « E.D.I.T.H. Glasses | Iron-Man | Tony Stark » de 9A Films / Nihar Arora, publiée sous CC BY 4.0 : https://sketchfab.com/3d-models/edith-glasses-iron-man-tony-stark-ed9fb5457c3c4b6e9577cdd11677c352. Le modèle de référence original n’est pas redistribué. Référence visuelle consultée : Grant Riley, « Iron Man Mark 85 », Sketchfab, licence CC BY — https://sketchfab.com/3d-models/iron-man-mark-85-d5c4d34922e74cb4a0750d69b1ba7205. Le crédit est conservé dans les métadonnées GLB. La provenance et les droits propres à chaque ressource doivent être vérifiés indépendamment.
+Les ressources 3D ne sont pas des bibliothèques JavaScript ni des dépendances npm. Elles ne sont pas incluses dans `vendor-manifest.json` et ne sont pas régénérées par `npm run vendor`. Respectez la licence propre à chaque ressource et conservez les attributions lors de toute redistribution.

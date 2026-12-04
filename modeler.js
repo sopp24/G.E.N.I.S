@@ -31,12 +31,12 @@ export function glbJson(buf) {
 }
 
 /* Matière ferrofluide : métal liquide (reflet d'un studio, bande sombre à l'horizon, liseré), un lent courant parcourt la surface. */
-function holoMaterial(color, opacity) {
+function holoMaterial(color, opacity, forceHologram = false) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uOpacity: { value: opacity }, uHi: { value: 0 }, uJ: { value: isJarvis() ? 1 : 0 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uOpacity: { value: opacity }, uHi: { value: 0 }, uJ: { value: (isJarvis() || forceHologram) ? 1 : 0 } },
     vertexShader: 'varying vec3 vN;varying vec3 vV;varying float vY;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);vY=(modelMatrix*vec4(position,1.)).y;gl_Position=projectionMatrix*mv;}',
     fragmentShader: 'uniform vec3 uColor;uniform float uTime;uniform float uOpacity;uniform float uHi;uniform float uJ;varying vec3 vN;varying vec3 vV;varying float vY;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 v=normalize(vV);if(uJ>.5){float fj=pow(1.-abs(dot(n,v)),2.2);float sj=.86+.14*sin(vY*38.-uTime*3.5);float aj=(.17+.9*fj)*sj*uOpacity;gl_FragColor=vec4(uColor*(.5+.9*fj)+uHi*.35,clamp(aj+uHi*.25,0.,1.));return;}vec3 r=reflect(-v,n);float sky=.44+.36*clamp(r.y*.9+.25,0.,1.);float key=smoothstep(.8,.97,dot(r,normalize(vec3(-.45,.62,.64))));float strip=smoothstep(.92,.99,dot(r,normalize(vec3(.82,.05,.57))));float hor=smoothstep(-.5,.25,r.z);float f=pow(1.-abs(dot(n,v)),3.);float flow=.05*sin(vY*12.-uTime*1.4+n.x*3.);float val=mix(.07,sky,hor)+key*1.2+strip*.5+f*.3+flow;vec3 tint=uColor/max(max(uColor.r,uColor.g),max(uColor.b,.001));vec3 c=vec3(val)*mix(vec3(1.),tint,.45)+uHi*.22;gl_FragColor=vec4(c,clamp(uOpacity+f*.25,0.,1.));}',
-    transparent: true, depthWrite: !isJarvis() && opacity >= 0.99, blending: isJarvis() ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide
+    transparent: true, depthWrite: !(isJarvis() || forceHologram) && opacity >= 0.99, blending: (isJarvis() || forceHologram) ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide
   });
 }
 function gearGeometry(r, teeth, thick) {
@@ -122,11 +122,11 @@ export async function mountModel(body, props = {}, api = {}) {
   function clear() { for (const c of [...root.children]) { root.remove(c); disposeObj(c); } st.parts = []; st.picked = null; pick.hidden = true; }
   /* Chaque pièce garde son matériau d'origine, son matériau holographique et ses arêtes : changer de mode ne recalcule rien. */
   function makePart(mesh, spec = {}) {
-    const color = spec.color && spec.color !== DEFAULT_COLOR ? spec.color : null, orig = mesh.material, opacity = spec.opacity ?? 1;
+    const color = spec.color && spec.color !== DEFAULT_COLOR ? spec.color : null, holoColor = spec.holoColor || color || (mesh.geometry.attributes.color ? '#ffffff' : holoDefault()), forceHologram = spec.holoMode === 'hologram', edgeOpacity = Number.isFinite(spec.holoEdgeOpacity) ? clamp(spec.holoEdgeOpacity, 0, 1) : 0.5, orig = mesh.material, opacity = spec.opacity ?? 1;
     const solid = orig && !Array.isArray(orig) && !spec.fromFile ? new T.MeshStandardMaterial({ color: color || DEFAULT_COLOR, metalness: 0.25, roughness: 0.45, transparent: opacity < 1, opacity, side: spec.shape === 'plane' || spec.shape === 'ring' ? T.DoubleSide : T.FrontSide, emissive: spec.emissive ? new T.Color(color || holoDefault()) : new T.Color(0), emissiveIntensity: spec.emissive ? 0.7 : 0, vertexColors: !!mesh.geometry.attributes.color, wireframe: !!spec.wireframe }) : orig;
-    const holo = holoMaterial(color || (mesh.geometry.attributes.color ? '#ffffff' : holoDefault()), Math.min(1, opacity * 1.1));
+    const holo = holoMaterial(holoColor, Math.min(1, opacity * 1.1), forceHologram);
     let edges = null; const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
-    if (tris < 150000 && spec.shape !== 'surface') { edges = new T.LineSegments(new T.EdgesGeometry(mesh.geometry, 28), new T.LineBasicMaterial({ color: color || holoDefault(), transparent: true, opacity: 0.5, depthWrite: false })); mesh.add(edges); }
+    if (tris < 150000 && spec.shape !== 'surface') { edges = new T.LineSegments(new T.EdgesGeometry(mesh.geometry, 28), new T.LineBasicMaterial({ color: holoColor, transparent: true, opacity: edgeOpacity, depthWrite: false })); mesh.add(edges); }
     const p = { mesh, solid, holo, edges, spec, base: mesh.position.clone(), name: spec.name || mesh.name || 'pièce', tris };
     mesh.userData.part = p; st.parts.push(p); return p;
   }
@@ -165,18 +165,18 @@ export async function mountModel(body, props = {}, api = {}) {
     for (const p of st.parts) {
       if (p.flat) continue; const m = p.mesh;
       m.material = st.mode === 'holo' ? p.holo : p.solid; m.visible = true;
-      if (st.mode === 'wire') { m.material = p.holo; p.holo.uniforms.uOpacity.value = 0.12; p.holo.depthWrite = false; } else { p.holo.uniforms.uOpacity.value = Math.min(1, (p.spec.opacity ?? 1) * 1.1); p.holo.depthWrite = !isJarvis() && p.holo.uniforms.uOpacity.value >= 0.99; }
-      if (p.edges) { p.edges.visible = st.mode !== 'solid' || st.parts.length < 60; p.edges.material.opacity = st.mode === 'wire' ? 0.95 : st.mode === 'holo' ? 0.45 : 0.12; }
+      if (st.mode === 'wire') { m.material = p.holo; p.holo.uniforms.uOpacity.value = 0.12; p.holo.depthWrite = false; } else { p.holo.uniforms.uOpacity.value = Math.min(1, (p.spec.opacity ?? 1) * 1.1); const hologram = isJarvis() || p.spec?.holoMode === 'hologram'; p.holo.depthWrite = !hologram && p.holo.uniforms.uOpacity.value >= 0.99; }
+      if (p.edges) { p.edges.visible = st.mode !== 'solid' || st.parts.length < 60; p.edges.material.opacity = st.mode === 'wire' ? 0.95 : st.mode === 'holo' ? (Number.isFinite(p.spec?.holoEdgeOpacity) ? clamp(p.spec.holoEdgeOpacity, 0, 1) : 0.45) : 0.12; }
     }
     modeSel.value = st.mode; st.dirty = true;
   }
   /* Changement de thème en direct : matériau hologramme (additif) ou métal, couleur par défaut, grille, libellé du mode. */
   function applyTheme() {
-    const j = isJarvis(); modeSel.options[0].textContent = j ? 'Holographique' : 'Ferrofluide';
+    const j = isJarvis(), hasForcedHologram = st.parts.some(p => p.spec?.holoMode === 'hologram'); modeSel.options[0].textContent = (j || hasForcedHologram) ? 'Holographique' : 'Ferrofluide';
     grid.material.color.set(j ? '#7fe6ff' : '#ffffff'); grid.material.opacity = j ? 0.3 : 0.22;
     for (const p of st.parts) {
-      p.holo.uniforms.uJ.value = j ? 1 : 0; p.holo.blending = j ? T.AdditiveBlending : T.NormalBlending; p.holo.needsUpdate = true;
-      if (!p.spec.color || p.spec.color === DEFAULT_COLOR) { if (!p.mesh.geometry.attributes.color) p.holo.uniforms.uColor.value.set(holoDefault()); p.edges?.material.color.set(holoDefault()); }
+      const hologram = j || p.spec?.holoMode === 'hologram'; p.holo.uniforms.uJ.value = hologram ? 1 : 0; p.holo.blending = hologram ? T.AdditiveBlending : T.NormalBlending; p.holo.depthWrite = !hologram && p.holo.uniforms.uOpacity.value >= 0.99; p.holo.needsUpdate = true;
+      if (!p.spec?.holoColor && (!p.spec.color || p.spec.color === DEFAULT_COLOR)) { if (!p.mesh.geometry.attributes.color) p.holo.uniforms.uColor.value.set(holoDefault()); p.edges?.material.color.set(holoDefault()); }
     }
     applyMode();
   }
@@ -318,9 +318,9 @@ export async function mountModel(body, props = {}, api = {}) {
       const box = new T.Box3().setFromObject(obj), size = box.getSize(new T.Vector3()).length() || 1, k = 6 / size; obj.scale.multiplyScalar(k); obj.position.sub(box.getCenter(new T.Vector3()).multiplyScalar(k));
       root.add(obj); obj.updateMatrixWorld(true);
       const meshes = []; obj.traverse(m => { if (m.isMesh) meshes.push(m); });
-      for (const m of meshes.slice(0, 600)) { makePart(m, { name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`, fromFile: true, color: null, opacity: 1, explodeVector: m.userData?.explodeVector, explodeDistance: m.userData?.explodeDistance }); }
+      for (const m of meshes.slice(0, 600)) { makePart(m, { name: m.name || m.parent?.name || `pièce ${st.parts.length + 1}`, fromFile: true, color: null, opacity: Number.isFinite(m.userData?.holoOpacity) ? m.userData.holoOpacity : 1, holoColor: m.userData?.holoColor, holoMode: m.userData?.holoMode, holoEdgeOpacity: m.userData?.holoEdgeOpacity, explodeVector: m.userData?.explodeVector, explodeDistance: m.userData?.explodeDistance }); }
       for (const p of st.parts) p.base = p.mesh.position.clone();
-      hist.clear(); st.explode = 0; measure(); setExplode(0); applyMode(); frame(true); describe(); api.setTitle?.(title); toast(`« ${title} » chargé localement.`, 'info'); return true;
+      hist.clear(); st.explode = 0; measure(); setExplode(0); applyTheme(); frame(true); describe(); api.setTitle?.(title); toast(`« ${title} » chargé localement.`, 'info'); return true;
     } catch (e) { info.textContent = e.message || 'Fichier illisible.'; toast(e.message || 'Fichier 3D illisible.', 'error'); return false; }
   }
   async function loadPresetAsset(id) {
@@ -330,7 +330,11 @@ export async function mountModel(body, props = {}, api = {}) {
       const url = new URL(path.split('/').map(encodeURIComponent).join('/'), import.meta.url);
       const response = await fetch(url, { credentials: 'same-origin' });
       if (!response.ok) throw new Error(`Modèle « ${label} » introuvable dans les ressources 3D du dépôt (${response.status}).`);
-      const blob = await response.blob();
+      let blob = await response.blob();
+      if (/\\.gz$/i.test(path)) {
+        if (typeof DecompressionStream !== 'function') throw new Error('Ce navigateur ne prend pas en charge le décompactage du modèle 3D.');
+        blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+      }
       if (blob.size > MAX_FILE) throw new Error(`Le modèle « ${label} » dépasse la taille maximale autorisée.`);
       return await loadFile(new File([blob], `${label}.glb`, { type: 'model/gltf-binary' }), label);
     } catch (e) { info.textContent = e.message || 'Chargement du modèle impossible.'; toast(e.message || 'Chargement du modèle impossible.', 'error'); return false; }
