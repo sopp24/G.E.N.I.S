@@ -15,11 +15,11 @@ export function mountWeb(body, props = {}, api = {}) {
   const bridge = (action, payload = {}) => { if (here) globalThis.postMessage({ source: 'GENIS_WEBVIEW', action, payload }, here); };
   const reloadBtn = mk('Actualiser l’onglet Chrome intégré', 'refresh', () => st.url && (chromeState.connected ? bridge('reload') : (st.mode === 'reader' ? go(st.url, { mode: 'reader' }) : openInChrome())));
   const backBtn = mk('Page précédente dans Chrome', 'chevron-left', () => bridge('back'));
-  const forwardBtn = mk('Page suivante dans Chrome', 'chevron-right', () => bridge('forward'));
+  const forwardBtn = mk('Page suivante dans Chrome', 'chevron', () => bridge('forward'));
   const modeBtn = mk('Mode lecture (texte seul)', 'doc', () => st.url && go(st.url, { mode: st.mode === 'reader' ? 'page' : 'reader', activate: st.mode === 'reader' }), { 'aria-pressed': 'false' });
   const tabBtn = mk('Ouvrir la page dans un onglet Chrome séparé', 'external', () => openInChrome());
-  const connectBtn = mk('Afficher un onglet Chrome réel dans GENIS', 'monitor-play', () => showConnectGuide());
-  const focusBtn = mk('Basculer vers l’onglet source dans Chrome', 'app-window', () => bridge('focus'), { disabled: true });
+  const connectBtn = mk('Afficher un onglet Chrome réel dans GENIS', 'link', () => showConnectGuide());
+  const focusBtn = mk('Basculer vers l’onglet source dans Chrome', 'window', () => bridge('focus'), { disabled: true });
   const noteBtn = mk('Ajouter un constat sur cette page', 'pin', () => toggleNote(), { 'aria-pressed': 'false' });
   const go1 = h('button', { type: 'submit', class: 'm3d-btn', title: 'Ouvrir ou naviguer dans l’onglet intégré', 'aria-label': 'Ouvrir' }, icon('send'));
   const bar = h('form', { class: 'web-bar', onsubmit: e => { e.preventDefault(); go(addr.value, { activate: true }); } }, backBtn, forwardBtn, reloadBtn, addr, go1, modeBtn, noteBtn, connectBtn, focusBtn, tabBtn);
@@ -62,7 +62,7 @@ export function mountWeb(body, props = {}, api = {}) {
   function chromeReady() {
     hint.hidden = hideHint;
     message('Page web prête', 'Pour l’afficher directement dans GENIS, installe l’extension Chrome Bridge, puis ouvre l’onglet voulu et clique sur son icône d’extension.', h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn primary', onclick: showConnectGuide }, icon('monitor-play'), ' Connecter un onglet Chrome'),
+      h('button', { type: 'button', class: 'btn primary', onclick: showConnectGuide }, icon('link'), ' Connecter un onglet Chrome'),
       h('button', { type: 'button', class: 'btn', onclick: () => openInChrome() }, icon('external'), ' Ouvrir dans Chrome')));
   }
   function showConnectGuide() {
@@ -106,7 +106,7 @@ export function mountWeb(body, props = {}, api = {}) {
       return false;
     }
   }
-  if (props.url) go(props.url, { mode: props.reader ? 'reader' : undefined }); else { message('Page web', 'Entre une adresse pour préparer la navigation, ou connecte un onglet Chrome réel pour afficher le site directement dans GENIS.', h('button', { type: 'button', class: 'btn primary', onclick: showConnectGuide }, icon('monitor-play'), ' Connecter un onglet Chrome')); addr.focus(); }
+  if (props.url) go(props.url, { mode: props.reader ? 'reader' : undefined }); else { message('Page web', 'Entre une adresse pour préparer la navigation, ou connecte un onglet Chrome réel pour afficher le site directement dans GENIS.', h('button', { type: 'button', class: 'btn primary', onclick: showConnectGuide }, icon('link'), ' Connecter un onglet Chrome')); addr.focus(); }
   return {
     navigate: (u, o) => go(u, o), info: () => ({ url: st.url, mode: st.mode, title: st.title }),
     sense: { drag(dx, dy) { view.scrollTop -= dy; } },
