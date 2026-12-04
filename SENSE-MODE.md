@@ -77,18 +77,18 @@ Le flux est également arrêté lorsque la page est quittée. Si l'onglet passe 
 
 ## 4. Commandes gestuelles
 
-Les gestes sont reconnus à partir de la main détectée. Pour éviter les déclenchements involontaires, le moteur confirme le pincement sur plusieurs images, applique un filtrage du curseur et impose un court délai entre deux clics.
+Les gestes sont reconnus uniquement lorsque le centre de la paume reste dans le cadre pointillé. Une main dont la paume sort de cette zone cesse immédiatement de piloter SENSE ; un appui en cours est annulé, jamais converti en clic. La **main droite** reste toujours le pointeur principal (clic, glisser, survol, menu et navigation), même lorsque la gauche est visible. La **main gauche ne clique jamais** : elle conserve les commandes secondaires comme le zoom à deux mains, le zoom pousser-tirer expérimental et le rapprochement des pièces. Pour éviter les déclenchements involontaires, le moteur confirme le pincement sur plusieurs images, applique un filtrage du curseur et impose un court délai entre deux clics.
 
 | Commande | Geste | Action |
 |---|---|---|
 | **Pointer** | Levez l'index et repliez les autres doigts. | Le curseur suit le bout de l'index. Visez un bouton, un onglet, un lien ou un autre élément interactif. |
-| **Cliquer** | Touchez le pouce et l'index, puis séparez-les sans déplacer sensiblement la main. | Déclenche un clic sur l'élément visé. La position du clic est mémorisée juste avant le pincement pour limiter les dérapages. |
+| **Cliquer** | Avec la **main droite**, touchez le pouce et l'index, puis séparez-les sans déplacer sensiblement la main. | Déclenche un clic sur l'élément visé. La main gauche ne déclenche jamais de clic. La position du clic est mémorisée juste avant le pincement pour limiter les dérapages. |
 | **Cliquer au survol** | Gardez l'index levé **immobile sur un bouton pendant 0,7 seconde**. | Un anneau se remplit autour du curseur, puis le bouton est cliqué. Fonctionne sur les boutons, onglets, liens, interrupteurs et cases à cocher. Voir les précisions ci-dessous. |
-| **Glisser** | Pincez, maintenez le pincement, déplacez la main, puis relâchez. | Déplace une fenêtre depuis sa barre de titre, fait glisser un élément compatible, fait défiler une zone ou règle un curseur. |
+| **Glisser** | Avec la **main droite**, pincez, maintenez le pincement, déplacez la main, puis relâchez. | Déplace une fenêtre depuis sa barre de titre, fait glisser un élément compatible, fait défiler une zone ou règle un curseur. |
 | **Redimensionner** | Pincez la poignée de redimensionnement d'une fenêtre et faites glisser. | Modifie la taille de la fenêtre. |
 | **Manipuler un modèle ou un graphique** | Pincez puis déplacez la main au-dessus du contenu. | Transmet le déplacement au contenu lorsqu'il prend en charge cette interaction : rotation d'un modèle 3D (y compris les modèles GLB du catalogue de l'Atelier) ou déplacement d'un graphique, par exemple. |
 | **Régler la vue éclatée** | Placez la **main droite** en V (index et majeur levés, annulaire et auriculaire repliés), stable **0,7 seconde** au-dessus du modèle, puis gardez le V pour augmenter progressivement l'écartement. Utilisez le même geste avec la **main gauche** pour réduire l'écartement et rapprocher les pièces. | Après le délai initial de 0,7 s, l'écartement évolue tant que le V est maintenu. Dès que le V est relâché, la progression s'arrête et la position atteinte est conservée. Le geste ne clique pas et ne déplace pas le modèle ; il fonctionne sur un modèle 3D composé de plusieurs pièces. |
-| **Zoom à deux mains** | Pincez avec les deux mains en même temps. Écartez-les pour agrandir ; rapprochez-les pour réduire. | Change le zoom d'un modèle 3D ou d'un graphique compatible. Cela ne zoome pas toute la page. |
+| **Zoom à deux mains** | Pincez avec les deux mains en même temps. Écartez-les pour agrandir ; rapprochez-les pour réduire. | Les deux mains contribuent au zoom d'un modèle 3D ou d'un graphique compatible, sans donner de capacité de clic à la main gauche. Cela ne zoome pas toute la page. |
 | **Zoom « pousser-tirer »** | Avec une main pincée, avancez ou reculez la main pour modifier la profondeur apparente. | Zoom expérimental sur un contenu compatible. Cette option est désactivée par défaut. |
 | **Balayer / naviguer** | Ouvrez la main et effectuez un mouvement horizontal rapide. | Balayez vers la gauche pour passer à l'espace ou au panneau suivant ; vers la droite pour revenir au précédent. |
 | **Ouvrir le menu rapide** | Présentez la main ouverte, doigts tendus, sans mouvement marqué pendant environ **0,9 seconde**. | Ouvre le menu circulaire autour du curseur. Refaire le geste ferme le menu. |
@@ -138,7 +138,7 @@ La calibration adapte les coordonnées détectées par la caméra à la zone d'�
 
 Le moteur calcule la zone utile et l'étend à l'écran. Si les deux points sont trop proches ou inversés, la calibration demande de recommencer.
 
-Seule une partie centrale de cette zone (78 %) couvre tout l'écran : un geste plus court suffit pour aller d'un bord à l'autre, et la main reste au centre de l'image, là où la détection est la plus fiable. Cette zone est dessinée en pointillés dans l'aperçu caméra.
+Seule une partie centrale de cette zone (78 %) couvre tout l'écran : un geste plus court suffit pour aller d'un bord à l'autre, et la main reste au centre de l'image, là où la détection est la plus fiable. Cette zone est dessinée en pointillés dans l'aperçu caméra. Le moteur ignore toute main dont le centre de paume est à l'extérieur du cadre ; si un pointeur droit en sort, son appui est annulé immédiatement.
 
 Dans la fenêtre de calibration, deux options sont proposées :
 
@@ -160,7 +160,7 @@ Les réglages se trouvent dans **Réglages › SENSE mode (gestes)**. Ils sont m
 | **Clic au survol** | Active ou désactive le clic par immobilité de l'index (activé par défaut). |
 | **Durée du survol** | Temps d'immobilité avant le clic : de **0,4 s** (rapide) à **1,5 s** (prudent). Valeur par défaut : **0,7 s**. |
 | **Sensibilité du pincement** | De **1 (pincement franc)** à **10 (plus léger)**. Réduisez la valeur si les clics se déclenchent trop facilement ; augmentez-la si vous avez du mal à pincer. |
-| **Main principale** | Détection automatique, ou sélection de la main droite / gauche. |
+| **Main de commande** | Fixe : main droite. |
 | **Image miroir** | Activée par défaut : un mouvement de la main vers la droite déplace le curseur vers la droite à l'écran. |
 | **Navigation par balayage** | Autorise ou interdit le changement d'espace/panneau par mouvement horizontal de la main ouverte. |
 | **Zoom à deux mains** | Active ou désactive le zoom en écartant ou rapprochant les mains pincées. |
@@ -203,7 +203,7 @@ Les confirmations sensibles ne doivent pas être déclenchées par inadvertance 
 3. **Détection** — MediaPipe fonctionne en mode vidéo, avec un maximum de deux mains et des seuils de confiance pour la détection, la présence et le suivi.
 4. **Analyse des mains** — `gestures.js` reçoit les 21 points de chaque main et calcule les poses, la position du poignet, le bout de l'index et le rapport de distance pouce-index.
 5. **Filtrage et calibration** — le filtre One Euro stabilise le curseur, puis la transformation applique le miroir, la calibration et l'amplitude.
-6. **Interprétation** — le moteur émet des événements comme `press`, `click`, `drag`, `zoom`, `swipe`, `palm` ou `explode` (ajustement continu de la vue éclatée, orienté par la main gauche ou droite).
+6. **Interprétation** — le moteur émet des événements comme `press`, `click`, `drag`, `zoom`, `swipe`, `palm` ou `explode`. Les événements de pointeur proviennent exclusivement de la main droite ; les deux mains peuvent contribuer au zoom et chaque main garde son sens propre pour la vue éclatée (droite : écarter, gauche : rapprocher).
 7. **Action** — `sense.js` transmet l'événement au contrôle visé, au gestionnaire de fenêtres ou au contenu 3D/graphique.
 
 ### Performances

@@ -49,8 +49,9 @@ export function analyzeHand(lm, aspect = 4 / 3) {
   const pinchRatio = d(tt, ti) / palm, reach = d(w, ti) / palm; // poing fermé : le bout de l'index revient contre la paume (≠ pincement)
   const up = ['index', 'middle', 'ring', 'pinky'].filter(f => ext[f]).length;
   const pose = up === 4 ? 'open' : ext.index && !ext.middle && !ext.ring && !ext.pinky ? 'point' : up === 0 ? 'fist' : ext.index && ext.middle && !ext.ring && !ext.pinky ? 'two' : 'other';
+  const palmCenter = [0, 5, 9, 13, 17].reduce((c, i) => ({ x: c.x + lm[i].x / 5, y: c.y + lm[i].y / 5 }), { x: 0, y: 0 });
   const inFrame = [0, 4, 8, 12, 20].every(i => lm[i].x > 0.015 && lm[i].x < 0.985 && lm[i].y > 0.015 && lm[i].y < 0.985);
-  return { pose, ext, palm, pinchRatio: reach > 0.95 ? pinchRatio : 9, reach, tip: { x: lm[8].x, y: lm[8].y }, mid: { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }, wrist: { x: lm[0].x, y: lm[0].y }, inFrame };
+  return { pose, ext, palm, pinchRatio: reach > 0.95 ? pinchRatio : 9, reach, tip: { x: lm[8].x, y: lm[8].y }, mid: { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }, wrist: { x: lm[0].x, y: lm[0].y }, palmCenter, inFrame };
 }
 
 /* ---------- Moteur de gestes ---------- */
@@ -68,7 +69,7 @@ export class GestureEngine {
   setViewport(width, height) { this.opts.width = Math.max(1, width); this.opts.height = Math.max(1, height); }
   reset() {
     this.fx.reset(); this.fy.reset(); for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
-    this.s = { stable: null, seen: false, lostAt: 0, pinching: false, onFrames: 0, offFrames: 0, press: null, lastClick: -1e9, hist: [], wristHist: [], palmStart: 0, palmArmed: true, swipeCool: 0, explodeHands: { left: { start: 0, lastAt: 0, origin: null, active: false }, right: { start: 0, lastAt: 0, origin: null, active: false } }, zoom: null, primary: null, cursor: null };
+    this.s = { stable: null, seen: false, lostAt: 0, pinching: false, onFrames: 0, offFrames: 0, press: null, lastClick: -1e9, hist: [], wristHist: [], palmStart: 0, palmArmed: true, swipeCool: 0, explodeHands: { left: { start: 0, lastAt: 0, origin: null, active: false }, right: { start: 0, lastAt: 0, origin: null, active: false } }, zoom: null, leftPushPull: null, primary: null, cursor: null };
   }
   /** Zone de l'image (coordonnées déjà en miroir si `mirror`) qui couvre tout l'écran : calibration × amplitude × zone. */
   zoneRect() {
@@ -81,14 +82,13 @@ export class GestureEngine {
     const x = this.opts.mirror ? 1 - p.x : p.x;
     return { x: clamp((x - (cx - hw)) / (2 * hw), 0, 1) * this.opts.width, y: clamp((p.y - (cy - hh)) / (2 * hh), 0, 1) * this.opts.height };
   }
-  pickPrimary(hands) {
-    const vHand = hands.find(hand => hand.a.pose === 'two'); if (vHand) return vHand; // le geste V dédié garde la priorité sur le pointeur d'une autre main
-    if (hands.length === 1) return hands[0];
-    const want = this.opts.handedness;
-    if (want === 'left' || want === 'right') { const h = hands.find(x => x.side === want); if (h) return h; }
-    const prev = this.s.primary;
-    if (prev) return hands.reduce((a, b) => (Math.hypot(a.a.wrist.x - prev.x, a.a.wrist.y - prev.y) <= Math.hypot(b.a.wrist.x - prev.x, b.a.wrist.y - prev.y) ? a : b));
-    return hands.find(h => h.a.pose === 'point') || hands[0];
+  /** Le pointeur système est réservé à la main droite. La gauche garde uniquement les gestes secondaires. */
+  pickPrimary(hands) { return hands.find(hand => (hand.displaySide || hand.side) === 'right') || null; }
+  /** Le cadre pointillé est une frontière de détection, pas seulement une zone de mise à l'échelle. */
+  insideZone(point) {
+    if (!point) return false;
+    const z = this.zoneRect(), x = this.opts.mirror ? 1 - point.x : point.x;
+    return x >= z.x0 && x <= z.x1 && point.y >= z.y0 && point.y <= z.y1;
   }
   /** Deux positions visuelles indépendantes, une par main, sans changer le pointeur qui pilote les actions. */
   handCursorMap(hands, t) {
@@ -115,53 +115,75 @@ export class GestureEngine {
    */
   update(raw = [], t = 0, aspect = 4 / 3) {
     const ev = [], s = this.s, o = this.opts, W = o.width, H = o.height, slop = o.clickSlop * Math.hypot(W, H);
-    // Conserver la latéralité renvoyée par MediaPipe : réglage et étiquettes SENSE suivent le même côté physique.
-    const hands = raw.filter(h => h?.landmarks?.length === 21).map(h => ({ ...h, a: analyzeHand(h.landmarks, aspect), side: /left/i.test(h.handedness || '') ? 'left' : /right/i.test(h.handedness || '') ? 'right' : '' })).filter(h => h.a.palm > 0.035);
+    const candidates = raw.filter(h => h?.landmarks?.length === 21)
+      .map(h => ({ ...h, a: analyzeHand(h.landmarks, aspect), side: /left/i.test(h.handedness || '') ? 'left' : /right/i.test(h.handedness || '') ? 'right' : '' }))
+      .filter(h => h.a.palm > 0.035);
+    // Le centre de la paume (poignet + articulations) doit rester dans le cadre pointillé.
+    const hands = candidates.filter(h => this.insideZone(h.a.palmCenter));
+    const outsideZone = candidates.length > 0 && hands.length === 0;
     if (!hands.length) {
+      // Une main sortie du cadre perd ses commandes immédiatement : aucun clic ne peut se terminer hors zone.
+      if (outsideZone) {
+        if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'outside-zone' });
+        if (s.zoom) ev.push({ type: 'zoomend' });
+        if (s.seen) ev.push({ type: 'lost', reason: 'outside-zone' });
+        s.press = null; s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0;
+        s.seen = false; s.lostAt = 0; s.palmStart = 0; s.stable = null;
+        s.explodeHands = { left: { start: 0, lastAt: 0, origin: null, active: false }, right: { start: 0, lastAt: 0, origin: null, active: false } };
+        s.leftPushPull = null; s.hist = []; s.wristHist = []; s.primary = null; s.cursor = null;
+        this.fx.reset(); this.fy.reset();
+        for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
+        return { events: ev, cursor: null, hands: 0, handCursors: {}, detectedHands: [] };
+      }
       if (s.seen && !s.lostAt) s.lostAt = t;
       if (s.seen && t - s.lostAt > 260) {
         if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'lost' });
         if (s.zoom) ev.push({ type: 'zoomend' });
-        s.press = null; s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; s.seen = false; s.palmStart = 0; s.explodeHands = { left: { start: 0, lastAt: 0, origin: null, active: false }, right: { start: 0, lastAt: 0, origin: null, active: false } }; s.hist = []; s.wristHist = []; this.fx.reset(); this.fy.reset(); for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
+        s.press = null; s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; s.seen = false; s.palmStart = 0;
+        s.explodeHands = { left: { start: 0, lastAt: 0, origin: null, active: false }, right: { start: 0, lastAt: 0, origin: null, active: false } };
+        s.leftPushPull = null; s.hist = []; s.wristHist = []; s.primary = null; s.cursor = null;
+        this.fx.reset(); this.fy.reset();
+        for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
         ev.push({ type: 'lost' });
       }
-      return { events: ev, cursor: s.seen ? s.cursor : null, hands: 0, handCursors: {} };
+      return { events: ev, cursor: s.seen ? s.cursor : null, hands: 0, handCursors: {}, detectedHands: [] };
     }
-    s.lostAt = 0; if (!s.seen) { s.seen = true; ev.push({ type: 'found' }); }
-    const handCursors = this.handCursorMap(hands, t), h = this.pickPrimary(hands), a = h.a; s.primary = a.wrist;
 
-    /* Zoom à deux mains : les deux pincent, l'écart entre les pinces règle le zoom. */
-    const pinchOf = x => x.a.pinchRatio < (this.tune.pinchOn + this.tune.pinchOff) / 2;
-    if (o.twoHandZoom && hands.length >= 2 && pinchOf(hands[0]) && pinchOf(hands[1])) {
-      const m1 = this.map(hands[0].a.mid), m2 = this.map(hands[1].a.mid), dist = Math.hypot(m1.x - m2.x, m1.y - m2.y), c = { x: (m1.x + m2.x) / 2, y: (m1.y + m2.y) / 2 };
-      if (!s.zoom) { if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'zoom' }); s.press = null; s.zoom = { last: dist, start: dist, at: t }; ev.push({ type: 'zoomstart', x: c.x, y: c.y }); }
-      else if (dist > 20 && Math.abs(dist / s.zoom.last - 1) > 0.006) { ev.push({ type: 'zoom', factor: clamp(dist / s.zoom.last, 0.8, 1.25), total: dist / s.zoom.start, x: c.x, y: c.y }); s.zoom.last = dist; }
-      s.cursor = { x: c.x, y: c.y, visible: true, pose: 'zoom', pinch: true, ratio: 0, hold: 0, palm: 0, hands: hands.length, inFrame: true, side: h.displaySide };
-      return { events: ev, cursor: s.cursor, hands: hands.length, handCursors };
+    s.lostAt = 0;
+    if (!s.seen) { s.seen = true; ev.push({ type: 'found' }); }
+    const handCursors = this.handCursorMap(hands, t);
+    const sideOf = hand => hand.displaySide || hand.side;
+    const left = hands.find(hand => sideOf(hand) === 'left') || null;
+    const right = hands.find(hand => sideOf(hand) === 'right') || null;
+    const pinchOf = hand => !!hand && hand.a.pinchRatio < (this.tune.pinchOn + this.tune.pinchOff) / 2;
+
+    /* Zoom à deux mains : les deux mains pincent dans le cadre. */
+    const twoHandZoom = !!(o.twoHandZoom && left && right && pinchOf(left) && pinchOf(right)
+      && this.insideZone(left.a.mid) && this.insideZone(right.a.mid));
+    if (twoHandZoom) {
+      const m1 = this.map(left.a.mid), m2 = this.map(right.a.mid);
+      const dist = Math.hypot(m1.x - m2.x, m1.y - m2.y), c = { x: (m1.x + m2.x) / 2, y: (m1.y + m2.y) / 2 };
+      if (!s.zoom) {
+        if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'zoom' });
+        s.press = null; s.zoom = { last: dist, start: dist, at: t }; ev.push({ type: 'zoomstart', x: c.x, y: c.y });
+      } else if (dist > 20 && Math.abs(dist / s.zoom.last - 1) > 0.006) {
+        ev.push({ type: 'zoom', factor: clamp(dist / s.zoom.last, 0.8, 1.25), total: dist / s.zoom.start, x: c.x, y: c.y });
+        s.zoom.last = dist;
+      }
+      s.leftPushPull = null;
+      s.cursor = { x: c.x, y: c.y, visible: true, pose: 'zoom', pinch: true, ratio: 0, hold: 0, palm: 0, hands: hands.length, inFrame: true, side: 'right' };
+      return { events: ev, cursor: s.cursor, hands: hands.length, handCursors, detectedHands: hands };
     }
     if (s.zoom) { ev.push({ type: 'zoomend' }); s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; }
 
-    /* Pincement avec hystérésis et confirmation sur 2 images. */
-    const r = a.pinchRatio;
-    if (!s.pinching) { s.onFrames = r < this.tune.pinchOn ? s.onFrames + 1 : 0; if (s.onFrames >= 2) { s.pinching = true; s.offFrames = 0; } }
-    else { s.offFrames = r > this.tune.pinchOff ? s.offFrames + 1 : 0; if (s.offFrames >= 2) { s.pinching = false; s.onFrames = 0; } }
-
-    /* Curseur : bout de l'index (pendant un pincement : point milieu pouce-index, décalé pour rester continu). */
-    let target = this.map(a.tip);
-    if (s.press) { const m = this.map(a.mid); target = r > this.tune.pinchOff && s.cursor ? { x: s.cursor.x, y: s.cursor.y } : { x: m.x + s.press.offset.x, y: m.y + s.press.offset.y }; } // relâchement en cours : le curseur ne bouge plus
-    let fx = this.fx.filter(target.x / W, t) * W, fy = this.fy.filter(target.y / H, t) * H;
-    s.hist.push({ t, x: fx, y: fy }); while (s.hist.length && t - s.hist[0].t > 400) s.hist.shift();
-    if (r > this.tune.pinchOff && !s.press) s.stable = { t, x: fx, y: fy }; // dernière position « doigts écartés » : là où l'on visait avant de pincer
-
-    /* Geste V : après 700 ms de stabilité, chaque image ajuste progressivement l'éclatement.
-       Main droite : augmente ; main gauche : réduit. Le V relâché ne remet pas la valeur à zéro. */
-    const seenVHands = new Set(), anyPinching = hands.some(pinchOf), blockedV = !!(s.press || s.zoom || anyPinching);
+    /* V indépendant sur chaque main : le geste gauche ne bloque plus un appui ou un clic droit. */
+    const seenVHands = new Set();
     for (const hand of hands) {
-      const side = hand.side === 'left' || hand.side === 'right' ? hand.side : hand.displaySide;
+      const side = sideOf(hand);
       if (side !== 'left' && side !== 'right') continue;
       seenVHands.add(side);
       const state = s.explodeHands[side], wrist = hand.a.wrist;
-      if (blockedV || hand.a.pose !== 'two') {
+      if (hand.a.pose !== 'two' || pinchOf(hand)) {
         Object.assign(state, { start: 0, lastAt: 0, origin: null, active: false });
         continue;
       }
@@ -184,45 +206,97 @@ export class GestureEngine {
       Object.assign(s.explodeHands[side], { start: 0, lastAt: 0, origin: null, active: false });
     }
 
-    /* Appui / glisser / clic. */
-    if (s.pinching && !s.press && t - s.lastClick > o.refractoryMs && a.inFrame) {
-      const before = s.stable && t - s.stable.t < 450 ? s.stable : s.hist.find(p => t - p.t <= 140) || { x: fx, y: fy }, m = this.map(a.mid); // position d'avant le mouvement de pincement (indépendant de la cadence de la caméra)
+    /* Le zoom pousser-tirer expérimental de la gauche reste une commande secondaire, jamais un clic. */
+    if (left && o.pushPullZoom && pinchOf(left) && this.insideZone(left.a.mid)) {
+      const state = s.leftPushPull ||= { start: t, palm: left.a.palm, lastK: 1 };
+      if (t - state.start > 350) {
+        const k = left.a.palm / state.palm;
+        if (Math.abs(k - state.lastK) > 0.025) {
+          ev.push({ type: 'zoom', factor: clamp(k / state.lastK, 0.85, 1.18), x: this.map(left.a.mid).x, y: this.map(left.a.mid).y, pushPull: true });
+          state.lastK = k;
+        }
+      }
+    } else s.leftPushPull = null;
+
+    /* Sans main droite : pas de clic, glisser, dwell, menu ni navigation. La gauche garde son repère et ses gestes spéciaux. */
+    if (!right) {
+      if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'right-hand-absent' });
+      s.press = null; s.pinching = false; s.onFrames = s.offFrames = 0;
+      s.stable = null; s.hist = []; s.wristHist = []; s.palmStart = 0; s.primary = null;
+      this.fx.reset(); this.fy.reset();
+      const utility = left ? handCursors.left : Object.values(handCursors)[0];
+      const utilitySide = left ? 'left' : utility?.side;
+      s.cursor = utility ? { ...utility, pose: 'utility', pinch: false, dragging: false, hold: 0, palm: 0, hands: hands.length, side: utilitySide } : null;
+      return { events: ev, cursor: s.cursor, hands: hands.length, handCursors, detectedHands: hands };
+    }
+
+    /* Pointeur principal : toujours la main droite, même lorsque la gauche est détectée. */
+    const h = right, a = right.a;
+    s.primary = a.wrist;
+    const r = a.pinchRatio;
+    /* Pincement avec hystérésis et confirmation sur 2 images, sur la main droite uniquement. */
+    if (!s.pinching) { s.onFrames = r < this.tune.pinchOn ? s.onFrames + 1 : 0; if (s.onFrames >= 2) { s.pinching = true; s.offFrames = 0; } }
+    else { s.offFrames = r > this.tune.pinchOff ? s.offFrames + 1 : 0; if (s.offFrames >= 2) { s.pinching = false; s.onFrames = 0; } }
+
+    const activePoint = s.pinching ? a.mid : a.tip;
+    const canPoint = a.inFrame && this.insideZone(activePoint);
+    if (!canPoint && s.press) {
+      ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'outside-zone' });
+      s.press = null; s.pinching = false; s.onFrames = s.offFrames = 0;
+    }
+
+    /* Curseur principal : index droit. Aucun geste de clic n'est généré par la main gauche. */
+    const target = this.map(s.press && canPoint ? a.mid : a.tip);
+    let fx = this.fx.filter(target.x / W, t) * W, fy = this.fy.filter(target.y / H, t) * H;
+    s.hist.push({ t, x: fx, y: fy }); while (s.hist.length && t - s.hist[0].t > 400) s.hist.shift();
+    if (r > this.tune.pinchOff && !s.press && canPoint) s.stable = { t, x: fx, y: fy };
+
+    if (s.pinching && !s.press && canPoint && t - s.lastClick > o.refractoryMs) {
+      const before = s.stable && t - s.stable.t < 450 ? s.stable : s.hist.find(p => t - p.t <= 140) || { x: fx, y: fy };
+      const m = this.map(a.mid);
       s.press = { t0: t, x: before.x, y: before.y, dragging: false, offset: { x: before.x - m.x, y: before.y - m.y }, palm0: a.palm, consumed: false };
-      this.fx.x = before.x / W; this.fy.x = before.y / H; fx = before.x; fy = before.y; // le curseur reste où l'on visait
-      ev.push({ type: 'press', x: before.x, y: before.y });
+      this.fx.x = before.x / W; this.fy.x = before.y / H; fx = before.x; fy = before.y;
+      ev.push({ type: 'press', x: before.x, y: before.y, side: 'right' });
     } else if (s.press && s.pinching) {
       const p = s.press, dist = Math.hypot(fx - p.x, fy - p.y);
-      if (!p.dragging && dist > slop) { p.dragging = true; ev.push({ type: 'dragstart', x: p.x, y: p.y }); p.lx = p.x; p.ly = p.y; }
-      if (p.dragging) { ev.push({ type: 'drag', x: fx, y: fy, dx: fx - p.lx, dy: fy - p.ly }); p.lx = fx; p.ly = fy; }
+      if (!p.dragging && dist > slop) { p.dragging = true; ev.push({ type: 'dragstart', x: p.x, y: p.y, side: 'right' }); p.lx = p.x; p.ly = p.y; }
+      if (p.dragging) { ev.push({ type: 'drag', x: fx, y: fy, dx: fx - p.lx, dy: fy - p.ly, side: 'right' }); p.lx = fx; p.ly = fy; }
       else {
-        ev.push({ type: 'hold', x: p.x, y: p.y, ms: t - p.t0 });
-        if (o.pushPullZoom && t - p.t0 > 350) { const k = a.palm / p.palm0; if (Math.abs(k - (p.lastK || 1)) > 0.025) { ev.push({ type: 'zoom', factor: clamp(k / (p.lastK || 1), 0.85, 1.18), x: p.x, y: p.y, pushPull: true }); p.lastK = k; p.zoomed = true; } }
+        ev.push({ type: 'hold', x: p.x, y: p.y, ms: t - p.t0, side: 'right' });
+        if (o.pushPullZoom && t - p.t0 > 350) {
+          const k = a.palm / p.palm0;
+          if (Math.abs(k - (p.lastK || 1)) > 0.025) { ev.push({ type: 'zoom', factor: clamp(k / (p.lastK || 1), 0.85, 1.18), x: p.x, y: p.y, pushPull: true, side: 'right' }); p.lastK = k; p.zoomed = true; }
+        }
       }
     } else if (s.press && !s.pinching) {
       const p = s.press; s.press = null;
-      if (p.dragging) ev.push({ type: 'dragend', x: fx, y: fy });
-      else if (!p.consumed && !p.zoomed) { ev.push({ type: 'click', x: p.x, y: p.y, ms: t - p.t0 }); s.lastClick = t; }
-      else ev.push({ type: 'release', x: p.x, y: p.y });
+      if (p.dragging) ev.push({ type: 'dragend', x: fx, y: fy, side: 'right' });
+      else if (!p.consumed && !p.zoomed) { ev.push({ type: 'click', x: p.x, y: p.y, ms: t - p.t0, side: 'right' }); s.lastClick = t; }
+      else ev.push({ type: 'release', x: p.x, y: p.y, side: 'right' });
     }
 
-    /* Main ouverte : balayage (navigation) ou maintien immobile (pause / menu rapide). */
+    /* Main ouverte droite : balayage (navigation) ou maintien immobile (menu rapide). */
     const wn = { x: o.mirror ? 1 - a.wrist.x : a.wrist.x, y: a.wrist.y };
     s.wristHist.push({ t, ...wn }); while (s.wristHist.length && t - s.wristHist[0].t > 450) s.wristHist.shift();
     let palm = 0;
-    if (a.pose === 'open' && !s.press && !s.pinching) {
+    if (a.pose === 'open' && !s.press && !s.pinching && canPoint) {
       let sw = null;
-      if (o.swipe && t > s.swipeCool) for (const p of s.wristHist) { const dx = wn.x - p.x, dy = wn.y - p.y, dtS = Math.max(0.05, (t - p.t) / 1000); if (Math.abs(dx) > 0.22 && Math.abs(dx) > 2.2 * Math.abs(dy) && Math.abs(dx) / dtS > 0.8 && (!sw || Math.abs(dx) > Math.abs(sw))) sw = dx; }
-      if (sw) { ev.push({ type: 'swipe', dir: sw > 0 ? 'right' : 'left' }); s.swipeCool = t + 900; s.palmStart = 0; s.wristHist = []; }
+      if (o.swipe && t > s.swipeCool) for (const p of s.wristHist) {
+        const dx = wn.x - p.x, dy = wn.y - p.y, dtS = Math.max(0.05, (t - p.t) / 1000);
+        if (Math.abs(dx) > 0.22 && Math.abs(dx) > 2.2 * Math.abs(dy) && Math.abs(dx) / dtS > 0.8 && (!sw || Math.abs(dx) > Math.abs(sw))) sw = dx;
+      }
+      if (sw) { ev.push({ type: 'swipe', dir: sw > 0 ? 'right' : 'left', side: 'right' }); s.swipeCool = t + 900; s.palmStart = 0; s.wristHist = []; }
       else {
         const prev = s.wristHist.find(p => t - p.t <= 220) || s.wristHist[0], speed = Math.hypot(wn.x - prev.x, wn.y - prev.y) / Math.max(0.05, (t - prev.t) / 1000);
-        if (speed < 0.35 && s.palmArmed && t > s.swipeCool - 300) { s.palmStart ||= t; palm = clamp((t - s.palmStart) / o.palmHoldMs, 0, 1); if (palm >= 1) { ev.push({ type: 'palm', x: fx, y: fy }); s.palmArmed = false; s.palmStart = 0; palm = 0; } }
-        else s.palmStart = 0;
+        if (speed < 0.35 && s.palmArmed && t > s.swipeCool - 300) {
+          s.palmStart ||= t; palm = clamp((t - s.palmStart) / o.palmHoldMs, 0, 1);
+          if (palm >= 1) { ev.push({ type: 'palm', x: fx, y: fy, side: 'right' }); s.palmArmed = false; s.palmStart = 0; palm = 0; }
+        } else s.palmStart = 0;
       }
     } else { s.palmStart = 0; if (a.pose !== 'open') s.palmArmed = true; }
 
-    // vitesse filtrée (px/s) et instant de la mesure : l'affichage peut anticiper la position pendant le temps de détection
-    s.cursor = { x: fx, y: fy, vx: s.press ? 0 : this.fx.dx * W, vy: s.press ? 0 : this.fy.dx * H, at: t, visible: true, pose: s.pinching ? 'pinch' : a.pose, pinch: s.pinching, ratio: r, hold: s.press && !s.press.dragging ? t - s.press.t0 : 0, dragging: !!s.press?.dragging, palm, hands: hands.length, inFrame: a.inFrame, side: h.displaySide };
-    return { events: ev, cursor: s.cursor, hands: hands.length, handCursors };
+    s.cursor = { x: fx, y: fy, vx: canPoint && !s.press ? this.fx.dx * W : 0, vy: canPoint && !s.press ? this.fy.dx * H : 0, at: t, visible: canPoint, pose: canPoint ? (s.pinching ? 'pinch' : a.pose) : 'utility', pinch: canPoint && s.pinching, ratio: r, hold: s.press && !s.press.dragging ? t - s.press.t0 : 0, dragging: !!s.press?.dragging, palm, hands: hands.length, inFrame: canPoint, side: 'right' };
+    return { events: ev, cursor: s.cursor, hands: hands.length, handCursors, detectedHands: hands };
   }
   /** Marque l'appui courant comme consommé (ex. confirmation par maintien déjà déclenchée) : le relâchement ne produira pas de clic. */
   consumePress() { if (this.s.press) this.s.press.consumed = true; }

@@ -152,7 +152,7 @@ export function disableSense({ silent = false } = {}) {
 }
 export const toggleSense = () => (senseActive() || S.state === 'starting' ? disableSense() : enableSense());
 function modalInfo(title, text) { let m; m = modal(() => h('div', { class: 'modal-body' }, h('h2', {}, title), h('p', { class: 'lead' }, text), h('div', { class: 'modal-actions' }, h('button', { type: 'button', class: 'btn primary', autofocus: true, onclick: () => m.close() }, 'Compris'))), { label: title }); }
-function engineOpts(s = getSettings()) { return { mirror: s.senseMirror !== false, calibration: s.senseCalibration || DEFAULT_CALIBRATION, zone: DEFAULT_ZONE, smoothing: s.senseSmoothing, pinch: s.sensePinch, speed: s.senseSpeed, swipe: !!s.senseSwipe, twoHandZoom: s.senseTwoHandZoom !== false, pushPullZoom: !!s.sensePushPull, handedness: s.senseHand || 'auto' }; }
+function engineOpts(s = getSettings()) { return { mirror: s.senseMirror !== false, calibration: s.senseCalibration || DEFAULT_CALIBRATION, zone: DEFAULT_ZONE, smoothing: s.senseSmoothing, pinch: s.sensePinch, speed: s.senseSpeed, swipe: !!s.senseSwipe, twoHandZoom: s.senseTwoHandZoom !== false, pushPullZoom: !!s.sensePushPull, handedness: 'right' }; }
 export function applySenseSettings() { if (S.engine) S.engine.apply(engineOpts()); const hidden = getSettings().senseCursor === false && S.state !== 'calibrating'; if (S.cursor) S.cursor.hidden = hidden; if (S.secondaryCursor) S.secondaryCursor.hidden = hidden; showPreview(senseActive() && !!getSettings().sensePreview); }
 bus.on('settings', () => applySenseSettings());
 
@@ -173,7 +173,7 @@ function loop() {
       const out = S.engine.update(hands, ts, (v.videoWidth || 4) / (v.videoHeight || 3));
       if (out.hands !== S.hands) { S.hands = out.hands; emit(); }
       if (out.hands) S.lastHandAt = now; else if (S.state === 'tracking' && !S.handHint && now - (S.lastHandAt || S.startedAtPerf || now) > 7000) { S.handHint = true; toast('Aucune main détectée : levez la main face à la caméra, paume visible, à 40–80 cm, dans un endroit bien éclairé.', 'info'); }
-      handle(out, paused); drawPreview(hands);
+      handle(out, paused); drawPreview(out.detectedHands || []);
     }
     S.vfc = v.requestVideoFrameCallback ? v.requestVideoFrameCallback(step) : 0; if (!S.vfc) S.raf = requestAnimationFrame(step);
   };

@@ -210,7 +210,7 @@ function settings(body, api) {
       row('Clic au survol', 'Index levé et immobile sur un bouton : il clique après la durée choisie. Jamais sur une confirmation importante (pincement maintenu).', toggle(() => S('senseDwell'), v => P('senseDwell', v), 'Clic au survol')),
       row('Durée du survol', 'Temps d’immobilité avant le clic : 0,4 s (rapide) à 1,5 s (prudent). 0,7 s par défaut.', range(400, 1500, 50, () => S('senseDwellMs'), v => P('senseDwellMs', v), 'Durée du survol en millisecondes')),
       row('Sensibilité du pincement', '1 = pincement franc · 10 = léger.', range(1, 10, 1, () => S('sensePinch'), v => P('sensePinch', v), 'Sensibilité du pincement')),
-      row('Main principale', '', select([['auto', 'Automatique'], ['right', 'Droite'], ['left', 'Gauche']], () => S('senseHand'), v => P('senseHand', v), 'Main principale')),
+      row('Main de commande', 'La droite garde le pointeur, les clics, le glisser, le survol et la navigation. La gauche reste dédiée aux gestes secondaires.', pill('Droite fixe', 'ready')),
       row('Image miroir', 'Déplacer la main vers la droite déplace le curseur vers la droite.', toggle(() => S('senseMirror'), v => P('senseMirror', v), 'Image miroir')),
       row('Navigation par balayage', 'Main ouverte balayée : espace ou panneau suivant.', toggle(() => S('senseSwipe'), v => P('senseSwipe', v), 'Navigation par balayage')),
       row('Zoom à deux mains', 'Deux pincements qui s’écartent ou se rapprochent.', toggle(() => S('senseTwoHandZoom'), v => P('senseTwoHandZoom', v), 'Zoom à deux mains')),

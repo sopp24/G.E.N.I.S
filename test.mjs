@@ -359,7 +359,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');
   for (const pose of ['point', 'open', 'fist', 'two']) assert.equal(analyzeHand(synthHand(pose), 1).pose, pose);
   assert.ok(analyzeHand(synthHand('pinch'), 1).pinchRatio < 0.3); assert.equal(analyzeHand(synthHand('fist'), 1).pinchRatio, 9, 'un poing fermé n’est jamais un pincement');
-  const run = (g, seq) => { const out = []; let t = g.__t || 0; for (const [pose, n, cx = 0.5, cy = 0.45, hands] of seq) for (let i = 0; i < n; i++) { t += 33; const r = g.update(hands || [{ landmarks: synthHand(pose, typeof cx === 'function' ? cx(i) : cx, cy), handedness: 'Left' }], t, 1); out.push(...r.events.map(e => e.type + (e.dir ? ':' + e.dir : ''))); } g.__t = t; return out; };
+  const run = (g, seq) => { const out = []; let t = g.__t || 0; for (const [pose, n, cx = 0.5, cy = 0.45, hands] of seq) for (let i = 0; i < n; i++) { t += 33; const r = g.update(hands || [{ landmarks: synthHand(pose, typeof cx === 'function' ? cx(i) : cx, cy), handedness: 'Right' }], t, 1); out.push(...r.events.map(e => e.type + (e.dir ? ':' + e.dir : ''))); } g.__t = t; return out; };
   let g = new GestureEngine({ width: 1000, height: 800 });
   const heldClick = run(g, [['point', 6], ['pinch', 15], ['point', 4]]);
   assert.deepEqual(heldClick.filter(e => !['hold', 'found'].includes(e)), ['press', 'click'], 'un pincement donne un seul appui et un seul clic au relâchement');
@@ -389,6 +389,36 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.equal(two.find(e => e.type !== 'found').type, 'zoomstart'); assert.ok(two.filter(e => e.type === 'zoom').every(e => e.factor > 1), 'mains qui s’écartent = zoom avant'); assert.equal(two.some(e => e.type === 'click'), false);
   const dual = new GestureEngine({ width: 1000, height: 800 }).update([{ landmarks: synthHand('point', 0.32, 0.44), handedness: 'Right' }, { landmarks: synthHand('point', 0.68, 0.44), handedness: 'Left' }], 33, 1);
   assert.deepEqual(Object.keys(dual.handCursors).sort(), ['left', 'right'], 'deux repères indépendants sont fournis'); assert.equal(dual.handCursors.left.side, 'left'); assert.equal(dual.handCursors.right.side, 'right');
+  // La main gauche est une main de commandes secondaires : elle ne peut jamais créer un appui ni un clic.
+  g = new GestureEngine({ width: 1000, height: 800 }); const leftOnly = [];
+  for (let i = 0; i < 12; i++) { const r = g.update([{ landmarks: synthHand('pinch', 0.5, 0.45), handedness: 'Left' }], (i + 1) * 33, 1); leftOnly.push(...r.events); }
+  assert.equal(leftOnly.some(e => ['press', 'click', 'dragstart', 'drag', 'hold'].includes(e.type)), false, 'la main gauche seule ne produit aucun événement de clic ou de glisser');
+  assert.equal(g.s.cursor?.pose, 'utility', 'la gauche seule conserve un repère non cliquable');
+  // La droite conserve le curseur principal, ses appuis et ses clics en présence simultanée d'une gauche en V.
+  g = new GestureEngine({ width: 1000, height: 800 }); const dualControl = []; let dualTime = 0;
+  const dualFrame = pose => g.update([
+    { landmarks: synthHand(pose, 0.34, 0.45), handedness: 'Right' },
+    { landmarks: synthHand('two', 0.66, 0.45), handedness: 'Left' }
+  ], dualTime, 1);
+  for (let i = 0; i < 6; i++) { dualTime += 33; const r = dualFrame('point'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
+  for (let i = 0; i < 4; i++) { dualTime += 33; const r = dualFrame('pinch'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
+  for (let i = 0; i < 30; i++) { dualTime += 33; const r = dualFrame('point'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
+  assert.ok(dualControl.some(e => e.type === 'press') && dualControl.some(e => e.type === 'click') && dualControl.some(e => e.type === 'explode' && e.side === 'left'), 'la droite clique pendant que la gauche règle la vue éclatée');
+  // Le cadre pointillé est une limite de détection réelle, pas seulement un clamp de coordonnées.
+  g = new GestureEngine({ width: 1000, height: 800 }); let outFrame;
+  for (let i = 0; i < 5; i++) outFrame = g.update([{ landmarks: synthHand('point', 0.05, 0.45), handedness: 'Right' }], (i + 1) * 33, 1);
+  assert.equal(outFrame.hands, 0, 'paume hors du cadre pointillé : aucune main acceptée');
+  assert.equal(outFrame.detectedHands.length, 0, 'une main hors zone est absente de l’aperçu traité');
+  // Si un appui droit quitte le cadre, il est annulé immédiatement et ne se transforme pas en clic.
+  g = new GestureEngine({ width: 1000, height: 800 }); let ts = 0;
+  for (let i = 0; i < 4; i++) { ts += 33; g.update([{ landmarks: synthHand('point', 0.5, 0.45), handedness: 'Right' }], ts, 1); }
+  let edgePress = [];
+  for (let i = 0; i < 4; i++) { ts += 33; edgePress.push(...g.update([{ landmarks: synthHand('pinch', 0.5, 0.45), handedness: 'Right' }], ts, 1).events); }
+  ts += 33; const edgeExit = g.update([{ landmarks: synthHand('point', 0.05, 0.45), handedness: 'Right' }], ts, 1);
+  assert.ok(edgePress.some(e => e.type === 'press'), 'le test a bien commencé un appui droit');
+  assert.ok(edgeExit.events.some(e => e.type === 'cancel' && e.reason === 'outside-zone'), 'sortie du cadre annule immédiatement un appui');
+  assert.equal(edgeExit.events.some(e => e.type === 'click'), false, 'sortir du cadre ne peut jamais finir par un clic');
+
   assert.ok(dual.handCursors.left.x < 500 && dual.handCursors.right.x > 500, 'les étiquettes gauche/droite suivent directement les mains annoncées par MediaPipe, après le miroir visuel');
   const h1 = new GestureEngine({ width: 1000, height: 800, handedness: 'right' }); h1.update([{ landmarks: synthHand('point', 0.3, 0.4), handedness: 'Right' }, { landmarks: synthHand('point', 0.7, 0.4), handedness: 'Left' }], 10, 1);
   assert.ok(h1.s.cursor.x > 500, 'le réglage Main droite sélectionne la main étiquetée Right et son curseur miroir');
