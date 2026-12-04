@@ -404,7 +404,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   for (let i = 0; i < 4; i++) { dualTime += 33; const r = dualFrame('pinch'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
   for (let i = 0; i < 30; i++) { dualTime += 33; const r = dualFrame('point'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
   assert.ok(dualControl.some(e => e.type === 'press') && dualControl.some(e => e.type === 'click') && dualControl.some(e => e.type === 'explode' && e.side === 'left'), 'la droite clique pendant que la gauche règle la vue éclatée');
-  // Le cadre pointillé délimite toute l'image webcam utile ; seule la marge physique des doigts reste exclue.
+  // La webcam détecte sur tout son cadre ; le rectangle pointillé intérieur ne sert qu'à amplifier les mouvements du curseur.
   g = new GestureEngine({ width: 1000, height: 800 }); let outFrame;
   for (let i = 0; i < 5; i++) outFrame = g.update([{ landmarks: synthHand('point', 0.05, 0.45), handedness: 'Right' }], (i + 1) * 33, 1);
   assert.equal(outFrame.hands, 0, 'les bouts des doigts hors du cadre : aucune main acceptée');
@@ -414,6 +414,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   const fullFrame = g.update([{ landmarks: synthHand('point', 0.12, 0.45), handedness: 'Right' }], 33, 1);
   assert.equal(fullFrame.hands, 1, 'une main dans le bord gauche du cadre global est détectée');
   assert.equal(fullFrame.cursor?.visible, true, 'la main conserve le pilotage sur toute la largeur de la webcam');
+  assert.equal(Math.round(fullFrame.cursor.x), 1000, 'la main reste suivie hors du rectangle pointillé et atteint le bord de l’écran');
   // Un poignet peut sortir du cadre : tant que les cinq bouts des doigts restent dedans, la main reste détectée.
   g = new GestureEngine({ width: 1000, height: 800 }); const partial = synthHand('open', 0.65, 0.45);
   partial[0].y = 0.76;
@@ -510,7 +511,7 @@ test('SENSE : détection sur tout le cadre, curseur réactif et zone de mouvemen
   assert.match(senseUi, /handle\.setPointerCapture\?\.\(pointerId\)/, 'le déplacement reste suivi même si le pointeur sort de la poignée');
   assert.match(senseUi, /e\.key === 'ArrowLeft'/, 'la position peut aussi être ajustée au clavier');
   assert.match(styles, /\.sense-preview-grip\{[^}]*pointer-events:auto/, 'la poignée reste interactive sans bloquer le reste de l’aperçu');
-  assert.match(senseUi, /strokeRect\(margin \* W, margin \* H, \(1 - 2 \* margin\) \* W, \(1 - 2 \* margin\) \* H\)/, 'les pointillés matérialisent le cadre global de la webcam');
+  assert.match(senseUi, /const z = S\.engine\?\.zoneRect\?\.\(\); if \(z && S\.state !== 'calibrating'\)/, 'les pointillés matérialisent la zone intérieure de déplacement');
   const g = new GestureEngine({ width: 1000, height: 800 }), r = g.zoneRect();
   assert.equal(Math.round(g.map({ x: 1 - r.x1, y: r.cy }).x), 1000, 'bord de la zone → bord droit de l’écran (image miroir)');
   assert.equal(Math.round(g.map({ x: 1 - r.x0, y: r.cy }).x), 0, 'bord opposé → bord gauche');
