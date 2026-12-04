@@ -68,7 +68,7 @@ export class GestureEngine {
   setViewport(width, height) { this.opts.width = Math.max(1, width); this.opts.height = Math.max(1, height); }
   reset() {
     this.fx.reset(); this.fy.reset(); for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
-    this.s = { stable: null, seen: false, lostAt: 0, pinching: false, onFrames: 0, offFrames: 0, press: null, lastClick: -1e9, hist: [], wristHist: [], palmStart: 0, palmArmed: true, swipeCool: 0, twoStart: 0, twoOrigin: null, twoArmed: true, zoom: null, primary: null, cursor: null };
+    this.s = { stable: null, seen: false, lostAt: 0, pinching: false, onFrames: 0, offFrames: 0, press: null, lastClick: -1e9, hist: [], wristHist: [], palmStart: 0, palmArmed: true, swipeCool: 0, explodeHands: { left: { start: 0, lastAt: 0, origin: null, active: false }, right: { start: 0, lastAt: 0, origin: null, active: false } }, zoom: null, primary: null, cursor: null };
   }
   /** Zone de l'image (coordonnées déjà en miroir si `mirror`) qui couvre tout l'écran : calibration × amplitude × zone. */
   zoneRect() {
@@ -82,6 +82,7 @@ export class GestureEngine {
     return { x: clamp((x - (cx - hw)) / (2 * hw), 0, 1) * this.opts.width, y: clamp((p.y - (cy - hh)) / (2 * hh), 0, 1) * this.opts.height };
   }
   pickPrimary(hands) {
+    const vHand = hands.find(hand => hand.a.pose === 'two'); if (vHand) return vHand; // le geste V dédié garde la priorité sur le pointeur d'une autre main
     if (hands.length === 1) return hands[0];
     const want = this.opts.handedness;
     if (want === 'left' || want === 'right') { const h = hands.find(x => x.side === want); if (h) return h; }
@@ -121,13 +122,13 @@ export class GestureEngine {
       if (s.seen && t - s.lostAt > 260) {
         if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'lost' });
         if (s.zoom) ev.push({ type: 'zoomend' });
-        s.press = null; s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; s.seen = false; s.palmStart = 0; s.twoStart = 0; s.twoOrigin = null; s.twoArmed = true; s.hist = []; s.wristHist = []; this.fx.reset(); this.fy.reset(); for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
+        s.press = null; s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; s.seen = false; s.palmStart = 0; s.explodeHands = { left: { start: 0, lastAt: 0, origin: null, active: false }, right: { start: 0, lastAt: 0, origin: null, active: false } }; s.hist = []; s.wristHist = []; this.fx.reset(); this.fy.reset(); for (const f of Object.values(this.handFilters).flatMap(v => [v.x, v.y])) f.reset();
         ev.push({ type: 'lost' });
       }
       return { events: ev, cursor: s.seen ? s.cursor : null, hands: 0, handCursors: {} };
     }
     s.lostAt = 0; if (!s.seen) { s.seen = true; ev.push({ type: 'found' }); }
-    const h = this.pickPrimary(hands), a = h.a, handCursors = this.handCursorMap(hands, t); s.primary = a.wrist;
+    const handCursors = this.handCursorMap(hands, t), h = this.pickPrimary(hands), a = h.a; s.primary = a.wrist;
 
     /* Zoom à deux mains : les deux pincent, l'écart entre les pinces règle le zoom. */
     const pinchOf = x => x.a.pinchRatio < (this.tune.pinchOn + this.tune.pinchOff) / 2;
@@ -152,12 +153,36 @@ export class GestureEngine {
     s.hist.push({ t, x: fx, y: fy }); while (s.hist.length && t - s.hist[0].t > 400) s.hist.shift();
     if (r > this.tune.pinchOff && !s.press) s.stable = { t, x: fx, y: fy }; // dernière position « doigts écartés » : là où l'on visait avant de pincer
 
-    /* Geste V : index + majeur levés, annulaire + auriculaire repliés, main stable 700 ms. */
-    if (a.pose === 'two' && !s.pinching && !s.press && !s.zoom) {
-      if (!s.twoStart) { s.twoStart = t; s.twoOrigin = { ...a.wrist }; }
-      if (Math.hypot(a.wrist.x - s.twoOrigin.x, a.wrist.y - s.twoOrigin.y) > 0.05) { s.twoStart = t; s.twoOrigin = { ...a.wrist }; }
-      else if (s.twoArmed && t - s.twoStart >= 700) { ev.push({ type: 'twoHold', x: fx, y: fy }); s.twoArmed = false; }
-    } else { s.twoStart = 0; s.twoOrigin = null; if (a.pose !== 'two') s.twoArmed = true; }
+    /* Geste V : après 700 ms de stabilité, chaque image ajuste progressivement l'éclatement.
+       Main droite : augmente ; main gauche : réduit. Le V relâché ne remet pas la valeur à zéro. */
+    const seenVHands = new Set(), anyPinching = hands.some(pinchOf), blockedV = !!(s.press || s.zoom || anyPinching);
+    for (const hand of hands) {
+      const side = hand.side === 'left' || hand.side === 'right' ? hand.side : hand.displaySide;
+      if (side !== 'left' && side !== 'right') continue;
+      seenVHands.add(side);
+      const state = s.explodeHands[side], wrist = hand.a.wrist;
+      if (blockedV || hand.a.pose !== 'two') {
+        Object.assign(state, { start: 0, lastAt: 0, origin: null, active: false });
+        continue;
+      }
+      if (!state.start) { state.start = t; state.lastAt = t; state.origin = { ...wrist }; }
+      if (Math.hypot(wrist.x - state.origin.x, wrist.y - state.origin.y) > 0.05) {
+        Object.assign(state, { start: t, lastAt: t, origin: { ...wrist }, active: false });
+        continue;
+      }
+      if (t - state.start >= 700) {
+        const elapsed = clamp((t - (state.lastAt || t)) / 1000, 0, 0.06);
+        if (elapsed > 0) {
+          const point = handCursors[side] || this.map(hand.a.tip);
+          ev.push({ type: 'explode', side, delta: (side === 'right' ? 1 : -1) * elapsed, x: point.x, y: point.y, started: !state.active });
+        }
+        state.active = true;
+      }
+      state.lastAt = t;
+    }
+    for (const side of ['left', 'right']) if (!seenVHands.has(side)) {
+      Object.assign(s.explodeHands[side], { start: 0, lastAt: 0, origin: null, active: false });
+    }
 
     /* Appui / glisser / clic. */
     if (s.pinching && !s.press && t - s.lastClick > o.refractoryMs && a.inFrame) {

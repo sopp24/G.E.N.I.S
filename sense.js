@@ -581,11 +581,15 @@ function handle({ events, cursor, handCursors }, paused) {
       case 'zoomstart': S.zoomEl = elementAt(e.x, e.y); S.zoomWt = S.zoomEl && senseTarget(S.zoomEl); if (!S.zoomWt?.sense?.zoom && !S.hintZoom) { S.hintZoom = true; toast('Le zoom à deux mains s’applique aux modèles 3D et aux graphiques : placez-vous au-dessus de l’un d’eux.', 'info'); } break;
       case 'zoom': if (S.zoomWt?.sense?.zoom) S.zoomWt.sense.zoom(e.factor, e.x, e.y); else if (e.pushPull) { const wt = senseTarget(elementAt(e.x, e.y)); wt?.sense?.zoom?.(e.factor, e.x, e.y); } break;
       case 'zoomend': S.zoomWt = null; S.zoomEl = null; break;
-      case 'twoHold': {
+      case 'explode': {
         if (S.keyboard) break;
         const target = senseTarget(elementAt(e.x, e.y));
-        if (target?.kind === 'content' && target.sense?.explodeToggle?.()) { pulse('ok'); toast('Vue éclatée basculée.', 'info'); }
-        else { pulse('no'); toast('Placez le geste V au-dessus d’un modèle 3D composé de plusieurs pièces.', 'info'); }
+        if (target?.kind === 'content' && target.sense?.explodeAdjust) {
+          const changed = target.sense.explodeAdjust(e.delta);
+          if (e.started && changed) pulse('ok');
+        } else if (e.started) {
+          pulse('no'); toast('Placez le geste V au-dessus d’un modèle 3D composé de plusieurs pièces.', 'info');
+        }
         break;
       }
       case 'swipe': if (getSettings().senseSwipe) navigate(e.dir); break;

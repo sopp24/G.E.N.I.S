@@ -371,7 +371,14 @@ export async function mountModel(body, props = {}, api = {}) {
     drag(dx, dy) { const off = camera.position.clone().sub(controls.target), sp = new T.Spherical().setFromVector3(off); sp.theta -= dx * 0.008; sp.phi = clamp(sp.phi - dy * 0.008, 0.05, Math.PI - 0.05); off.setFromSpherical(sp); camera.position.copy(controls.target).add(off); controls.update(); st.dirty = true; schedule(); },
     zoom(f) { const off = camera.position.clone().sub(controls.target), len = clamp(off.length() / f, controls.minDistance, controls.maxDistance); camera.position.copy(controls.target).add(off.setLength(len)); controls.update(); st.dirty = true; schedule(); },
     click(x, y) { pickAt(x, y); },
-    explodeToggle() { if (st.parts.length < 2) return false; setExplode(st.explode > 0.001 ? 0 : 1); return true; }
+    explodeToggle() { if (st.parts.length < 2) return false; setExplode(st.explode > 0.001 ? 0 : 1); return true; },
+    /** Ajustement continu SENSE : delta signé en secondes (droite +, gauche -), sans bascule ni remise à zéro. */
+    explodeAdjust(delta) {
+      if (st.parts.length < 2 || !Number.isFinite(delta)) return false;
+      const next = clamp(st.explode + clamp(delta, -0.06, 0.06) * 0.7, 0, 1);
+      if (Math.abs(next - st.explode) < 1e-6) return false;
+      setExplode(next); return true;
+    }
   };
   return {
     sense,

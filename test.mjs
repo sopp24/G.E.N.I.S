@@ -352,8 +352,8 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.match(senseSource, /new PointerEvent\(`pointer\\$\\{phase\\}`/); assert.match(senseSource, /new MouseEvent\(down \? 'mousedown' : up \? 'mouseup'/);
   assert.match(senseSource, /const pointer = !\['move', 'size'\]\.includes\(p\.wt\?\.kind\)/, 'les fenêtres déplacées par SENSE ne reçoivent pas de second pointeur');
   assert.match(senseSource, /el\.closest\('\.m3d-stage canvas, \.plot-cv'\)/, 'les canvases 3D et graphiques conservent leur gestion de gestes');
-  assert.match(senseSource, /case 'twoHold'[\s\S]*?explodeToggle/, 'le geste V pilote la vue éclatée du modèle ciblé');
-  const modelerSource = readFileSync('modeler.js', 'utf8'); assert.match(modelerSource, /m3d-explode-btn/); assert.match(modelerSource, /explodeToggle\(\)/); assert.match(modelerSource, /explodeVector/); assert.match(modelerSource, /explodeDistance/); assert.match(modelerSource, /transformDirection\(root\.matrixWorld\)/, 'les axes d’éclatement GLB sont appliqués dans le repère monde');
+  assert.match(senseSource, /case 'explode'[\s\S]*?explodeAdjust/, 'le geste V ajuste la vue éclatée du modèle ciblé en continu');
+  const modelerSource = readFileSync('modeler.js', 'utf8'); assert.match(modelerSource, /m3d-explode-btn/); assert.match(modelerSource, /explodeToggle\(\)/); assert.match(modelerSource, /explodeAdjust\(delta\)/); assert.match(modelerSource, /explodeVector/); assert.match(modelerSource, /explodeDistance/); assert.match(modelerSource, /transformDirection\(root\.matrixWorld\)/, 'les axes d’éclatement GLB sont appliqués dans le repère monde');
   assert.match(senseSource, /case 'click': \{[\\s\\S]*?releaseMousePress\(p, e\.x, e\.y\)/, 'l’appui se termine à l’ouverture des doigts');
   assert.equal(swipeSuggestions('bonjor', 'fr')[0]?.word, 'bonjour', 'correction glissée locale : bonjor → bonjour');
   assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');
@@ -364,7 +364,19 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   const heldClick = run(g, [['point', 6], ['pinch', 15], ['point', 4]]);
   assert.deepEqual(heldClick.filter(e => !['hold', 'found'].includes(e)), ['press', 'click'], 'un pincement donne un seul appui et un seul clic au relâchement');
   assert.ok(heldClick.filter(e => e === 'hold').length >= 10, 'le clic reste maintenu pendant toute la durée du pincement');
-  g = new GestureEngine({ width: 1000, height: 800 }); const vGesture = run(g, [['two', 32]]); assert.equal(vGesture.filter(e => e === 'twoHold').length, 1, 'le V maintenu déclenche une seule commande dédiée');
+  g = new GestureEngine({ width: 1000, height: 800 });
+  let vTime = 0, vEvents = [];
+  for (let i = 0; i < 22; i++) { vTime += 33; vEvents.push(...g.update([{ landmarks: synthHand('two'), handedness: 'Right' }], vTime, 1).events); }
+  assert.equal(vEvents.filter(e => e.type === 'explode').length, 0, 'le V doit rester stable 700 ms avant de commencer');
+  for (let i = 0; i < 12; i++) { vTime += 33; vEvents.push(...g.update([{ landmarks: synthHand('two'), handedness: 'Right' }], vTime, 1).events); }
+  const rightExplode = vEvents.filter(e => e.type === 'explode');
+  assert.ok(rightExplode.length > 0 && rightExplode.every(e => e.side === 'right' && e.delta > 0), 'le V de la main droite augmente continuellement l’éclatement');
+  assert.equal(rightExplode.filter(e => e.started).length, 1, 'le démarrage est signalé une seule fois par maintien');
+  vTime += 33; const releasedV = g.update([{ landmarks: synthHand('point'), handedness: 'Right' }], vTime, 1);
+  assert.equal(releasedV.events.some(e => e.type === 'explode'), false, 'relâcher le V arrête immédiatement la progression');
+  g = new GestureEngine({ width: 1000, height: 800 }); vTime = 0; const leftExplode = [];
+  for (let i = 0; i < 34; i++) { vTime += 33; leftExplode.push(...g.update([{ landmarks: synthHand('two'), handedness: 'Left' }], vTime, 1).events.filter(e => e.type === 'explode')); }
+  assert.ok(leftExplode.length > 0 && leftExplode.every(e => e.side === 'left' && e.delta < 0), 'le V de la main gauche réduit continuellement l’éclatement');
   g = new GestureEngine({ width: 1000, height: 800 }); const fist = run(g, [['point', 4], ['fist', 10], ['point', 4]]); assert.equal(fist.includes('click') || fist.includes('press'), false, 'fermer le poing ne clique pas');
   g = new GestureEngine({ width: 1000, height: 800 }); const drag = run(g, [['point', 4], ['pinch', 3], ['pinch', 10, i => 0.5 - 0.02 * i], ['point', 3]]);
   assert.ok(drag.includes('dragstart') && drag.includes('dragend')); assert.equal(drag.includes('click'), false, 'un glisser ne produit pas de clic');
