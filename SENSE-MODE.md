@@ -203,7 +203,7 @@ Les confirmations sensibles ne doivent pas être déclenchées par inadvertance 
 3. **Détection** — MediaPipe fonctionne en mode vidéo, avec un maximum de deux mains et des seuils de confiance pour la détection, la présence et le suivi.
 4. **Analyse des mains** — `gestures.js` reçoit les 21 points de chaque main et calcule les poses, la position du poignet, le bout de l'index et le rapport de distance pouce-index.
 5. **Filtrage et calibration** — le filtre One Euro stabilise le curseur, puis la transformation applique le miroir, la calibration et l'amplitude.
-6. **Interprétation** — le moteur émet des événements comme `press`, `click`, `drag`, `zoom`, `swipe`, `palm` ou `twoHold` (geste V maintenu).
+6. **Interprétation** — le moteur émet des événements comme `press`, `click`, `drag`, `zoom`, `swipe`, `palm` ou `explode` (ajustement continu de la vue éclatée, orienté par la main gauche ou droite).
 7. **Action** — `sense.js` transmet l'événement au contrôle visé, au gestionnaire de fenêtres ou au contenu 3D/graphique.
 
 ### Performances
