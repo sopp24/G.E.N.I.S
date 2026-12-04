@@ -90,6 +90,8 @@ export class GestureEngine {
     const z = this.zoneRect(), x = this.opts.mirror ? 1 - point.x : point.x;
     return x >= z.x0 && x <= z.x1 && point.y >= z.y0 && point.y <= z.y1;
   }
+  /** Une main n'est suivie que si ses 21 repères restent dans le cadre pointillé. */
+  insideHandZone(hand) { return hand?.landmarks?.length === 21 && hand.landmarks.every(point => this.insideZone(point)); }
   /** Deux positions visuelles indépendantes, une par main, sans changer le pointeur qui pilote les actions. */
   handCursorMap(hands, t) {
     const out = {}, used = new Set(), W = this.opts.width, H = this.opts.height;
@@ -119,7 +121,7 @@ export class GestureEngine {
       .map(h => ({ ...h, a: analyzeHand(h.landmarks, aspect), side: /left/i.test(h.handedness || '') ? 'left' : /right/i.test(h.handedness || '') ? 'right' : '' }))
       .filter(h => h.a.palm > 0.035);
     // Le centre de la paume (poignet + articulations) doit rester dans le cadre pointillé.
-    const hands = candidates.filter(h => this.insideZone(h.a.palmCenter));
+    const hands = candidates.filter(h => this.insideHandZone(h));
     const outsideZone = candidates.length > 0 && hands.length === 0;
     if (!hands.length) {
       // Une main sortie du cadre perd ses commandes immédiatement : aucun clic ne peut se terminer hors zone.

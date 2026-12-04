@@ -383,11 +383,11 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   g = new GestureEngine({ width: 1000, height: 800 }); const lost = run(g, [['point', 4], ['pinch', 4]]); g.update([], g.__t + 33, 1); const r = g.update([], g.__t + 400, 1); assert.ok(lost.includes('press') && r.events.some(e => e.type === 'cancel') && !r.events.some(e => e.type === 'click'), 'main perdue pendant un appui : annulation, pas de clic');
   g = new GestureEngine({ width: 1000, height: 800 }); run(g, [['point', 4], ['pinch', 3]]); g.consumePress(); assert.equal(run(g, [['point', 4]]).includes('click'), false, 'appui consommé (confirmation par maintien) : pas de second clic');
   g = new GestureEngine({ width: 1000, height: 800 }); assert.deepEqual(run(g, [['open', 40]]).filter(e => e === 'palm'), ['palm'], 'main ouverte immobile : un seul menu');
-  g = new GestureEngine({ width: 1000, height: 800 }); assert.ok(run(g, [['open', 3, 0.7], ['open', 12, i => 0.7 - 0.04 * i]]).includes('swipe:right'), 'balayage détecté (image miroir)');
-  g = new GestureEngine({ width: 1000, height: 800, swipe: false }); assert.equal(run(g, [['open', 3, 0.7], ['open', 12, i => 0.7 - 0.04 * i]]).some(e => e.startsWith('swipe')), false, 'balayage désactivable');
+  g = new GestureEngine({ width: 1000, height: 800 }); assert.ok(run(g, [['open', 3, 0.655], ['open', 12, i => 0.655 - 0.022 * i]]).includes('swipe:right'), 'balayage détecté (image miroir)');
+  g = new GestureEngine({ width: 1000, height: 800, swipe: false }); assert.equal(run(g, [['open', 3, 0.655], ['open', 12, i => 0.655 - 0.022 * i]]).some(e => e.startsWith('swipe')), false, 'balayage désactivable');
   g = new GestureEngine({ width: 1000, height: 800 }); const two = []; for (let i = 0; i < 8; i++) { g.__t = (g.__t || 0) + 33; two.push(...g.update([{ landmarks: synthHand('pinch', 0.4 - 0.01 * i, 0.45) }, { landmarks: synthHand('pinch', 0.6 + 0.01 * i, 0.45) }], g.__t, 1).events); }
   assert.equal(two.find(e => e.type !== 'found').type, 'zoomstart'); assert.ok(two.filter(e => e.type === 'zoom').every(e => e.factor > 1), 'mains qui s’écartent = zoom avant'); assert.equal(two.some(e => e.type === 'click'), false);
-  const dual = new GestureEngine({ width: 1000, height: 800 }).update([{ landmarks: synthHand('point', 0.32, 0.44), handedness: 'Right' }, { landmarks: synthHand('point', 0.68, 0.44), handedness: 'Left' }], 33, 1);
+  const dual = new GestureEngine({ width: 1000, height: 800 }).update([{ landmarks: synthHand('point', 0.36, 0.44), handedness: 'Right' }, { landmarks: synthHand('point', 0.64, 0.44), handedness: 'Left' }], 33, 1);
   assert.deepEqual(Object.keys(dual.handCursors).sort(), ['left', 'right'], 'deux repères indépendants sont fournis'); assert.equal(dual.handCursors.left.side, 'left'); assert.equal(dual.handCursors.right.side, 'right');
   // La main gauche est une main de commandes secondaires : elle ne peut jamais créer un appui ni un clic.
   g = new GestureEngine({ width: 1000, height: 800 }); const leftOnly = [];
@@ -398,7 +398,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   g = new GestureEngine({ width: 1000, height: 800 }); const dualControl = []; let dualTime = 0;
   const dualFrame = pose => g.update([
     { landmarks: synthHand(pose, 0.34, 0.45), handedness: 'Right' },
-    { landmarks: synthHand('two', 0.66, 0.45), handedness: 'Left' }
+    { landmarks: synthHand('two', 0.65, 0.45), handedness: 'Left' }
   ], dualTime, 1);
   for (let i = 0; i < 6; i++) { dualTime += 33; const r = dualFrame('point'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
   for (let i = 0; i < 4; i++) { dualTime += 33; const r = dualFrame('pinch'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
@@ -409,6 +409,11 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   for (let i = 0; i < 5; i++) outFrame = g.update([{ landmarks: synthHand('point', 0.05, 0.45), handedness: 'Right' }], (i + 1) * 33, 1);
   assert.equal(outFrame.hands, 0, 'paume hors du cadre pointillé : aucune main acceptée');
   assert.equal(outFrame.detectedHands.length, 0, 'une main hors zone est absente de l’aperçu traité');
+  // Une paume à l'intérieur ne suffit pas : si un doigt franchit la bordure, la main entière disparaît.
+  g = new GestureEngine({ width: 1000, height: 800 }); const partial = synthHand('open', 0.68, 0.45);
+  partial[8].x = 0.9;
+  const partialFrame = g.update([{ landmarks: partial, handedness: 'Right' }], 33, 1);
+  assert.equal(partialFrame.hands, 0, 'un repère de la main à l’extérieur du cadre masque la main entière');
   // Si un appui droit quitte le cadre, il est annulé immédiatement et ne se transforme pas en clic.
   g = new GestureEngine({ width: 1000, height: 800 }); let ts = 0;
   for (let i = 0; i < 4; i++) { ts += 33; g.update([{ landmarks: synthHand('point', 0.5, 0.45), handedness: 'Right' }], ts, 1); }
@@ -420,7 +425,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.equal(edgeExit.events.some(e => e.type === 'click'), false, 'sortir du cadre ne peut jamais finir par un clic');
 
   assert.ok(dual.handCursors.left.x < 500 && dual.handCursors.right.x > 500, 'les étiquettes gauche/droite suivent directement les mains annoncées par MediaPipe, après le miroir visuel');
-  const h1 = new GestureEngine({ width: 1000, height: 800, handedness: 'right' }); h1.update([{ landmarks: synthHand('point', 0.3, 0.4), handedness: 'Right' }, { landmarks: synthHand('point', 0.7, 0.4), handedness: 'Left' }], 10, 1);
+  const h1 = new GestureEngine({ width: 1000, height: 800, handedness: 'right' }); h1.update([{ landmarks: synthHand('point', 0.36, 0.4), handedness: 'Right' }, { landmarks: synthHand('point', 0.64, 0.4), handedness: 'Left' }], 10, 1);
   assert.ok(h1.s.cursor.x > 500, 'le réglage Main droite sélectionne la main étiquetée Right et son curseur miroir');
   const fl = new OneEuro({ minCutoff: 1, beta: 0 }); let jitter = 0, prev = 0.5; for (let i = 0; i < 60; i++) { const v = fl.filter(0.5 + (i % 2 ? 0.01 : -0.01), i * 33); if (i > 10) jitter = Math.max(jitter, Math.abs(v - prev)); prev = v; } assert.ok(jitter < 0.01, 'le filtre lisse le tremblement');
 });

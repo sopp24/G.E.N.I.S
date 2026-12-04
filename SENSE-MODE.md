@@ -138,7 +138,7 @@ La calibration adapte les coordonnées détectées par la caméra à la zone d'�
 
 Le moteur calcule la zone utile et l'étend à l'écran. Si les deux points sont trop proches ou inversés, la calibration demande de recommencer.
 
-Seule une partie centrale de cette zone (78 %) couvre tout l'écran : un geste plus court suffit pour aller d'un bord à l'autre, et la main reste au centre de l'image, là où la détection est la plus fiable. Cette zone est dessinée en pointillés dans l'aperçu caméra. Le moteur ignore toute main dont le centre de paume est à l'extérieur du cadre ; si un pointeur droit en sort, son appui est annulé immédiatement.
+Seule une partie centrale de cette zone (78 %) couvre tout l'écran : un geste plus court suffit pour aller d'un bord à l'autre, et la main reste au centre de l'image, là où la détection est la plus fiable. Cette zone est dessinée en pointillés dans l'aperçu caméra. Le moteur n'accepte une main que si ses 21 points sont à l'intérieur du cadre ; dès qu'un doigt ou le poignet franchit la bordure, la main entière disparaît de l'aperçu et ses commandes sont coupées. Un appui droit en cours est annulé immédiatement.
 
 Dans la fenêtre de calibration, deux options sont proposées :
 
