@@ -6,7 +6,7 @@
    maintenu 1,5 s, avec jauge visible. */
 import { h, bus, toast, clamp, icon } from './util.js';
 import { getSettings, patchSettings } from './storage.js';
-import { GestureEngine, DEFAULT_CALIBRATION, DEFAULT_ZONE, Dwell, swipeSuggestions } from './gestures.js';
+import { GestureEngine, DEFAULT_CALIBRATION, DEFAULT_ZONE, FRAME_MARGIN, Dwell, swipeSuggestions } from './gestures.js';
 import { modal } from './modals.js';
 import { audioContext } from './audio.js';
 import { senseTarget, senseMove, senseSize, listWindows, focusWindow, arrange } from './windows.js';
@@ -708,7 +708,7 @@ function showPreview(on) {
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 function drawPreview(hands) {
   const cv = S.previewCv; if (!cv || !S.preview) return; const x = cv.getContext('2d'), W = cv.width, H = cv.height; x.clearRect(0, 0, W, H);
-  const z = S.engine?.zoneRect?.(); if (z && S.state !== 'calibrating') { const mir = S.engine.opts.mirror, zx0 = mir ? z.x0 : 1 - z.x1; x.setLineDash([4, 3]); x.lineWidth = 1; x.strokeStyle = 'rgba(223,229,232,.55)'; x.strokeRect(zx0 * W, z.y0 * H, (z.x1 - z.x0) * W, (z.y1 - z.y0) * H); x.setLineDash([]); } // zone utile : elle couvre tout l'écran
+  const margin = FRAME_MARGIN; x.setLineDash([4, 3]); x.lineWidth = 1; x.strokeStyle = 'rgba(223,229,232,.55)'; x.strokeRect(margin * W, margin * H, (1 - 2 * margin) * W, (1 - 2 * margin) * H); x.setLineDash([]); // repère pointillé du cadre complet de la webcam
   x.lineWidth = 1.5; x.strokeStyle = 'rgba(223,229,232,.9)'; x.fillStyle = '#f4f6f7';
   for (const hnd of hands) { const P = i => [(1 - hnd.landmarks[i].x) * W, hnd.landmarks[i].y * H]; x.beginPath(); for (const [a, b] of BONES) { x.moveTo(...P(a)); x.lineTo(...P(b)); } x.stroke(); for (const i of [4, 8]) { const [px, py] = P(i); x.beginPath(); x.arc(px, py, 3, 0, Math.PI * 2); x.fill(); } }
 }

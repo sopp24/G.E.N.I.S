@@ -404,16 +404,26 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   for (let i = 0; i < 4; i++) { dualTime += 33; const r = dualFrame('pinch'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
   for (let i = 0; i < 30; i++) { dualTime += 33; const r = dualFrame('point'); dualControl.push(...r.events); assert.equal(r.cursor?.side, 'right'); }
   assert.ok(dualControl.some(e => e.type === 'press') && dualControl.some(e => e.type === 'click') && dualControl.some(e => e.type === 'explode' && e.side === 'left'), 'la droite clique pendant que la gauche règle la vue éclatée');
-  // Le cadre pointillé est une limite de détection réelle fondée sur les cinq bouts des doigts.
+  // Le cadre pointillé délimite toute l'image webcam utile ; seule la marge physique des doigts reste exclue.
   g = new GestureEngine({ width: 1000, height: 800 }); let outFrame;
   for (let i = 0; i < 5; i++) outFrame = g.update([{ landmarks: synthHand('point', 0.05, 0.45), handedness: 'Right' }], (i + 1) * 33, 1);
   assert.equal(outFrame.hands, 0, 'les bouts des doigts hors du cadre : aucune main acceptée');
-  assert.equal(outFrame.detectedHands.length, 0, 'une main hors zone est absente de l’aperçu traité');
+  assert.equal(outFrame.detectedHands.length, 0, 'une main au-delà du bord physique est absente de l’aperçu traité');
+  // Une main proche du bord de la webcam reste pilotable, même en dehors de l'ancienne zone de calibration.
+  g = new GestureEngine({ width: 1000, height: 800 });
+  const fullFrame = g.update([{ landmarks: synthHand('point', 0.12, 0.45), handedness: 'Right' }], 33, 1);
+  assert.equal(fullFrame.hands, 1, 'une main dans le bord gauche du cadre global est détectée');
+  assert.equal(fullFrame.cursor?.visible, true, 'la main conserve le pilotage sur toute la largeur de la webcam');
   // Un poignet peut sortir du cadre : tant que les cinq bouts des doigts restent dedans, la main reste détectée.
   g = new GestureEngine({ width: 1000, height: 800 }); const partial = synthHand('open', 0.65, 0.45);
   partial[0].y = 0.76;
   const partialFrame = g.update([{ landmarks: partial, handedness: 'Right' }], 33, 1);
-  assert.equal(partialFrame.hands, 1, 'poignet hors cadre : les doigts restent suivis');
+  assert.equal(partialFrame.hands, 1, 'poignet légèrement hors cadre : les doigts restent suivis tant que la main est au-dessus de la taille');
+  // Le bas de l'image reste détectable par la webcam mais ne doit plus déclencher de commandes au niveau de la taille.
+  g = new GestureEngine({ width: 1000, height: 800 });
+  const waistFrame = g.update([{ landmarks: synthHand('point', 0.5, 0.75), handedness: 'Right' }], 33, 1);
+  assert.equal(waistFrame.hands, 0, 'une main au niveau de la taille ne pilote plus le curseur');
+  assert.equal(waistFrame.cursor, null, 'aucun curseur actif lorsque la main descend à la taille');
   // Dès qu’un seul bout de doigt franchit la bordure, les mouvements de cette main sont ignorés.
   g = new GestureEngine({ width: 1000, height: 800 }); const fingerOut = synthHand('open', 0.65, 0.45);
   fingerOut[16].y = 0.9;
@@ -428,6 +438,13 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.ok(edgePress.some(e => e.type === 'press'), 'le test a bien commencé un appui droit');
   assert.ok(edgeExit.events.some(e => e.type === 'cancel' && e.reason === 'outside-zone'), 'sortie du cadre annule immédiatement un appui');
   assert.equal(edgeExit.events.some(e => e.type === 'click'), false, 'sortir du cadre ne peut jamais finir par un clic');
+  // Descendre la main au niveau de la taille annule aussi immédiatement un appui déjà commencé.
+  g = new GestureEngine({ width: 1000, height: 800 }); let waistTime = 0;
+  for (let i = 0; i < 4; i++) { waistTime += 33; g.update([{ landmarks: synthHand('point', 0.5, 0.45), handedness: 'Right' }], waistTime, 1); }
+  for (let i = 0; i < 4; i++) { waistTime += 33; g.update([{ landmarks: synthHand('pinch', 0.5, 0.45), handedness: 'Right' }], waistTime, 1); }
+  waistTime += 33; const waistExit = g.update([{ landmarks: synthHand('point', 0.5, 0.75), handedness: 'Right' }], waistTime, 1);
+  assert.ok(waistExit.events.some(e => e.type === 'cancel'), 'descendre la main à la taille annule un appui en cours');
+  assert.equal(waistExit.events.some(e => e.type === 'click'), false, 'la neutralisation au niveau de la taille ne peut pas terminer par un clic');
 
   assert.ok(dual.handCursors.left.x < 500 && dual.handCursors.right.x > 500, 'les étiquettes gauche/droite suivent directement les mains annoncées par MediaPipe, après le miroir visuel');
   const h1 = new GestureEngine({ width: 1000, height: 800, handedness: 'right' }); h1.update([{ landmarks: synthHand('point', 0.36, 0.4), handedness: 'Right' }, { landmarks: synthHand('point', 0.64, 0.4), handedness: 'Left' }], 10, 1);
@@ -482,7 +499,7 @@ test('Sécurité : bibliothèques auto-hébergées intègres, CSP sans CDN, tél
   delete globalThis.DOMParser;
 });
 
-test('SENSE : zone de contrôle réduite, curseur réactif et anticipable', async () => {
+test('SENSE : détection sur tout le cadre, curseur réactif et zone de mouvement compacte', async () => {
   const { GestureEngine, synthHand, analyzeHand, DEFAULT_ZONE } = await import('./gestures.js');
   assert.ok(DEFAULT_ZONE >= 0.7 && DEFAULT_ZONE < 1, 'zone utile plus petite que la calibration');
   const span = zone => { const r = new GestureEngine({ width: 1000, height: 800, zone }).zoneRect(); return r.x1 - r.x0; };
@@ -493,6 +510,7 @@ test('SENSE : zone de contrôle réduite, curseur réactif et anticipable', asyn
   assert.match(senseUi, /handle\.setPointerCapture\?\.\(pointerId\)/, 'le déplacement reste suivi même si le pointeur sort de la poignée');
   assert.match(senseUi, /e\.key === 'ArrowLeft'/, 'la position peut aussi être ajustée au clavier');
   assert.match(styles, /\.sense-preview-grip\{[^}]*pointer-events:auto/, 'la poignée reste interactive sans bloquer le reste de l’aperçu');
+  assert.match(senseUi, /strokeRect\(margin \* W, margin \* H, \(1 - 2 \* margin\) \* W, \(1 - 2 \* margin\) \* H\)/, 'les pointillés matérialisent le cadre global de la webcam');
   const g = new GestureEngine({ width: 1000, height: 800 }), r = g.zoneRect();
   assert.equal(Math.round(g.map({ x: 1 - r.x1, y: r.cy }).x), 1000, 'bord de la zone → bord droit de l’écran (image miroir)');
   assert.equal(Math.round(g.map({ x: 1 - r.x0, y: r.cy }).x), 0, 'bord opposé → bord gauche');

@@ -31,6 +31,10 @@ export function tuning({ smoothing = 5, pinch = 5, speed = 1 } = {}) {
 export const DEFAULT_CALIBRATION = { x0: 0.14, y0: 0.1, x1: 0.86, y1: 0.74 };
 /** Part de la zone calibrée réellement utilisée pour couvrir l'écran : < 1 garde une marge de précision tout en laissant les doigts bouger plus librement. */
 export const DEFAULT_ZONE = 0.84;
+/** Marge de sécurité interne au cadre physique de la webcam. */
+export const FRAME_MARGIN = 0.015;
+/** Sous cette hauteur du poignet dans l'image, les gestes sont neutralisés (main au niveau de la taille). */
+export const WAIST_LIMIT = 0.78;
 
 /* ---------- Géométrie de la main ---------- */
 export function analyzeHand(lm, aspect = 4 / 3) {
@@ -49,7 +53,7 @@ export function analyzeHand(lm, aspect = 4 / 3) {
   const up = ['index', 'middle', 'ring', 'pinky'].filter(f => ext[f]).length;
   const pose = up === 4 ? 'open' : ext.index && !ext.middle && !ext.ring && !ext.pinky ? 'point' : up === 0 ? 'fist' : ext.index && ext.middle && !ext.ring && !ext.pinky ? 'two' : 'other';
   const palmCenter = [0, 5, 9, 13, 17].reduce((c, i) => ({ x: c.x + lm[i].x / 5, y: c.y + lm[i].y / 5 }), { x: 0, y: 0 });
-  const inFrame = [4, 8, 12, 16, 20].every(i => lm[i].x > 0.015 && lm[i].x < 0.985 && lm[i].y > 0.015 && lm[i].y < 0.985);
+  const inFrame = [4, 8, 12, 16, 20].every(i => lm[i].x > FRAME_MARGIN && lm[i].x < 1 - FRAME_MARGIN && lm[i].y > FRAME_MARGIN && lm[i].y < 1 - FRAME_MARGIN);
   return { pose, ext, palm, pinchRatio: reach > 0.95 ? pinchRatio : 9, reach, tip: { x: lm[8].x, y: lm[8].y }, mid: { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }, wrist: { x: lm[0].x, y: lm[0].y }, palmCenter, inFrame };
 }
 
@@ -83,21 +87,20 @@ export class GestureEngine {
   }
   /** Le pointeur système est réservé à la main droite. La gauche garde uniquement les gestes secondaires. */
   pickPrimary(hands) { return hands.find(hand => (hand.displaySide || hand.side) === 'right') || null; }
-  /** Le cadre pointillé est une frontière de détection, pas seulement une zone de mise à l'échelle. */
+  /** La détection couvre toute l'image utile ; zoneRect() ne sert qu'à amplifier les mouvements du curseur. */
   insideZone(point) {
     if (!point) return false;
-    const z = this.zoneRect(), x = this.opts.mirror ? 1 - point.x : point.x;
-    return x >= z.x0 && x <= z.x1 && point.y >= z.y0 && point.y <= z.y1;
+    const x = this.opts.mirror ? 1 - point.x : point.x;
+    return x >= FRAME_MARGIN && x <= 1 - FRAME_MARGIN
+      && point.y >= FRAME_MARGIN && point.y <= 1 - FRAME_MARGIN;
   }
-  /** Le suivi dépend des cinq bouts des doigts, pas du poignet ni du reste de la main. */
+  /** Les cinq bouts des doigts doivent rester dans le cadre physique de la webcam. */
   insideHandZone(hand) {
     const points = hand?.landmarks;
     if (points?.length !== 21) return false;
     return [4, 8, 12, 16, 20].every(i => {
       const p = points[i];
-      return Number.isFinite(p?.x) && Number.isFinite(p?.y)
-        && p.x > 0.015 && p.x < 0.985 && p.y > 0.015 && p.y < 0.985
-        && this.insideZone(p);
+      return Number.isFinite(p?.x) && Number.isFinite(p?.y) && this.insideZone(p);
     });
   }
   /** Deux positions visuelles indépendantes, une par main, sans changer le pointeur qui pilote les actions. */
@@ -128,8 +131,8 @@ export class GestureEngine {
     const candidates = raw.filter(h => h?.landmarks?.length === 21)
       .map(h => ({ ...h, a: analyzeHand(h.landmarks, aspect), side: /left/i.test(h.handedness || '') ? 'left' : /right/i.test(h.handedness || '') ? 'right' : '' }))
       .filter(h => h.a.palm > 0.035);
-    // Les cinq bouts des doigts doivent rester dans le cadre pointillé ; poignet et articulations peuvent en sortir.
-    const hands = candidates.filter(h => this.insideHandZone(h));
+    // Les doigts restent dans le cadre complet ; sous la limite du poignet, la main est détectée mais ne pilote plus rien.
+    const hands = candidates.filter(h => this.insideHandZone(h) && h.a.wrist.y < WAIST_LIMIT);
     const outsideZone = candidates.length > 0 && hands.length === 0;
     if (!hands.length) {
       // Une main sortie du cadre perd ses commandes immédiatement : aucun clic ne peut se terminer hors zone.
