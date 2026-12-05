@@ -13,7 +13,7 @@ export const hasKind = k => kinds.has(k);
 export const available = () => !!layer;
 export const listWindows = () => [...wins.values()].map(w => ({ id: w.id, kind: w.kind, title: w.title, minimized: w.min, maximized: w.max, focused: w.el.classList.contains('focused') }));
 export const getWindow = id => wins.get(id) || null;
-const compact = () => !!layer && layer.clientWidth < 700;
+const compact = () => !!layer && layer.clientWidth < 700 && !globalThis.matchMedia?.('(max-width: 899px) and (orientation: landscape)').matches;
 
 export function initWindows(el) {
   layer = el; if (!layer) return;
