@@ -4,6 +4,24 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const real = globalThis.fetch;
+
+test('zoom 3D : le point visé reste sous le curseur pendant le rapprochement', async () => {
+  const { zoomOrbitToAnchor } = await import('./modeler.js');
+  const vector = (x, y, z) => ({
+    x, y, z,
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    multiplyScalar(k) { this.x *= k; this.y *= k; this.z *= k; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    toArray() { return [this.x, this.y, this.z]; }
+  });
+  const camera = vector(0, 0, 10), target = vector(0, 0, 0), anchor = vector(2, 0, 0);
+  assert.equal(zoomOrbitToAnchor(camera, target, anchor, 2), true);
+  assert.deepEqual(camera.toArray(), [1, 0, 5]);
+  assert.deepEqual(target.toArray(), [1, 0, 0]);
+  assert.equal((anchor.x - camera.x) / (camera.z - anchor.z), 0.2, 'le point conserve sa position projetée');
+  assert.equal(zoomOrbitToAnchor(camera, target, anchor, 0), false, 'un facteur invalide ne déplace pas la caméra');
+});
+
 const iso = d => d && new Date(d).toISOString().slice(0, 10);
 test('manifeste des ressources 3D : chemins, tailles et empreintes SHA-256', () => {
   const manifest = JSON.parse(readFileSync('MANIFEST.json', 'utf8'));
@@ -411,7 +429,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   g = new GestureEngine({ width: 1000, height: 800 }); assert.deepEqual(run(g, [['open', 40]]).filter(e => e === 'palm'), ['palm'], 'main ouverte immobile : un seul menu');
   g = new GestureEngine({ width: 1000, height: 800 }); assert.ok(run(g, [['open', 3, 0.655], ['open', 12, i => 0.655 - 0.032 * i]]).includes('swipe:right'), 'balayage détecté (image miroir)');
   g = new GestureEngine({ width: 1000, height: 800, swipe: false }); assert.equal(run(g, [['open', 3, 0.655], ['open', 12, i => 0.655 - 0.032 * i]]).some(e => e.startsWith('swipe')), false, 'balayage désactivable');
-  g = new GestureEngine({ width: 1000, height: 800 }); const two = []; for (let i = 0; i < 8; i++) { g.__t = (g.__t || 0) + 33; two.push(...g.update([{ landmarks: synthHand('pinch', 0.4 - 0.01 * i, 0.45) }, { landmarks: synthHand('pinch', 0.6 + 0.01 * i, 0.45) }], g.__t, 1).events); }
+  g = new GestureEngine({ width: 1000, height: 800 }); const two = []; for (let i = 0; i < 8; i++) { g.__t = (g.__t || 0) + 33; const frame = g.update([{ landmarks: synthHand('pinch', 0.4 - 0.01 * i, 0.45), handedness: 'Right' }, { landmarks: synthHand('pinch', 0.6 + 0.01 * i, 0.45), handedness: 'Left' }], g.__t, 1); two.push(...frame.events); for (const event of frame.events.filter(e => e.type === 'zoomstart' || e.type === 'zoom')) { assert.equal(event.x, frame.handCursors.right.x, 'le point de zoom suit la main droite en X'); assert.equal(event.y, frame.handCursors.right.y, 'le point de zoom suit la main droite en Y'); } }
   assert.equal(two.find(e => e.type !== 'found').type, 'zoomstart'); assert.ok(two.filter(e => e.type === 'zoom').every(e => e.factor > 1), 'mains qui s’écartent = zoom avant'); assert.equal(two.some(e => e.type === 'click'), false);
   const dual = new GestureEngine({ width: 1000, height: 800 }).update([{ landmarks: synthHand('point', 0.36, 0.44), handedness: 'Right' }, { landmarks: synthHand('point', 0.64, 0.44), handedness: 'Left' }], 33, 1);
   assert.deepEqual(Object.keys(dual.handCursors).sort(), ['left', 'right'], 'deux repères indépendants sont fournis'); assert.equal(dual.handCursors.left.side, 'left'); assert.equal(dual.handCursors.right.side, 'right');
