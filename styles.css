@@ -804,3 +804,22 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
   .dock-item { min-height: 36px; }
 }
 
+/* Cibles tactiles confortables en paysage : garder les fonctions PC sans viser au pixel près. */
+@media (max-width: 899px) and (orientation: landscape) and (pointer: coarse) {
+  .icon-btn, .chip-btn, .hwin-btn { min-width: 36px; min-height: 36px; }
+  .hwin-btn { width: 36px; height: 36px; }
+  .hwin-bar { min-height: 44px; padding: 4px 6px 4px 10px; gap: 6px; }
+  .hwin-resize { width: 30px; height: 30px; }
+  .m3d-btn { width: 40px; height: 40px; flex: none; }
+  .m3d-tools { gap: 5px; padding: 5px 7px; }
+  .m3d-explode-btn { min-height: 40px; }
+  .web-tabs .mini { width: 32px; height: 32px; }
+  .web-tabs .mini .i { width: 15px; height: 15px; }
+  .plot-expression-apply, .plot-expression-remove, .plot-add { min-height: 38px; }
+  .card-wrap .detach { width: 36px; height: 36px; }
+  .sense-preview-grip { width: 28px; height: 28px; }
+  .dock-item { min-height: 42px; }
+  .dock-item .i { width: 20px; height: 20px; }
+  .send-btn, .mic-btn { width: 42px; height: 42px; }
+}
+
