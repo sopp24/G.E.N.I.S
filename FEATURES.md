@@ -40,7 +40,7 @@
 | Responsive (ordinateur, tablette, mobile), accessibilité | Réel | `styles.css`, `ui.js` |
 | Réglages complets, PWA installable, hors ligne partiel | Réel | `panels.js`, `sw.js`, `manifest.webmanifest` |
 | Dépôt prêt pour GitHub (modules à la racine, ressources regroupées en sous-dossiers), vérifications locales (`npm run verify`), variables d'environnement, docs | Réel | ce dépôt |
-| **v4.14.3 — Catalogue GLB local** (ADN, Cerveau, Cœur, Réacteur ARC ; quatre fichiers autonomes chargés à la demande depuis `models/`, sans IA) | Réel | `model-spec.js`, `modeler.js`, `models/*.glb` |
+| **v4.14.12 — Catalogue GLB local** (ADN, Cerveau, Cœur, Réacteur ARC ; six ressources autonomes chargées à la demande depuis `models/`, sans IA) | Réel | `model-spec.js`, `modeler.js`, `models/` |
 | **v4.7 — Atelier 3D éditable** (sélection, glisser-déplacer, inspecteur, clavier, ajout, duplication, suppression, annuler/rétablir, aimantation, export STL/OBJ/JSON, analyse chiffrée) | Réel | `model-edit.js`, `model-editor.js`, `modeler.js` |
 | **v4.7 — Pages web** (fenêtre isolée, mode lecture, plusieurs fenêtres ; l'IA ouvre ou lit une page ; Wikipédia en direct, autres sites via la passerelle) | Réel (lecture hors Wikipédia : passerelle à jour) | `webview.js`, `web-read.js`, `web-url.js`, `connector-web.js`, `worker.js` |
 | **v4.7 — Constats** (rapport local modifiable, gravité, source page ou pièce, export Markdown ; alimenté par vous, l'analyse du modèle ou l'IA) | Réel | `findings.js`, `report.js` |

@@ -72,13 +72,13 @@ Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`,
 - **`web-url.js`** (pur) : validation d'adresses (https public, pas d'IP ni de réseau local, même origine signalée). **`web-read.js`** : lecture de texte (Wikipédia en direct par l'API, le reste par `gateway.page` → route `/proxy/page` du Worker, qui extrait le texte sans DOM et revalide chaque redirection). **`webview.js`** : fenêtre (iframe `sandbox` ou mode lecture). **`connector-web.js`** : `web_open_page` (permission `web.open`), `web_read_page` (permission `web.read`, *Demander*).
 - **`findings.js`** : rapport local borné (200 constats), textes nettoyés, sources validées, export Markdown. **`report.js`** : la fenêtre. Alimenté par l'utilisateur, par `analyze()` du modèle (`studio_model_inspect`) ou par `studio_finding_add`.
 
-### Catalogue de modèles GLB locaux (v4.14.3)
+### Catalogue de modèles GLB locaux (v4.14.12)
 
-Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `model-spec.js`. Il contient des scènes procédurales ainsi que quatre entrées fichier : **Cerveau**, **ADN**, **Cœur** et **Réacteur ARC**. `presetFile(id)` associe ces entrées aux chemins `models/Cerveau.glb`, `models/DNA (2).glb`, `models/Cœur.glb` et `models/Réacteur ARC.glb`.
+Le catalogue de l'Atelier est partagé par `PRESETS` et `presetList()` dans `model-spec.js`. Il contient des scènes procédurales ainsi que six entrées fichier : **Cerveau**, **ADN**, **Cœur**, **Réacteur ARC**, **Armure Mark LXXXV** et **E.D.I.T.H.**. `presetFile(id)` associe ces entrées aux chemins `models/Cerveau.glb`, `models/DNA (2).glb`, `models/Cœur.glb`, `models/Réacteur ARC.glb`, `models/Armure Mark LXXXV.glb.gz` et `models/E.D.I.T.H.glb`.
 
-`modeler.js` repère une entrée fichier, récupère le GLB sur la même origine au moment de son ouverture (`fetch` avec `credentials: 'same-origin'`), puis le traite par le même chargeur que les fichiers GLB locaux. Les modèles ne sont donc pas téléchargés au démarrage de l'application. Le contrôle GLB/glTF refuse les ressources externes non intégrées ; le chargeur conserve les plafonds de **60 Mio** et **3 millions de triangles**.
+`modeler.js` repère une entrée fichier, récupère le GLB sur la même origine au moment de son ouverture (`fetch` avec `credentials: 'same-origin'`), puis le traite par le même chargeur que les fichiers GLB locaux. L'archive gzip de l'armure est décompactée en mémoire avant le chargement glTF. Les modèles ne sont donc pas téléchargés au démarrage de l'application. Le contrôle GLB/glTF refuse les ressources externes non intégrées ; le chargeur conserve les plafonds de **60 Mio** et **3 millions de triangles**.
 
-**Distinction importante :** `Atelier > Modèles` est l'emplacement dans l'interface, pas un chemin GitHub. Les fichiers statiques sont rangés à la racine du dépôt dans `models/`. Les quatre GLB y sont suivis par Git et le catalogue les charge à l'ouverture. Le chemin relatif est résolu depuis `modeler.js`, ce qui fonctionne également sous le chemin GitHub Pages `/G.E.N.I.S/`.
+**Distinction importante :** `Atelier > Modèles` est l'emplacement dans l'interface, pas un chemin GitHub. Les fichiers statiques sont rangés à la racine du dépôt dans `models/`. Les six ressources 3D y sont suivies par Git et le catalogue les charge à l'ouverture. Le chemin relatif est résolu depuis `modeler.js`, ce qui fonctionne également sous le chemin GitHub Pages `/G.E.N.I.S/`.
 
 ### Thème JARVIS
 
