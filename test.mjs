@@ -8,6 +8,7 @@ const real = globalThis.fetch;
 test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles', () => {
   const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
   const sense = readFileSync(new URL('./sense.js', import.meta.url), 'utf8');
+  const windows = readFileSync(new URL('./windows.js', import.meta.url), 'utf8');
   assert.match(css, /@media \(max-width: 899px\) and \(orientation: landscape\)/);
   assert.match(css, /grid-template-areas: "top top" "nav main"/);
   assert.match(css, /grid-template-areas: "hero thread" "composer thread"/);
@@ -16,6 +17,9 @@ test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles',
   assert.match(css, /env\(safe-area-inset-left\)/);
   assert.match(css, /pointer: coarse/);
   assert.match(sense, /ideal: touchDevice \? 30 : 60/);
+  assert.match(windows, /const compact = \(\) => .*clientWidth < 700 && !globalThis\.matchMedia\?\.\('\(max-width: 899px\) and \(orientation: landscape\)'\)\.matches/);
+  assert.match(windows, /bar\.addEventListener\('pointerdown', e => start\(e, 'move'\)\)/);
+  assert.match(windows, /grip\.addEventListener\('pointerdown', e => start\(e, 'size'\)\)/);
 });
 
 
