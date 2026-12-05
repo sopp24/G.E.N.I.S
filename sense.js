@@ -107,7 +107,8 @@ async function tuneDelegate() {
   } catch (e) { console.warn('[SENSE] comparaison des moteurs impossible', e); }
 }
 async function startCamera(gen = S.gen) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, max: 60 } } }); // 60 i/s si la webcam le permet : moitié moins d'attente entre deux images
+  const touchDevice = globalThis.matchMedia?.('(pointer: coarse)').matches || false;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: touchDevice ? 30 : 60, max: 60 } } }); // cadence adaptée au mobile pour limiter chauffe et batterie ; 60 i/s restent possibles
   if (gen !== S.gen) { stream.getTracks().forEach(t => t.stop()); throw Object.assign(new Error('Annulé.'), { name: 'Cancelled' }); } // désactivé pendant la demande : la caméra est rendue aussitôt
   if (!S.video) { S.video = h('video', { class: 'sense-video', playsinline: true, muted: true, autoplay: true, 'aria-label': 'Aperçu de la caméra (local)', disablepictureinpicture: true }); S.video.muted = true; }
   S.video.srcObject = stream; S.stream = stream; await S.video.play().catch(() => {});
