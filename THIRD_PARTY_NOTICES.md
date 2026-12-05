@@ -22,7 +22,7 @@ Le redimensionnement des fenêtres utilise les événements de pointeur, les sty
 
 ## Ressources 3D du catalogue
 
-Les quatre fichiers `.glb` du catalogue sont des **ressources 3D statiques** rangées dans `models/`, pas des bibliothèques JavaScript ni des dépendances npm. Ils ne sont donc pas inclus dans `vendor-manifest.json` et ne sont pas régénérés par `npm run vendor`. Leur provenance et leurs droits d'utilisation doivent être documentés séparément avec les ressources avant toute redistribution ; la présente liste de bibliothèques ne vaut pas attribution de licence pour ces modèles. Ce dossier de ressources ne doit pas être confondu avec la rubrique **Atelier > Modèles** de l'interface.
+Les six ressources 3D du catalogue (cinq fichiers `.glb` et une archive `.glb.gz`) sont des **ressources statiques** rangées dans `models/`, pas des bibliothèques JavaScript ni des dépendances npm. Ils ne sont donc pas inclus dans `vendor-manifest.json` et ne sont pas régénérés par `npm run vendor`. Leur provenance et leurs droits d'utilisation doivent être documentés séparément avec les ressources avant toute redistribution ; la présente liste de bibliothèques ne vaut pas attribution de licence pour ces modèles. Ce dossier de ressources ne doit pas être confondu avec la rubrique **Atelier > Modèles** de l'interface.
 
 
 Les textes complets des licences sont disponibles dans chaque paquet npm (`node_modules/<paquet>/LICENSE` après `npm install`) et sur les dépôts officiels des projets.

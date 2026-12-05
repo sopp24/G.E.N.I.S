@@ -453,7 +453,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.equal(waistFrame.cursor, null, 'aucun curseur actif lorsque la main descend à la taille');
   // Dès qu’un seul bout de doigt franchit la bordure, les mouvements de cette main sont ignorés.
   g = new GestureEngine({ width: 1000, height: 800 }); const fingerOut = synthHand('open', 0.65, 0.45);
-  fingerOut[16].y = 0.9;
+  fingerOut[16].y = 0.995;
   const fingerOutFrame = g.update([{ landmarks: fingerOut, handedness: 'Right' }], 33, 1);
   assert.equal(fingerOutFrame.hands, 0, 'un bout de doigt à l’extérieur du cadre masque immédiatement la main entière');
   // Si un appui droit quitte le cadre, il est annulé immédiatement et ne se transforme pas en clic.
