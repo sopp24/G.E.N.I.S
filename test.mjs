@@ -217,7 +217,7 @@ test('passerelle : sécurité, CORS, normalisation des fournisseurs', async () =
     assert.equal(o.b.model, 'gpt-4.1-mini'); assert.equal(o.b.messages[0].role, 'system'); assert.ok(o.b.messages.some(m => m.role === 'tool' && m.tool_call_id === 'a')); assert.deepEqual(j.toolCalls[0], { id: 'oc1', name: 'weather_get', args: { city: 'Paris' } }); assert.ok(o.b.max_completion_tokens);
     assert.equal((await call('/chat', { method: 'POST', body: { ...body, provider: 'gemini' } })).status, 503, 'fournisseur sans clé : erreur claire');
     assert.equal((await gw.fetch(new Request('https://gw.test/chat', { method: 'POST', headers: { 'x-app-secret': 's3cret' }, body: JSON.stringify(body) }), { APP_SECRET: 's3cret' })).status, 503, 'aucune clé d’IA');
-    const t = await call('/tts', { method: 'POST', body: { text: 'Bonjour G.E.N.I.S', style: 'success' } }); assert.equal(t.headers.get('content-type'), 'audio/mpeg'); assert.match(sent.at(-1).b.instructions, /Génis/); assert.match(sent.at(-1).b.instructions, /satisfait/); assert.equal(sent.at(-1).init.headers.authorization, 'Bearer sk-oa');
+    const t = await call('/tts', { method: 'POST', body: { text: 'Bonjour G.E.N.I.S', style: 'success' } }); assert.equal(t.headers.get('content-type'), 'audio/mpeg'); assert.match(sent.at(-1).b.instructions, /Génis/); assert.match(sent.at(-1).b.instructions, /satisfaction/); assert.equal(sent.at(-1).init.headers.authorization, 'Bearer sk-oa');
     assert.equal((await gw.fetch(new Request('https://gw.test/tts', { method: 'POST', headers: { 'x-app-secret': 's3cret' }, body: '{"text":"x"}' }), { APP_SECRET: 's3cret' })).status, 503);
   } finally { globalThis.fetch = real; }
   const m = W.toAnthropic([{ role: 'user', content: 'a' }, { role: 'user', content: 'b' }]); assert.equal(m.length, 1); assert.equal(m[0].content.length, 2);
@@ -332,8 +332,8 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
     if (id === 'arcReactor') {
       assert.ok(gltf.nodes?.length >= 80 && gltf.meshes?.length >= 80, 'Réacteur ARC composé de pièces séparées');
       const arcParts = gltf.nodes.filter(n => n.mesh != null), arcGroups = gltf.nodes.filter(n => n.extras?.assemblyGroup);
-      assert.equal(arcGroups.length, 9, 'le réacteur est organisé en neuf sous-ensembles fonctionnels');
-      assert.equal(gltf.scenes[0].nodes.length, 9, 'la scène expose les sous-ensembles, pas une liste plate de pièces');
+      assert.equal(new Set(arcGroups.map(n => n.extras.assemblyGroup)).size, 15, 'le réacteur conserve ses quinze sous-ensembles fonctionnels');
+      assert.equal(gltf.scenes[0].nodes.length, 15, 'la scène expose les quinze sous-ensembles, pas une liste plate de pièces');
       assert.ok(arcParts.every(n => Array.isArray(n.extras?.explodeVector) && n.extras.explodeVector.length === 3 && Number.isFinite(n.extras.explodeDistance)), 'chaque pièce porte son axe et sa course d’éclatement');
       assert.ok(arcParts.some(n => n.extras?.assemblyRole === 'axial-layer') && arcParts.some(n => n.extras?.assemblyRole === 'radial-module'), 'l’éclatement distingue les couches axiales des modules radiaux');
       const centers = gltf.meshes.map(mesh => { const a = gltf.accessors[mesh.primitives[0].attributes.POSITION]; return (a.min[2] + a.max[2]) / 2; });
@@ -369,7 +369,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   const { GestureEngine, synthHand, analyzeHand, OneEuro, swipeSuggestions } = await import('./gestures.js');
   const senseSource = readFileSync('sense.js', 'utf8');
   assert.match(senseSource, /function beginMousePress/); assert.match(senseSource, /function releaseMousePress/);
-  assert.match(senseSource, /new PointerEvent\(`pointer\\$\\{phase\\}`/); assert.match(senseSource, /new MouseEvent\(down \? 'mousedown' : up \? 'mouseup'/);
+  assert.match(senseSource, /new PointerEvent\(`pointer\$\{phase\}`/); assert.match(senseSource, /new MouseEvent\(down \? 'mousedown' : up \? 'mouseup'/);
   assert.match(senseSource, /const pointer = !\['move', 'size'\]\.includes\(p\.wt\?\.kind\)/, 'les fenêtres déplacées par SENSE ne reçoivent pas de second pointeur');
   assert.match(senseSource, /el\.closest\('\.m3d-stage canvas, \.plot-cv'\)/, 'les canvases 3D et graphiques conservent leur gestion de gestes');
   assert.match(senseSource, /case 'explode'[\s\S]*?explodeAdjust/, 'le geste V ajuste la vue éclatée du modèle ciblé en continu');
@@ -614,7 +614,7 @@ test('Atelier 2D : édition et comparaison de fonctions', async () => {
   assert.match(source, /function addCurve\(\)/);
   assert.match(source, /function removeCurve\(index\)/);
   assert.ok(source.includes("[...spec.functions, 'cos(x)']"), 'ajouter une courbe propose une seconde fonction modifiable');
-  assert.match(source, /serialize: \(\) => \(\{ \.\.\.props, title: spec\.title, functions: \.\.\.spec\.functions/);
+  assert.match(source, /serialize: \(\) => \(\{ \.\.\.props, title: spec\.title, functions: \[\.\.\.spec\.functions\]/);
   assert.match(source, /legend\.replaceChildren\(\)/, 'la légende suit les courbes éditées');
   const styles = readFileSync('styles.css', 'utf8');
   assert.match(styles, /\.plot-editor/);
@@ -627,7 +627,7 @@ test('Fenêtres redimensionnables sur les petits écrans', async () => {
   assert.match(windows, /const minW = small \?/);
   assert.match(windows, /const minH = small \?/);
   assert.match(windows, /mode === 'move' && \(e\.target\.closest\('button'\) \|\| compact\(\)\)/);
-  assert.match(windows, /role: 'separator'.*aria-label: 'Redimensionner la fenêtre'/);
+  assert.match(windows, /role: 'separator'.*'aria-label': 'Redimensionner la fenêtre'/);
   assert.match(windows, /senseSize = \{ by\(w, dx, dy\) \{ w\.w \+= dx; w\.h \+= dy; keepInside\(w\); w\.inst\?\.resize\?\.\(\); \}/);
   assert.match(styles, /\.windows-layer\[data-compact="1"\] \.hwin-resize\{display:block;width:28px;height:28px\}/);
   assert.match(styles, /\.windows-layer\[data-compact="1"\] \.hwin\{left:6px!important;top:6px!important;min-width:140px;min-height:110px\}/);

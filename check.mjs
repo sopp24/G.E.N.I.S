@@ -8,7 +8,7 @@ const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
   return entry.isFile() ? [`${dir}/${entry.name}`] : [];
 });
 let bad = 0;
-for (const file of walk('.').filter(f => /\\.m?js$/i.test(f) && !THIRD_PARTY.test(f.split('/').pop()))) {
+for (const file of walk('.').filter(f => /\.m?js$/i.test(f) && !THIRD_PARTY.test(f.split('/').pop()))) {
   try { parse(readFileSync(file, 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }); }
   catch (e) { bad++; console.error(`✗ ${file}:${e.loc?.line}:${e.loc?.column} ${e.message}`); }
 }
