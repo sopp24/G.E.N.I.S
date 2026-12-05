@@ -260,6 +260,8 @@ export class GestureEngine {
 
     /* Curseur principal : index droit. Aucun geste de clic n'est généré par la main gauche. */
     const target = this.map(s.press && canPoint ? a.mid : a.tip);
+    // Le milieu pouce-index se déplace naturellement au pincement : compenser ce décalage évite de confondre le geste avec un glisser.
+    if (s.press && s.pinching && s.press.offset) { target.x += s.press.offset.x; target.y += s.press.offset.y; }
     let fx = this.fx.filter(target.x / W, t) * W, fy = this.fy.filter(target.y / H, t) * H;
     s.hist.push({ t, x: fx, y: fy }); while (s.hist.length && t - s.hist[0].t > 400) s.hist.shift();
     if (r > this.tune.pinchOff && !s.press && canPoint) s.stable = { t, x: fx, y: fy };
