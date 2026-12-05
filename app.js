@@ -10,7 +10,7 @@ import { confirmAction, askPermission, requestStrongAuth, voiceAnswer } from './
 import { runRequest, cancelRun, isRunning } from './brain.js';
 import { Listener } from './voice.js';
 import { tts } from './tts.js';
-import { unlockAudio } from './audio.js';
+import { unlockAudio, playCue } from './audio.js';
 import { setPerm } from './permissions.js';
 import { notify } from './notifications.js';
 import { extractFile } from './files.js';
@@ -40,8 +40,8 @@ function onVoice(raw) {
 }
 async function toggleMic(force) {
   const want = force ?? !listener.active;
-  if (!want) { listener.stop(); UI.setMic(false); return; }
-  try { await unlockAudio(); await listener.start(); setPerm('microphone.use', 'granted'); UI.setMic(true); UI.setCaption('Je vous écoute…', 'hint'); }
+  if (!want) { const wasActive = listener.active; listener.stop(); UI.setMic(false); if (wasActive) playCue('standby', getSettings().volume); return; }
+  try { await unlockAudio(); await listener.start(); playCue('listening', getSettings().volume); setPerm('microphone.use', 'granted'); UI.setMic(true); UI.setCaption('Je vous écoute…', 'hint'); }
   catch (e) { UI.setMic(false); toast(e.message || 'Microphone indisponible.', 'error'); }
 }
 function interrupt() { tts.stop(); const sp = activeSpace(); if (sp) cancelRun(sp.id); UI.settle(); }
