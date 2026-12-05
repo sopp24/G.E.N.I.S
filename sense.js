@@ -8,7 +8,7 @@ import { h, bus, toast, clamp, icon } from './util.js';
 import { getSettings, patchSettings } from './storage.js';
 import { GestureEngine, DEFAULT_CALIBRATION, DEFAULT_ZONE, Dwell, swipeSuggestions } from './gestures.js';
 import { modal } from './modals.js';
-import { audioContext } from './audio.js';
+import { playCue } from './audio.js';
 import { senseTarget, senseMove, senseSize, listWindows, focusWindow, arrange } from './windows.js';
 import { live } from './hud.js';
 
@@ -251,7 +251,7 @@ function pulse(kind = 'click') {
   if (!node) return;
   node.classList.remove('fx-click', 'fx-ok', 'fx-no'); void node.offsetWidth; node.classList.add(`fx-${kind}`); tick(kind);
 }
-function tick(kind) { if (!getSettings().senseSound) return; const c = audioContext(); if (!c || c.state !== 'running') return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = 'sine'; o.frequency.value = kind === 'no' ? 220 : kind === 'ok' ? 880 : 1320; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * (getSettings().volume ?? 1), t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.1); }
+function tick(kind) { const s = getSettings(); if (!s.senseSound) return; playCue(kind === 'no' ? 'reject' : kind === 'ok' ? 'accept' : 'tap', s.volume); }
 
 /* ---------- Cibles ---------- */
 const INTERACTIVE = 'button, a[href], input, select, textarea, summary, label, [role="button"], [role="switch"], [role="tab"], [tabindex]:not([tabindex="-1"]), .hwin-bar, .hwin-resize, .m3d-stage canvas, .plot-cv';
