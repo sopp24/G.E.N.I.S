@@ -1,0 +1,22 @@
+[
+  {
+    "path": "models/Armure Mark LXXXV.glb.gz",
+    "size_bytes": 2365029,
+    "sha256": "1a023f2f6b56ffb56c8bd7be955aae7142e1dc53facd4ddbb0d18d752d494308"
+  },
+  {
+    "path": "models/E.D.I.T.H.glb",
+    "size_bytes": 397492,
+    "sha256": "05f0d18a5e8e6d2999693b92fc31f6925007f68b96f19d64d5f6945cb2665ccc"
+  },
+  {
+    "path": "models/Réacteur ARC.glb",
+    "size_bytes": 2849060,
+    "sha256": "160ed5e29cd14867acf84057c995eecd04954e86573d745a1d4e65c7573f3366"
+  },
+  {
+    "path": "models/README.md",
+    "size_bytes": 6044,
+    "sha256": "905677f22ad488cef6a91d4fb9b0efc4678c72bf71f05c961973fd1bb653d06a"
+  }
+]
