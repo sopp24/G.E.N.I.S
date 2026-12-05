@@ -73,12 +73,12 @@ Tout ce qui « vit » à l'écran est fait de la même matière : un **ferroflui
 
 ### 1. Publier l'interface (GitHub Pages)
 
-Les modules applicatifs sont principalement à la racine pour être servis directement par GitHub Pages, sans build. Les quatre GLB sont rangés dans le dossier technique `models/` : c'est un chemin de ressources du dépôt, distinct de la rubrique **Atelier > Modèles** affichée sur le site. Conservez impérativement ce chemin relatif.
+Les modules applicatifs sont principalement à la racine pour être servis directement par GitHub Pages, sans build. Les ressources 3D sont rangées dans le dossier technique `models/` : c'est un chemin de ressources du dépôt, distinct de la rubrique **Atelier > Modèles** affichée sur le site. Conservez impérativement ce chemin relatif.
 
-1. Décompressez l'archive à la racine de votre copie du dépôt en conservant l'arborescence. Ajoutez et poussez les fichiers avec Git (`git add -A`, `git commit`, `git push`), ou utilisez **Add file › Upload files** en veillant à conserver le chemin des sous-dossiers. Les quatre modèles 3D sont déjà versionnés dans `models/` ; conservez ce chemin relatif lors du clonage ou de l'envoi du dépôt. GitHub accepte 100 fichiers par envoi ; si l'envoi échoue, faites-le en plusieurs fois. Aucun fichier applicatif du dépôt ne dépasse la limite de 25 Mo.
+1. Décompressez l'archive à la racine de votre copie du dépôt en conservant l'arborescence. Ajoutez et poussez les fichiers avec Git (`git add -A`, `git commit`, `git push`), ou utilisez **Add file › Upload files** en veillant à conserver le chemin des sous-dossiers. Les modèles 3D sont déjà versionnés dans `models/` ; conservez ce chemin relatif lors du clonage ou de l'envoi du dépôt. GitHub accepte 100 fichiers par envoi ; si l'envoi échoue, faites-le en plusieurs fois. Aucun fichier applicatif du dépôt ne dépasse la limite de 25 Mo.
 2. **Settings › Pages › Build and deployment** : *Source* = **Deploy from a branch**, branche **main**, dossier **/ (root)**.
 3. Au bout d'une minute : `https://sopp24.github.io/G.E.N.I.S/`. Ouvrez-la ; installez-la (menu du navigateur › *Installer l'application*, ou sur iPhone/iPad *Partager › Sur l'écran d'accueil*).
-4. *Facultatif* : les vérifications automatiques. Aucun workflow GitHub Actions n'est inclus dans ce dépôt plat (il exigerait un dossier `.github/workflows/`) ; `npm run verify` exécute les mêmes contrôles en local. Les fichiers commençant par un point (`.gitignore`, `.dev.vars.example`) peuvent être masqués par votre système : ils sont bien dans le dépôt.
+4. Le workflow **Vérification** de GitHub Actions contrôle automatiquement les push sur `main` et les pull requests vers `main`. Lancez `npm run verify` en local pour exécuter les mêmes contrôles avant un envoi. Les fichiers commençant par un point (`.gitignore`, `.dev.vars.example`) peuvent être masqués par votre système.
 
 Sans rien d'autre, G.E.N.I.S fonctionne déjà : minuteurs, rappels, réveils, calculs, météo, itinéraires, Wikipédia, mémoire, historique, automatisations, espaces de travail, lecture de pièces jointes. Les demandes complexes (« organise mon week-end à Lyon ») demandent une IA : étape suivante.
 
@@ -137,7 +137,7 @@ Raccourcis : `Alt+M` micro · `/` saisie · `Ctrl/Cmd+K` vue d'ensemble des espa
 ```bash
 npm install          # outils de test et de construction des bibliothèques : l'application n'a aucune dépendance à l'exécution
 npm run serve        # http://localhost:8080 (ou : python3 -m http.server 8080) — serveur local de test
-npm run verify       # syntaxe + 22 tests (métier, sécurité, Atelier, intégrité des bibliothèques, passerelle) + test de fumée de l'interface
+npm run verify       # contrôle syntaxique + tests métier/sécurité/Atelier + test de fumée de l'interface
 npm run vendor       # régénère les fichiers vendor-* depuis les versions épinglées (empreintes mises à jour dans vendor-manifest.json)
 npm run worker:dev   # passerelle en local (copiez .dev.vars.example en .dev.vars)
 ```

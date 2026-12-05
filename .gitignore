@@ -1,0 +1,12 @@
+# Dépendances et fichiers générés localement
+node_modules/
+.wrangler/
+
+# Secrets et variables locales Cloudflare Worker
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Fichiers temporaires de développement
+*.log
+.DS_Store
