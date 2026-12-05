@@ -1,6 +1,6 @@
 # Ressources 3D de G.E.N.I.S.
 
-Ce dossier contient les modèles chargés dans **Atelier > Modèles**. Le catalogue est défini dans `model-spec.js`; `modeler.js` charge chaque ressource à la demande depuis GitHub Pages.
+Ce dossier contient les modèles chargés dans **Atelier > Modèles**. Le catalogue est défini dans `model-spec.js`; `modeler.js` charge chaque ressource à la demande depuis GitHub Pages. Chaque visionneuse s'ouvre dans une fenêtre G.E.N.I.S redimensionnable indépendamment, avec une poignée en bas à droite utilisable à la souris, au doigt ou via SENSE.
 
 ## Fichiers du catalogue
 
