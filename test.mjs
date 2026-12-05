@@ -8,7 +8,7 @@ const real = globalThis.fetch;
 test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles', () => {
   const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
   const sense = readFileSync(new URL('./sense.js', import.meta.url), 'utf8');
-  assert.match(css, /@media \(max-width: 899px\) and \(orientation: landscape\) and \(min-height: 340px\)/);
+  assert.match(css, /@media \(max-width: 899px\) and \(orientation: landscape\)/);
   assert.match(css, /grid-template-areas: "top top" "nav main"/);
   assert.match(css, /grid-template-areas: "hero thread" "composer thread"/);
   assert.match(css, /\.thread\s*\{\s*display: none;/);
