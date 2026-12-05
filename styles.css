@@ -756,7 +756,8 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
   .app[data-thread=open] .thread { display: flex; animation: none; }
   .app[data-thread=open] .hero-text > :not(.state-label) { display: initial; }
   .composer { padding: 4px 10px 7px; }
-  .composer-hint { display: none; }
+  .composer-hint { display: flex; gap: 3px 10px; margin: 4px auto 0; font-size: .58rem; }
+  .composer-hint kbd { font-size: .56rem; }
   .composer-row { max-width: none; padding: 4px; border-radius: 13px; }
   #prompt { max-height: 72px; padding: 7px 8px; }
   .send-btn, .mic-btn { width: 38px; height: 38px; }
@@ -802,6 +803,7 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 339px) {
   .dock-label { display: none; }
   .dock-item { min-height: 36px; }
+  .composer-hint { display: none; }
 }
 
 /* Cibles tactiles confortables en paysage : garder les fonctions PC sans viser au pixel près. */
