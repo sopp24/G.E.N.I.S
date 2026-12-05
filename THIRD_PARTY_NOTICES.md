@@ -16,6 +16,10 @@ G.E.N.I.S ne charge **aucun script depuis un CDN**. Les bibliothèques ci-dessou
 
 La bibliothèque XLSX précédente (SheetJS 0.18.5, chargée depuis esm.sh) a été **retirée** : cette version comporte des vulnérabilités connues (pollution de prototype, déni de service) lors de la lecture de fichiers non fiables. Les classeurs `.xlsx` sont désormais lus par un extracteur interne (`files.js`) ; l'ancien format binaire `.xls` n'est plus pris en charge.
 
+## Fenêtres redimensionnables
+
+Le redimensionnement des fenêtres utilise les événements de pointeur, les styles CSS et les commandes clavier déjà fournis par le navigateur, ainsi que l'API SENSE existante. Aucune bibliothèque tierce ni dépendance supplémentaire n'est ajoutée pour cette fonction.
+
 ## Ressources 3D du catalogue
 
 Les quatre fichiers `.glb` du catalogue sont des **ressources 3D statiques** rangées dans `models/`, pas des bibliothèques JavaScript ni des dépendances npm. Ils ne sont donc pas inclus dans `vendor-manifest.json` et ne sont pas régénérés par `npm run vendor`. Leur provenance et leurs droits d'utilisation doivent être documentés séparément avec les ressources avant toute redistribution ; la présente liste de bibliothèques ne vaut pas attribution de licence pour ces modèles. Ce dossier de ressources ne doit pas être confondu avec la rubrique **Atelier > Modèles** de l'interface.
