@@ -5,6 +5,20 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const real = globalThis.fetch;
 
+test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles', () => {
+  const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  const sense = readFileSync(new URL('./sense.js', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width: 899px\) and \(orientation: landscape\)/);
+  assert.match(css, /grid-template-areas: "top top" "nav main"/);
+  assert.match(css, /grid-template-areas: "hero thread" "composer thread"/);
+  assert.match(css, /\.thread\s*\{\s*display: none;/);
+  assert.match(css, /\.app\[data-thread=open\] \.thread \{ display: flex;/);
+  assert.match(css, /env\(safe-area-inset-left\)/);
+  assert.match(css, /pointer: coarse/);
+  assert.match(sense, /ideal: touchDevice \? 30 : 60/);
+});
+
+
 test('zoom 3D : le point visé reste sous le curseur pendant le rapprochement', async () => {
   const { zoomOrbitToAnchor } = await import('./modeler.js');
   const vector = (x, y, z) => ({
@@ -617,7 +631,8 @@ test('Curseurs G.E.N.I.S : sémantique native et dessins bleus compacts', async 
   assert.ok(css.includes('cursor: var(--genis-cursor-nwse);'));
   assert.ok(css.includes('@media (hover:hover) and (pointer:fine)'), 'pointeurs personnalisés réservés aux souris et pavés tactiles');
   assert.ok(css.includes('html.sense-nocursor, html.sense-nocursor * { cursor: none !important; }'), 'SENSE conserve sa priorité');
-  const block = css.slice(css.indexOf('/* ---------- Curseurs G.E.N.I.S'));
+  const cursorStart = css.indexOf('/* ---------- Curseurs G.E.N.I.S');
+  const block = css.slice(cursorStart, css.indexOf('\n}', cursorStart) + 2);
   assert.ok(!/#f2c46d|#ffb14a|32px|34px|36px/.test(block), 'curseurs monochromes bleus et de taille compacte');
 });
 
