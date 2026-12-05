@@ -5,6 +5,26 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const real = globalThis.fetch;
 const iso = d => d && new Date(d).toISOString().slice(0, 10);
+test('manifeste des ressources 3D : chemins, tailles et empreintes SHA-256', () => {
+  const manifest = JSON.parse(readFileSync('MANIFEST.json', 'utf8'));
+  assert.ok(Array.isArray(manifest) && manifest.length >= 3, 'le manifeste contient les ressources 3D publiées');
+  const seen = new Set();
+  for (const entry of manifest) {
+    assert.ok(typeof entry.path === 'string' && entry.path.startsWith('models/'), 'chemin limité à models/');
+    assert.ok(entry.path.split('/').every(part => part && part !== '.' && part !== '..'), 'aucune traversée de chemin');
+    assert.ok(!seen.has(entry.path), `entrée dupliquée : ${entry.path}`);
+    seen.add(entry.path);
+    assert.ok(Number.isSafeInteger(entry.size_bytes) && entry.size_bytes > 0, `taille invalide : ${entry.path}`);
+    assert.match(entry.sha256, /^[a-f0-9]{64}$/i, `SHA-256 invalide : ${entry.path}`);
+    assert.ok(existsSync(entry.path), `fichier manquant : ${entry.path}`);
+    const bytes = readFileSync(entry.path);
+    assert.equal(bytes.length, entry.size_bytes, `${entry.path} : taille différente du manifeste`);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256, `${entry.path} : empreinte SHA-256 différente`);
+  }
+  for (const path of ['models/Armure Mark LXXXV.glb.gz', 'models/E.D.I.T.H.glb', 'models/Réacteur ARC.glb', 'models/README.md'])
+    assert.ok(seen.has(path), `ressource publiée absente du manifeste : ${path}`);
+});
+
 
 test('dates, heures et durées en français', async () => {
   const D = await import('./datetime-fr.js'), now = new Date(2026, 10, 16, 10, 0), day = d => d && D.isoDay(d);
@@ -294,12 +314,12 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
   const catalogLabels = M.presetList().map(p => p.label);
   assert.deepEqual(catalogLabels, [...catalogLabels].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' })), 'catalogue des modèles trié par ordre alphabétique');
   assert.equal(new Set(catalogLabels).size, catalogLabels.length, 'aucun doublon de libellé dans le catalogue');
-  const modelAssets = { brainHologram: 'models/Cerveau.glb', dna: 'models/DNA (2).glb', heartHologram: 'models/Cœur.glb', arcReactor: 'models/Réacteur ARC.glb' };
+  const modelAssets = { brainHologram: 'models/Cerveau.glb', dna: 'models/DNA (2).glb', heartHologram: 'models/Cœur.glb', arcReactor: 'models/Réacteur ARC.glb', edithHologram: 'models/E.D.I.T.H.glb' };
   const modelFiles = Object.values(modelAssets);
   assert.equal(new Set(modelFiles).size, modelFiles.length, 'aucun fichier 3D référencé deux fois');
   assert.deepEqual(readdirSync('models').filter(f => /\.glb$/i.test(f)).sort(), modelFiles.map(f => f.slice('models/'.length)).sort(), 'aucun GLB orphelin ni copie en doublon dans models/');
-  for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^models\/.+\.glb$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
-  assert.equal(M.presetFile('brainHologram'), 'models/Cerveau.glb'); assert.equal(M.presetFile('dna'), 'models/DNA (2).glb'); assert.equal(M.presetFile('dna2'), null); assert.equal(M.presetFile('heartHologram'), 'models/Cœur.glb'); assert.equal(M.presetFile('arcReactor'), 'models/Réacteur ARC.glb');
+  for (const { id, file } of M.presetList()) { if (file) { assert.equal(M.presetFile(id), file); assert.match(file, /^models\/.+\.glb(?:\.gz)?$/); } else { const s = M.presetScene(id); assert.ok(s.objects.length >= 1, id); } }
+  assert.equal(M.presetFile('brainHologram'), 'models/Cerveau.glb'); assert.equal(M.presetFile('dna'), 'models/DNA (2).glb'); assert.equal(M.presetFile('dna2'), null); assert.equal(M.presetFile('heartHologram'), 'models/Cœur.glb'); assert.equal(M.presetFile('arcReactor'), 'models/Réacteur ARC.glb'); assert.equal(M.presetFile('edithHologram'), 'models/E.D.I.T.H.glb');
   const dna2 = M.presetScene('dna2'); assert.equal(dna2.title, 'Double hélice d’ADN'); assert.equal(dna2.objects.length, 65, 'le deuxième ADN est le modèle procédural à deux brins');
   for (const [id, file] of Object.entries(modelAssets)) {
     assert.equal(M.presetFile(id), file);

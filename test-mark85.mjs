@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { presetList, presetFile } from './model-spec.js';
 
 test('armure Mark LXXXV : GLB autonome, optimisé et éclatable pièce par pièce', () => {
-  const path = 'models/Armure Mark LXXXV.glb', data = readFileSync(path), size = statSync(path).size;
+  const path = presetFile('ironManMark85'), compressed = readFileSync(path), data = gunzipSync(compressed), size = data.length;
+  assert.equal(path, 'models/Armure Mark LXXXV.glb.gz');
+  assert.ok(compressed.length < 10 * 1024 * 1024, 'archive gzip compacte');
   assert.equal(data.toString('ascii', 0, 4), 'glTF');
   assert.equal(data.readUInt32LE(4), 2);
   assert.equal(data.readUInt32LE(8), data.length);
