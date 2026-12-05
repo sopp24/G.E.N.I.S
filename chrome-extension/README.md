@@ -1,6 +1,6 @@
 # Extension Chrome — G.E.N.I.S Bridge
 
-L’extension affiche **en direct** le contenu de l’onglet Chrome actif dans une fenêtre **Atelier → Page web** de G.E.N.I.S.
+L’extension affiche **en direct** le contenu de l’onglet Chrome actif dans une fenêtre **Atelier → Page web** de G.E.N.I.S. Cette fenêtre G.E.N.I.S peut être redimensionnée avec sa poignée en bas à droite ; cela ne redimensionne pas la fenêtre native de Chrome ni l’onglet source.
 
 ## Installation (Chrome de bureau)
 
