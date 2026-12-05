@@ -29,7 +29,18 @@ function playOrbEntry(w) {
   w.el.classList.add('hwin-enter-orb');
   w.orbTimer = setTimeout(() => w.el?.classList.remove('hwin-enter-orb'), 820);
 }
-function keepInside(w) { const b = bounds(); w.w = clamp(w.w, 240, Math.max(240, b.w - 8)); w.h = clamp(w.h, 160, Math.max(160, b.h - 8)); w.x = clamp(w.x, -w.w + 90, b.w - 90); w.y = clamp(w.y, 0, b.h - 44); if (!w.max) place(w); }
+function keepInside(w) {
+  const b = bounds(), small = compact();
+  const minW = small ? Math.min(180, Math.max(140, b.w - 12)) : 240;
+  const minH = small ? Math.min(140, Math.max(110, b.h - 54)) : 160;
+  const maxW = Math.max(minW, small ? b.w - 12 : b.w - 8);
+  const maxH = Math.max(minH, small ? b.h - 54 : b.h - 8);
+  w.w = clamp(w.w, minW, maxW);
+  w.h = clamp(w.h, minH, maxH);
+  if (small) { w.x = 6; w.y = 6; }
+  else { w.x = clamp(w.x, -w.w + 90, b.w - 90); w.y = clamp(w.y, 0, b.h - 44); }
+  if (!w.max) place(w);
+}
 function renderTray() {
   if (!tray) return; tray.replaceChildren(...[...wins.values()].map(w => h('button', { type: 'button', class: 'wchip', dataset: { min: w.min ? '1' : '', focused: w.el.classList.contains('focused') ? '1' : '' }, title: w.title, 'aria-label': `${w.title}${w.min ? ' (réduite)' : ''}`, onclick: () => (w.min || !w.el.classList.contains('focused') ? focusWindow(w.id) : minimizeWindow(w.id)) }, icon(w.icon || 'tiles'), h('span', {}, w.title))));
   tray.hidden = !wins.size; layer.dataset.count = String(wins.size); bus.emit('windows', listWindows());
@@ -49,15 +60,15 @@ export async function openWindow({ kind, title, icon: ic, props = {}, id, x, y, 
   if (def.load) { def = { ...def, ...(await def.load()) }; }
   if (def.singleton) { const ex = [...wins.values()].find(x => x.kind === kind); if (ex) { if (ex.inst?.update) ex.inst.update(props); if (max) setWindowMaximized(ex.id, true); else focusWindow(ex.id); return ex; } }
   if (wins.size >= MAX_WINDOWS) { const victim = [...wins.values()].find(x => x.min) || [...wins.values()][0]; closeWindow(victim.id, { silent: true }); }
-  const b = bounds(), win = { id: id || uid('win'), kind, title: String(title || def.title || 'Fenêtre').slice(0, 80), icon: ic || def.icon || 'tiles', props, min: false, max: !!max, w: w || Math.min(def.w || 520, b.w - 24), h: hh || Math.min(def.h || 400, b.h - 24) };
+  const b = bounds(), small = compact(), win = { id: id || uid('win'), kind, title: String(title || def.title || 'Fenêtre').slice(0, 80), icon: ic || def.icon || 'tiles', props, min: false, max: !!max, w: w || (small ? b.w - 12 : Math.min(def.w || 520, b.w - 24)), h: hh || (small ? b.h - 54 : Math.min(def.h || 400, b.h - 24)) };
   const side = b.w > 1100 ? b.w * 0.56 : (b.w - win.w) / 2; cascade = (cascade + 1) % 6;
-  win.x = x ?? clamp(side + cascade * 26 - 60, 8, b.w - win.w - 8); win.y = y ?? clamp(40 + cascade * 26, 8, b.h - win.h - 8);
+  win.x = small ? 6 : (x ?? clamp(side + cascade * 26 - 60, 8, b.w - win.w - 8)); win.y = small ? 6 : (y ?? clamp(40 + cascade * 26, 8, b.h - win.h - 8));
   const body = h('div', { class: 'hwin-body' }), titleEl = h('h3', {}, win.title), meta = h('span', { class: 'hwin-meta' });
   const bar = h('header', { class: 'hwin-bar', tabindex: '0', title: 'Glisser pour déplacer · flèches : déplacer · Maj+flèches : redimensionner · Suppr : fermer' }, h('span', { class: 'hwin-ic' }, icon(win.icon)), titleEl, meta,
     h('button', { type: 'button', class: 'hwin-btn', 'aria-label': 'Réduire', title: 'Réduire', onclick: () => minimizeWindow(win.id) }, h('i', { class: 'g-min' })),
     h('button', { type: 'button', class: 'hwin-btn', 'aria-label': 'Agrandir', title: 'Agrandir / restaurer', onclick: () => toggleMax(win.id) }, h('i', { class: 'g-max' })),
     h('button', { type: 'button', class: 'hwin-btn close', 'aria-label': 'Fermer', title: 'Fermer', onclick: () => requestClose(win.id) }, icon('x')));
-  const grip = h('i', { class: 'hwin-resize', 'aria-hidden': 'true' });
+  const grip = h('div', { class: 'hwin-resize', role: 'separator', tabindex: '0', 'aria-label': 'Redimensionner la fenêtre', title: 'Glisser pour redimensionner · flèches pour ajuster au clavier' });
   win.el = h('section', { class: win.max ? 'hwin max' : 'hwin hwin-in', role: 'dialog', 'aria-modal': 'false', 'aria-label': win.title, dataset: { kind, id: win.id } }, h('i', { class: 'hwin-corner tl' }), h('i', { class: 'hwin-corner br' }), bar, body, grip);
   win.titleEl = titleEl; win.meta = meta; win.body = body; wins.set(win.id, win);
   layer.append(win.el); place(win); keepInside(win);
@@ -116,7 +127,7 @@ export function arrange(mode = 'tile') {
 function overTrash(cx, cy) { const r = trash.getBoundingClientRect(); return Math.hypot(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2)) < Math.max(48, r.width / 2 + 16); }
 function wireDrag(w, bar, grip) {
   const start = (e, mode) => {
-    if (e.button > 0 || (mode === 'move' && e.target.closest('button')) || compact()) return;
+    if (e.button > 0 || (mode === 'move' && (e.target.closest('button') || compact())) || (mode === 'size' && w.max)) return;
     e.preventDefault(); focusWindow(w.id); const sx = e.clientX, sy = e.clientY, ox = w.x, oy = w.y, ow = w.w, oh = w.h;
     if (w.max) { w.max = false; clearTimeout(w.orbTimer); w.el.classList.remove('max', 'hwin-enter-orb'); }
     try { (e.currentTarget || bar).setPointerCapture(e.pointerId); } catch {}
@@ -125,7 +136,18 @@ function wireDrag(w, bar, grip) {
     const up = ev => { target.removeEventListener('pointermove', mv); target.removeEventListener('pointerup', up); target.removeEventListener('pointercancel', up); layer.classList.remove('moving', 'sizing'); trash.classList.remove('hot'); if (mode === 'move' && ev.type === 'pointerup' && overTrash(ev.clientX, ev.clientY)) requestClose(w.id); else persist(); };
     target.addEventListener('pointermove', mv); target.addEventListener('pointerup', up); target.addEventListener('pointercancel', up);
   };
-  bar.addEventListener('pointerdown', e => start(e, 'move')); grip.addEventListener('pointerdown', e => start(e, 'size'));
+  bar.addEventListener('pointerdown', e => start(e, 'move'));
+  grip.addEventListener('pointerdown', e => start(e, 'size'));
+  grip.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 60 : 20;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'ArrowLeft') w.w -= step;
+    else if (e.key === 'ArrowRight') w.w += step;
+    else if (e.key === 'ArrowUp') w.h -= step;
+    else w.h += step;
+    keepInside(w); w.inst?.resize?.(); persist();
+  });
   bar.addEventListener('dblclick', e => { if (!e.target.closest('button')) toggleMax(w.id); });
   bar.addEventListener('keydown', e => {
     const k = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key];
