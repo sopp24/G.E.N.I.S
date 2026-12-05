@@ -354,6 +354,10 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.match(senseSource, /el\.closest\('\.m3d-stage canvas, \.plot-cv'\)/, 'les canvases 3D et graphiques conservent leur gestion de gestes');
   assert.match(senseSource, /case 'explode'[\s\S]*?explodeAdjust/, 'le geste V ajuste la vue éclatée du modèle ciblé en continu');
   const modelerSource = readFileSync('modeler.js', 'utf8'); assert.match(modelerSource, /m3d-explode-btn/); assert.match(modelerSource, /explodeToggle\(\)/); assert.match(modelerSource, /explodeAdjust\(delta\)/); assert.match(modelerSource, /explodeVector/); assert.match(modelerSource, /explodeDistance/); assert.match(modelerSource, /transformDirection\(root\.matrixWorld\)/, 'les axes d’éclatement GLB sont appliqués dans le repère monde');
+  assert.match(modelerSource, /function queueEdgeBuild\(\)/, 'le calcul des arêtes est réparti en lots différés');
+  assert.match(modelerSource, /built < 4/, 'le calcul des arêtes ne bloque pas l’ouverture par un lot trop important');
+  assert.match(modelerSource, /requestIdleCallback\(run/, 'les arêtes sont calculées pendant les temps morts du navigateur');
+  assert.match(modelerSource, /edges: null, edgeOpacity, holoColor/, 'les arêtes ne sont plus calculées synchroniquement à la création de chaque pièce');
   assert.match(senseSource, /case 'click': \{[\\s\\S]*?releaseMousePress\(p, e\.x, e\.y\)/, 'l’appui se termine à l’ouverture des doigts');
   assert.equal(swipeSuggestions('bonjor', 'fr')[0]?.word, 'bonjour', 'correction glissée locale : bonjor → bonjour');
   assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');

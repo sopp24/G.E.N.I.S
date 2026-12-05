@@ -119,16 +119,39 @@ export async function mountModel(body, props = {}, api = {}) {
   const ray = new T.Raycaster(), ndc = new T.Vector2();
 
   function disposeObj(o) { o.traverse(x => { x.geometry?.dispose?.(); const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; ms.forEach(m => { m.map?.dispose?.(); m.dispose?.(); }); }); }
-  function clear() { for (const c of [...root.children]) { root.remove(c); disposeObj(c); } st.parts = []; st.picked = null; pick.hidden = true; }
+  function clear() { for (const c of [...root.children]) { root.remove(c); disposeObj(c); } st.parts = []; edgeBuildIndex = 0; st.picked = null; pick.hidden = true; }
   /* Chaque pièce garde son matériau d'origine, son matériau holographique et ses arêtes : changer de mode ne recalcule rien. */
   function makePart(mesh, spec = {}) {
     const color = spec.color && spec.color !== DEFAULT_COLOR ? spec.color : null, holoColor = spec.holoColor || color || (mesh.geometry.attributes.color ? '#ffffff' : holoDefault()), forceHologram = spec.holoMode === 'hologram', edgeOpacity = Number.isFinite(spec.holoEdgeOpacity) ? clamp(spec.holoEdgeOpacity, 0, 1) : 0.5, orig = mesh.material, opacity = spec.opacity ?? 1;
     const solid = orig && !Array.isArray(orig) && !spec.fromFile ? new T.MeshStandardMaterial({ color: color || DEFAULT_COLOR, metalness: 0.25, roughness: 0.45, transparent: opacity < 1, opacity, side: spec.shape === 'plane' || spec.shape === 'ring' ? T.DoubleSide : T.FrontSide, emissive: spec.emissive ? new T.Color(color || holoDefault()) : new T.Color(0), emissiveIntensity: spec.emissive ? 0.7 : 0, vertexColors: !!mesh.geometry.attributes.color, wireframe: !!spec.wireframe }) : orig;
     const holo = holoMaterial(holoColor, Math.min(1, opacity * 1.1), forceHologram);
-    let edges = null; const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
-    if (tris < 150000 && spec.shape !== 'surface') { edges = new T.LineSegments(new T.EdgesGeometry(mesh.geometry, 28), new T.LineBasicMaterial({ color: holoColor, transparent: true, opacity: edgeOpacity, depthWrite: false })); mesh.add(edges); }
-    const p = { mesh, solid, holo, edges, spec, base: mesh.position.clone(), name: spec.name || mesh.name || 'pièce', tris };
+    const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
+    const p = { mesh, solid, holo, edges: null, edgeOpacity, holoColor, spec, base: mesh.position.clone(), name: spec.name || mesh.name || 'pièce', tris };
     mesh.userData.part = p; st.parts.push(p); return p;
+  }
+  /* Les arêtes holographiques sont coûteuses à calculer sur les assemblages. Les construire par petits lots après le rendu initial évite un blocage à l'ouverture, sans réduire leur qualité finale. */
+  let edgeBuildQueued = false, edgeBuildIndex = 0;
+  function queueEdgeBuild() {
+    if (edgeBuildQueued || st.disposed || st.mode === 'solid') return;
+    edgeBuildQueued = true;
+    const run = deadline => {
+      edgeBuildQueued = false;
+      if (st.disposed || st.mode === 'solid') return;
+      let built = 0;
+      while (edgeBuildIndex < st.parts.length && built < 4 && (!deadline || deadline.timeRemaining() > 2 || built === 0)) {
+        const p = st.parts[edgeBuildIndex++]; built++;
+        if (p.flat || p.edges || p.tris >= 150000 || p.spec?.shape === 'surface' || !p.mesh.geometry) continue;
+        const edges = new T.LineSegments(new T.EdgesGeometry(p.mesh.geometry, 28), new T.LineBasicMaterial({ color: p.holoColor, transparent: true, opacity: p.edgeOpacity, depthWrite: false }));
+        p.mesh.add(edges); p.edges = edges;
+        p.edges.visible = true;
+        p.edges.material.opacity = st.mode === 'wire' ? 0.95 : st.mode === 'holo' ? p.edgeOpacity : 0.12;
+      }
+      if (edgeBuildIndex < st.parts.length) {
+        edgeBuildQueued = true;
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 120 }); else setTimeout(() => run(null), 0);
+      }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 120 }); else setTimeout(() => run(null), 0);
   }
   function buildScene(spec, opts = {}) {
     clear(); st.note = ''; st.scene = spec; st.source = { kind: 'scene', scene: spec };
@@ -169,6 +192,7 @@ export async function mountModel(body, props = {}, api = {}) {
       if (st.mode === 'wire') { m.material = p.holo; p.holo.uniforms.uOpacity.value = 0.12; p.holo.depthWrite = false; } else { p.holo.uniforms.uOpacity.value = Math.min(1, (p.spec.opacity ?? 1) * 1.1); const hologram = isJarvis() || p.spec?.holoMode === 'hologram'; p.holo.depthWrite = !hologram && p.holo.uniforms.uOpacity.value >= 0.99; }
       if (p.edges) { p.edges.visible = st.mode !== 'solid' || st.parts.length < 60; p.edges.material.opacity = st.mode === 'wire' ? 0.95 : st.mode === 'holo' ? (Number.isFinite(p.spec?.holoEdgeOpacity) ? clamp(p.spec.holoEdgeOpacity, 0, 1) : 0.45) : 0.12; }
     }
+    if (st.mode !== 'solid') queueEdgeBuild();
     modeSel.value = st.mode; st.dirty = true;
   }
   /* Changement de thème en direct : matériau hologramme (additif) ou métal, couleur par défaut, grille, libellé du mode. */
