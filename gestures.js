@@ -175,16 +175,16 @@ export class GestureEngine {
       && this.insideZone(left.a.mid) && this.insideZone(right.a.mid));
     if (twoHandZoom) {
       const m1 = this.map(left.a.mid), m2 = this.map(right.a.mid);
-      const dist = Math.hypot(m1.x - m2.x, m1.y - m2.y), c = { x: (m1.x + m2.x) / 2, y: (m1.y + m2.y) / 2 };
+      const dist = Math.hypot(m1.x - m2.x, m1.y - m2.y), anchor = handCursors.right || this.map(right.a.mid);
       if (!s.zoom) {
         if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'zoom' });
-        s.press = null; s.zoom = { last: dist, start: dist, at: t }; ev.push({ type: 'zoomstart', x: c.x, y: c.y });
+        s.press = null; s.zoom = { last: dist, start: dist, at: t }; ev.push({ type: 'zoomstart', x: anchor.x, y: anchor.y });
       } else if (dist > 20 && Math.abs(dist / s.zoom.last - 1) > 0.006) {
-        ev.push({ type: 'zoom', factor: clamp(dist / s.zoom.last, 0.8, 1.25), total: dist / s.zoom.start, x: c.x, y: c.y });
+        ev.push({ type: 'zoom', factor: clamp(dist / s.zoom.last, 0.8, 1.25), total: dist / s.zoom.start, x: anchor.x, y: anchor.y });
         s.zoom.last = dist;
       }
       s.leftPushPull = null;
-      s.cursor = { x: c.x, y: c.y, visible: true, pose: 'zoom', pinch: true, ratio: 0, hold: 0, palm: 0, hands: hands.length, inFrame: true, side: 'right' };
+      s.cursor = { x: anchor.x, y: anchor.y, visible: true, pose: 'zoom', pinch: true, ratio: 0, hold: 0, palm: 0, hands: hands.length, inFrame: true, side: 'right' };
       return { events: ev, cursor: s.cursor, hands: hands.length, handCursors, detectedHands: hands };
     }
     if (s.zoom) { ev.push({ type: 'zoomend' }); s.zoom = null; s.pinching = false; s.onFrames = s.offFrames = 0; }
