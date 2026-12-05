@@ -5,6 +5,20 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const real = globalThis.fetch;
 
+test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles', () => {
+  const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  const sense = readFileSync(new URL('./sense.js', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width: 899px\) and \(orientation: landscape\) and \(min-height: 340px\)/);
+  assert.match(css, /grid-template-areas: "top top" "nav main"/);
+  assert.match(css, /grid-template-areas: "hero thread" "composer thread"/);
+  assert.match(css, /\.thread\s*\{\s*display: none;/);
+  assert.match(css, /\.app\[data-thread=open\] \.thread \{ display: flex;/);
+  assert.match(css, /env\(safe-area-inset-left\)/);
+  assert.match(css, /pointer: coarse/);
+  assert.match(sense, /ideal: touchDevice \? 30 : 60/);
+});
+
+
 test('zoom 3D : le point visé reste sous le curseur pendant le rapprochement', async () => {
   const { zoomOrbitToAnchor } = await import('./modeler.js');
   const vector = (x, y, z) => ({
