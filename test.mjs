@@ -610,6 +610,7 @@ test('Fenêtres redimensionnables sur les petits écrans', async () => {
   assert.match(windows, /role: 'separator'.*aria-label: 'Redimensionner la fenêtre'/);
   assert.match(windows, /senseSize = \{ by\(w, dx, dy\) \{ w\.w \+= dx; w\.h \+= dy; keepInside\(w\); w\.inst\?\.resize\?\.\(\); \}/);
   assert.match(styles, /\.windows-layer\[data-compact="1"\] \.hwin-resize\{display:block;width:28px;height:28px\}/);
+  assert.match(styles, /\.windows-layer\[data-compact="1"\] \.hwin\{left:6px!important;top:6px!important;min-width:140px;min-height:110px\}/);
   assert.doesNotMatch(styles, /\.windows-layer\[data-compact="1"\] \.hwin-resize\{display:none/);
 });
 
