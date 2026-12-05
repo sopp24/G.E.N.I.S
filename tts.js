@@ -8,12 +8,12 @@ import { audioContext, makeAnalyser } from './audio.js';
 import * as gateway from './gateway.js';
 import { bus, clamp, sleep } from './util.js';
 export const STYLES = {
-  chat: { rate: 1.0, pitch: 1.0, pause: 280, instr: 'ton calme, naturel et chaleureux, rythme posé avec de légères pauses' },
-  info: { rate: 0.98, pitch: 1.0, pause: 300, instr: 'ton clair et posé, informatif, articulation nette' },
-  success: { rate: 1.04, pitch: 1.06, pause: 240, instr: 'ton léger et satisfait, un peu plus vif, sourire dans la voix' },
-  confirm: { rate: 0.94, pitch: 1.04, pause: 340, instr: 'ton attentif et légèrement interrogatif, courte pause avant la question' },
-  error: { rate: 0.92, pitch: 0.92, pause: 340, instr: 'ton sobre et désolé, plus lent, sans dramatiser' },
-  urgent: { rate: 1.12, pitch: 1.04, pause: 150, instr: 'ton net et soutenu, plus rapide, sans panique' }
+  chat: { rate: 0.98, pitch: 0.98, pause: 330, instr: 'conversation naturelle, calme et chaleureuse, débit mesuré mais fluide, nuances discrètes et légère ironie' },
+  info: { rate: 0.96, pitch: 0.96, pause: 360, instr: 'voix posée, articulation précise, explication claire avec une intonation vivante et maîtrisée' },
+  success: { rate: 1.0, pitch: 1.0, pause: 280, instr: 'satisfaction discrète, chaleur légère dans la voix, sans enthousiasme excessif' },
+  confirm: { rate: 0.94, pitch: 0.98, pause: 380, instr: 'ton attentif et naturellement interrogatif, légère montée sur la question' },
+  error: { rate: 0.92, pitch: 0.92, pause: 390, instr: 'ton grave, sérieux et rassurant, débit calme, sans dramatiser' },
+  urgent: { rate: 1.04, pitch: 0.97, pause: 190, instr: 'ton ferme, concentré et direct, réactivité maîtrisée, jamais paniqué' }
 };
 export function cleanForSpeech(t) {
   return String(t).replace(/G\.E\.N\.I\.S/gi, 'Génis').replace(/\bGENIS\b/g, 'Génis').replace(/\bMonsieur\s+SOPPELSA\b/gi, 'Monsieur Sôpèlssa').replace(/\bSOPPELSA\b/gi, 'Sôpèlssa').replace(/\bSopp\b/g, 'sop').replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, 'lien')
@@ -37,8 +37,12 @@ export function planProsody(text, style = 'info', base = {}, expressive = true) 
 export function scoreVoice(v, lang = 'fr') {
   if (!String(v.lang || '').toLowerCase().startsWith(lang)) return -1;
   const n = `${v.name} ${v.voiceURI}`.toLowerCase(); let s = 0;
-  if (/natural|neural|online|enhanced|premium|siri|wavenet/.test(n)) s += 5; if (/google/.test(n)) s += 2; if (v.localService === false) s += 1;
-  if (/denise|eloise|vivienne|hortense|am[ée]lie|audrey|aur[ée]lie|marie|julie|claire|l[ée]a\b|female|femme/.test(n)) s += 2; if (/fr[-_]fr/i.test(v.lang)) s += 1;
+  if (/natural|neural|online|enhanced|premium|siri|wavenet/.test(n)) s += 4;
+  if (/google/.test(n)) s += 2;
+  if (v.localService === false) s += 1;
+  if (/henri|thomas|paul|nicolas|daniel|antoine|mathieu|julien|olivier|pierre|michel|rémi|remy|françois|francois|masculin|\bmale\b|\bhomme\b/.test(n)) s += 4;
+  if (/denise|eloise|vivienne|hortense|am[ée]lie|audrey|aur[ée]lie|marie|julie|claire|l[ée]a\b|female|femme/.test(n)) s -= 3;
+  if (/fr[-_]fr/i.test(v.lang)) s += 2;
   return s;
 }
 let ctrl = null, speaking = false, gatewayOk = false, playing = null, talk = false;
@@ -52,7 +56,7 @@ function pickVoice(s) { const vs = globalThis.speechSynthesis?.getVoices?.() || 
 async function speakBrowser(text, style, sig, s) {
   if (!globalThis.speechSynthesis) return;
   const voice = pickVoice(s);
-  for (const seg of planProsody(text, style, { rate: s.speechRate, pitch: s.speechPitch }, s.emotion)) {
+  for (const seg of planProsody(text, style, { rate: (s.speechRate || 1) * 0.96, pitch: (s.speechPitch || 1) * 0.94 }, s.emotion)) {
     if (sig.aborted) return;
     await new Promise(res => {
       const u = new SpeechSynthesisUtterance(seg.text); keep.push(u); if (keep.length > 8) keep.shift();
