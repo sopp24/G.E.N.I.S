@@ -20,6 +20,10 @@ test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles',
   assert.match(windows, /const compact = \(\) => .*clientWidth < 700 && !globalThis\.matchMedia\?\.\('\(max-width: 899px\) and \(orientation: landscape\)'\)\.matches/);
   assert.match(windows, /bar\.addEventListener\('pointerdown', e => start\(e, 'move'\)\)/);
   assert.match(windows, /grip\.addEventListener\('pointerdown', e => start\(e, 'size'\)\)/);
+  assert.match(css, /--rail-w: 78px/);
+  assert.match(css, /\.dock-label \{ display: block; font-size: \.58rem/);
+  assert.match(css, /\.status \.chip-btn span \{ display: none; \}/);
+  assert.match(css, /@media \(max-width: 899px\) and \(orientation: landscape\) and \(max-height: 339px\)/);
 });
 
 

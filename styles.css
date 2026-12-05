@@ -675,7 +675,7 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
 @media (max-width: 899px) and (orientation: landscape) {
   :root {
     --top-h: 48px;
-    --rail-w: 62px;
+    --rail-w: 78px;
     --pad: 8px;
     --dock-h: 0px;
   }
@@ -697,7 +697,7 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
   .tab { min-height: 34px; padding: 5px 8px; font-size: .72rem; }
   .status { gap: 1px; }
   .status .chip-btn { min-height: 34px; padding: 5px 8px; }
-  .status .chip-btn span { display: inline; }
+  .status .chip-btn span { display: none; }
   .clock { display: none; }
 
   .dock {
@@ -715,12 +715,12 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
   .dock-item {
     flex: none;
     width: 100%;
-    min-height: 40px;
-    border-radius: 9px;
-    gap: 2px;
+    min-height: 48px;
+    border-radius: 10px;
+    gap: 3px;
   }
-  .dock-item .i { width: 19px; height: 19px; }
-  .dock-label { display: block; font-size: .48rem; }
+  .dock-item .i { width: 21px; height: 21px; }
+  .dock-label { display: block; font-size: .58rem; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .dock-item[aria-current=true] { background: rgba(var(--ink-rgb), .07); }
   .dock-item[aria-current=true]::before { display: none; }
   .dock-item[data-id=memory], .dock-item[data-id=notifications] { margin-top: 0; }
