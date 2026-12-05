@@ -16,7 +16,7 @@ export const STYLES = {
   urgent: { rate: 1.12, pitch: 1.04, pause: 150, instr: 'ton net et soutenu, plus rapide, sans panique' }
 };
 export function cleanForSpeech(t) {
-  return String(t).replace(/G\.E\.N\.I\.S/gi, 'Génis').replace(/\bGENIS\b/g, 'Génis').replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, 'lien')
+  return String(t).replace(/G\.E\.N\.I\.S/gi, 'Génis').replace(/\bGENIS\b/g, 'Génis').replace(/\bMonsieur\s+SOPPELSA\b/gi, 'Monsieur so pèl sa').replace(/\bSOPPELSA\b/gi, 'so pèl sa').replace(/\bSopp\b/g, 'sop').replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, 'lien')
     .replace(/(\d+)\s*°C/g, '$1 degrés').replace(/(\d+)\s*€/g, '$1 euros').replace(/(\d+)\s*km\/h/g, '$1 kilomètres par heure').replace(/(\d+)\s*km\b/g, '$1 kilomètres').replace(/(\d+)\s*%/g, '$1 pour cent')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
