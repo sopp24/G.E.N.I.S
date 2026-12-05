@@ -24,6 +24,8 @@ test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles',
   assert.match(css, /\.dock-label \{ display: block; font-size: \.58rem/);
   assert.match(css, /\.status \.chip-btn span \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 899px\) and \(orientation: landscape\) and \(max-height: 339px\)/);
+  assert.match(css, /\.composer-hint \{ display: flex; gap: 3px 10px/);
+  assert.match(css, /\.composer-hint \{ display: none; \}/);
 });
 
 
