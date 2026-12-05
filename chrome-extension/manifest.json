@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "G.E.N.I.S — Chrome Bridge",
+  "version": "1.1.0",
+  "description": "Ouvre depuis G.E.N.I.S de vraies fenêtres Chrome à onglets (profil Chrome courant) et affiche un aperçu en direct de l’onglet choisi.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "tabCapture", "storage", "tabs"],
+  "host_permissions": ["https://sopp24.github.io/G.E.N.I.S/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Afficher l’onglet actif dans G.E.N.I.S" },
+  "content_scripts": [
+    { "matches": ["https://sopp24.github.io/G.E.N.I.S/*", "http://localhost/*", "http://127.0.0.1/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ]
+}
