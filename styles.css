@@ -744,7 +744,7 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
     grid-template-areas: "hero thread" "composer thread";
   }
   .thread {
-    display: flex;
+    display: none;
     visibility: visible;
     min-width: 0;
     margin: 0;
@@ -753,7 +753,7 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
     border-radius: 0;
     box-shadow: none;
   }
-  .app[data-thread=open] .thread { animation: none; }
+  .app[data-thread=open] .thread { display: flex; animation: none; }
   .app[data-thread=open] .hero-text > :not(.state-label) { display: initial; }
   .composer { padding: 4px 10px 7px; }
   .composer-hint { display: none; }
