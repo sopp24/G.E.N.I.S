@@ -259,8 +259,8 @@ export class GestureEngine {
     }
 
     /* Curseur principal : index droit. Aucun geste de clic n'est généré par la main gauche. */
-    const target = this.map(s.press && canPoint ? a.mid : a.tip);
-    // Le milieu pouce-index se déplace naturellement au pincement : compenser ce décalage évite de confondre le geste avec un glisser.
+    const target = this.map(s.press && canPoint ? a.palmCenter : a.tip);
+    // Pendant le pincement, le centre de la paume reste stable lorsque les doigts se ferment : le curseur suit alors le déplacement réel de la main.
     if (s.press && s.pinching && s.press.offset) { target.x += s.press.offset.x; target.y += s.press.offset.y; }
     let fx = this.fx.filter(target.x / W, t) * W, fy = this.fy.filter(target.y / H, t) * H;
     s.hist.push({ t, x: fx, y: fy }); while (s.hist.length && t - s.hist[0].t > 400) s.hist.shift();
@@ -268,7 +268,7 @@ export class GestureEngine {
 
     if (s.pinching && !s.press && canPoint && t - s.lastClick > o.refractoryMs) {
       const before = s.stable && t - s.stable.t < 450 ? s.stable : s.hist.find(p => t - p.t <= 140) || { x: fx, y: fy };
-      const m = this.map(a.mid);
+      const m = this.map(a.palmCenter);
       s.press = { t0: t, x: before.x, y: before.y, dragging: false, offset: { x: before.x - m.x, y: before.y - m.y }, palm0: a.palm, consumed: false };
       this.fx.x = before.x / W; this.fy.x = before.y / H; fx = before.x; fy = before.y;
       ev.push({ type: 'press', x: before.x, y: before.y, side: 'right' });
