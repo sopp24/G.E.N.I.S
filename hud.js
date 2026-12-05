@@ -114,4 +114,10 @@ export function greeting(now = new Date()) {
   return `${base} Il est ${now.getHours()} h ${String(now.getMinutes()).padStart(2, '0')}.${extra.length ? ' ' + extra.join(', ') + '.' : ''} Que puis-je faire pour vous ?`;
 }
 /** Formule d'adresse choisie dans les réglages (« Monsieur », le prénom, rien…). */
-export function addressee(s = getSettings()) { return s.addressAs === 'name' ? (s.userName || '').trim() : s.addressAs === 'custom' ? String(s.addressCustom || '').trim().slice(0, 30) : ''; }
+export function addressee(s = getSettings()) {
+  if (s.addressAs === 'monsieur-soppelsa') return 'Monsieur SOPPELSA';
+  if (s.addressAs === 'sopp') return 'Sopp';
+  if (s.addressAs === 'name') return (s.userName || '').trim();
+  if (s.addressAs === 'custom') return String(s.addressCustom || '').trim().slice(0, 30);
+  return '';
+}
