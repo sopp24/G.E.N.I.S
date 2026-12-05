@@ -141,7 +141,7 @@ input[type=range]{width:160px;accent-color:var(--accent)}.acc{border-bottom:1px 
 .wtrash{position:absolute;left:50%;bottom:14px;translate:-50% 0;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;align-content:center;gap:2px;border:1px dashed rgba(242,118,109,.5);color:var(--coral);background:rgba(20,8,8,.6);font:.6rem var(--mono);letter-spacing:.14em;text-transform:uppercase;opacity:0;transform:scale(.8);transition:.2s;pointer-events:none}
 .windows-layer.moving .wtrash{opacity:.85;transform:none}.wtrash.hot{opacity:1;transform:scale(1.15);background:rgba(242,118,109,.22);border-style:solid;box-shadow:0 0 30px rgba(242,118,109,.35)}
 .windows-layer[data-compact="1"] .hwin{left:6px!important;top:6px!important;min-width:140px;min-height:110px}
-.windows-layer[data-compact="1"] .hwin[data-behind="1"]{visibility:hidden}.windows-layer[data-compact="1"] .hwin-resize{display:block;width:28px;height:28px}.windows-layer[data-compact="1"] .hwin-bar{cursor:default}
+.windows-layer[data-compact="1"] .hwin[data-behind="1"]{visibility:hidden}.windows-layer[data-compact="1"] .hwin-resize{display:block;width:28px;height:28px}.windows-layer[data-compact="1"] .hwin.max .hwin-resize{display:none}.windows-layer[data-compact="1"] .hwin-bar{cursor:default}
 /* contenus : 3D, graphiques, notes, diagnostic */
 .hwin-body.m3d,.hwin-body.plot{padding:0;gap:0;overflow:hidden}
 .m3d-stage{position:relative;flex:1;min-height:120px;background:radial-gradient(ellipse at 50% 60%,rgba(var(--holo-rgb),.08),transparent 65%)}.m3d-stage canvas{position:absolute;inset:0;display:block;touch-action:none;cursor:grab}
