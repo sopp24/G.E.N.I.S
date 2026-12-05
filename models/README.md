@@ -10,7 +10,7 @@ Ce dossier contient les modèles chargés dans **Atelier > Modèles**. Le catalo
 | Armure Mark LXXXV | `Armure Mark LXXXV.glb.gz` | `ironManMark85` |
 | Cerveau | `Cerveau.glb` | `brainHologram` |
 | Cœur | `Cœur.glb` | `heartHologram` |
-| E.D.I.T.H. holographique | `E.D.I.T.H.glb` | `edithHologram` |
+| E.D.I.T.H | `E.D.I.T.H.glb` | `edithHologram` |
 | Réacteur ARC | `Réacteur ARC.glb` | `arcReactor` |
 
 ## Reproductions holographiques fondées sur les sources
