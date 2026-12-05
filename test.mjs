@@ -331,9 +331,11 @@ test('Atelier : scènes validées et bornées, préréglages, graphiques', async
     assert.ok(triangles > 0 && triangles <= 3_000_000, file + ' : nombre de triangles invalide (' + triangles + ')');
     if (id === 'arcReactor') {
       assert.ok(gltf.nodes?.length >= 80 && gltf.meshes?.length >= 80, 'Réacteur ARC composé de pièces séparées');
-      const arcParts = gltf.nodes.filter(n => n.mesh != null), arcGroups = gltf.nodes.filter(n => n.extras?.assemblyGroup);
-      assert.equal(new Set(arcGroups.map(n => n.extras.assemblyGroup)).size, 15, 'le réacteur conserve ses quinze sous-ensembles fonctionnels');
-      assert.equal(gltf.scenes[0].nodes.length, 15, 'la scène expose les quinze sous-ensembles, pas une liste plate de pièces');
+      const arcParts = gltf.nodes.filter(n => n.mesh != null), arcSubassemblies = gltf.nodes.filter(n => n.extras?.assemblyRole === 'arc-subassembly');
+      const partGroups = new Set(arcParts.map(n => n.extras?.assemblyGroup).filter(Boolean));
+      assert.equal(arcSubassemblies.length, 15, 'le réacteur conserve ses quinze sous-ensembles fonctionnels');
+      assert.equal(partGroups.size, 15, 'les 150 composants restent répartis dans quinze groupes');
+      assert.equal(gltf.scenes[0].nodes.length, 1, 'la scène expose une seule racine pour la hiérarchie du réacteur');
       assert.ok(arcParts.every(n => Array.isArray(n.extras?.explodeVector) && n.extras.explodeVector.length === 3 && Number.isFinite(n.extras.explodeDistance)), 'chaque pièce porte son axe et sa course d’éclatement');
       assert.ok(arcParts.some(n => n.extras?.assemblyRole === 'axial-layer') && arcParts.some(n => n.extras?.assemblyRole === 'radial-module'), 'l’éclatement distingue les couches axiales des modules radiaux');
       const centers = gltf.meshes.map(mesh => { const a = gltf.accessors[mesh.primitives[0].attributes.POSITION]; return (a.min[2] + a.max[2]) / 2; });
@@ -378,7 +380,7 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.match(modelerSource, /built < 4/, 'le calcul des arêtes ne bloque pas l’ouverture par un lot trop important');
   assert.match(modelerSource, /requestIdleCallback\(run/, 'les arêtes sont calculées pendant les temps morts du navigateur');
   assert.match(modelerSource, /edges: null, edgeOpacity, holoColor/, 'les arêtes ne sont plus calculées synchroniquement à la création de chaque pièce');
-  assert.match(senseSource, /case 'click': \{[\\s\\S]*?releaseMousePress\(p, e\.x, e\.y\)/, 'l’appui se termine à l’ouverture des doigts');
+  assert.match(senseSource, /case 'click': \{[\s\S]*?releaseMousePress\(p, e\.x, e\.y\)/, 'l’appui se termine à l’ouverture des doigts');
   assert.equal(swipeSuggestions('bonjor', 'fr')[0]?.word, 'bonjour', 'correction glissée locale : bonjor → bonjour');
   assert.equal(swipeSuggestions('ecole', 'fr')[0]?.word, 'école', 'les accents sont proposés sans réseau');
   for (const pose of ['point', 'open', 'fist', 'two']) assert.equal(analyzeHand(synthHand(pose), 1).pose, pose);
