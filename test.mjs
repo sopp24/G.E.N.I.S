@@ -602,6 +602,17 @@ test('Atelier 2D : édition et comparaison de fonctions', async () => {
   assert.match(styles, /\.plot-expression-error/);
 });
 
+test('Fenêtres redimensionnables sur les petits écrans', async () => {
+  const windows = readFileSync('windows.js', 'utf8'), styles = readFileSync('styles.css', 'utf8');
+  assert.match(windows, /const minW = small \?/);
+  assert.match(windows, /const minH = small \?/);
+  assert.match(windows, /mode === 'move' && \(e\.target\.closest\('button'\) \|\| compact\(\)\)/);
+  assert.match(windows, /role: 'separator'.*aria-label: 'Redimensionner la fenêtre'/);
+  assert.match(windows, /senseSize = \{ by\(w, dx, dy\) \{ w\.w \+= dx; w\.h \+= dy; keepInside\(w\); w\.inst\?\.resize\?\.\(\); \}/);
+  assert.match(styles, /\.windows-layer\[data-compact="1"\] \.hwin-resize\{display:block;width:28px;height:28px\}/);
+  assert.doesNotMatch(styles, /\.windows-layer\[data-compact="1"\] \.hwin-resize\{display:none/);
+});
+
 test('Fenêtres plein écran : entrée circulaire dans l’orbe', async () => {
   const windows = readFileSync('windows.js', 'utf8'), styles = readFileSync('styles.css', 'utf8'), studio = readFileSync('connector-studio.js', 'utf8');
   assert.match(windows, /function playOrbEntry/); assert.match(windows, /setWindowMaximized/); assert.match(windows, /max = false/);
