@@ -187,7 +187,7 @@ function settings(body, api) {
   const secInfo = () => (SA.isConfigured() ? 'Configurée' : 'Non configurée');
   body.append(
     A('Profil', row('Prénom', 'Utilisé pour vous nommer.', field(() => S('userName'), v => P('userName', v), { placeholder: 'Prénom' })), row('Ville par défaut', 'Météo, restaurants, trajets.', field(() => S('defaultCity'), v => P('defaultCity', v), { placeholder: 'Ville' })),
-      row('Formule d’adresse', 'Comment G.E.N.I.S s’adresse à vous, à la manière de JARVIS.', select([['', 'Aucune'], ['name', 'Mon prénom'], ['custom', 'Personnalisée']], () => S('addressAs'), v => P('addressAs', v), 'Formule d’adresse')),
+      row('Formule d’adresse', 'Choisissez explicitement si G.E.N.I.S peut utiliser votre appellation.', select([['', 'Aucune'], ['monsieur-soppelsa', 'Monsieur SOPPELSA'], ['sopp', 'Sopp'], ['name', 'Mon prénom'], ['custom', 'Personnalisée']], () => S('addressAs'), v => P('addressAs', v), 'Formule d’adresse')),
       row('Formule personnalisée', 'Ex. « Monsieur », « Madame », « Capitaine ».', field(() => S('addressCustom'), v => P('addressCustom', v.slice(0, 30)), { placeholder: 'Monsieur' }))),
     A('Passerelle IA', h('p', { class: 'why' }, 'La passerelle (worker.js sur Cloudflare) garde les clés des fournisseurs d’IA, relaie la voix neuronale et les actualités, et gère OAuth. Aucune clé n’est jamais stockée dans ce navigateur.'),
       row('Adresse', 'https://…workers.dev', field(() => S('gatewayUrl'), v => { P('gatewayUrl', v.replace(/\/+$/, '')); api.refreshGateway(); }, { type: 'url', placeholder: 'https://genis-gateway.exemple.workers.dev' })),
