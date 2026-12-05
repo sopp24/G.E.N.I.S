@@ -18,6 +18,15 @@ let THREE = null;
 const loadThree = async () => (THREE ||= await import('./vendor-three.js'));
 const deg = d => d * Math.PI / 180;
 
+/** Déplace caméra et cible ensemble vers le point visé : ce point reste sous le curseur pendant le zoom. */
+export function zoomOrbitToAnchor(cameraPosition, target, anchor, factor) {
+  if (!Number.isFinite(factor) || factor <= 0) return false;
+  const scale = 1 / clamp(factor, 0.05, 20);
+  cameraPosition.sub(anchor).multiplyScalar(scale).add(anchor);
+  target.sub(anchor).multiplyScalar(scale).add(anchor);
+  return true;
+}
+
 /* Un glTF ne doit référencer AUCUNE ressource externe (sinon l'ouverture d'un fichier déclencherait des requêtes réseau). */
 export function gltfExternalUris(json) {
   const bad = [];
@@ -115,7 +124,15 @@ export async function mountModel(body, props = {}, api = {}) {
   scene.add(new T.HemisphereLight(0xdff6ff, 0x0a0f12, 1.1)); const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 8, 6); scene.add(sun, new T.AmbientLight(0xffffff, 0.25));
   const grid = new T.GridHelper(20, 40, 0x8d979e, 0x24292d); grid.material.transparent = true; grid.material.opacity = isJarvis() ? 0.3 : 0.22; if (isJarvis()) grid.material.color.set('#7fe6ff'); grid.material.depthWrite = false; scene.add(grid);
   const controls = new T.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.autoRotateSpeed = 1.2; controls.autoRotate = st.auto;
-  controls.addEventListener('change', () => { st.dirty = true; });
+  function updateClipPlanes() {
+    const radius = Math.max(0.2, st.radius || 1), distance = Math.max(1e-7, camera.position.distanceTo(controls.target));
+    const nearest = st.zoomAnchor ? Math.min(distance, camera.position.distanceTo(st.zoomAnchor)) : distance;
+    camera.near = Math.max(1e-7, Math.min(radius / 200, nearest * 0.001));
+    camera.far = Math.max(radius * 25, distance * 2 + radius * 10);
+    camera.updateProjectionMatrix();
+  }
+  controls.addEventListener('change', () => { updateClipPlanes(); st.dirty = true; });
+  controls.addEventListener('start', () => { st.zoomAnchor = null; });
   const ray = new T.Raycaster(), ndc = new T.Vector2();
 
   function disposeObj(o) { o.traverse(x => { x.geometry?.dispose?.(); const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; ms.forEach(m => { m.map?.dispose?.(); m.dispose?.(); }); }); }
@@ -176,6 +193,7 @@ export async function mountModel(body, props = {}, api = {}) {
     api.setMeta?.(`${logical} pièce${logical > 1 ? 's' : ''}`);
   }
   function frame(reset, cam) {
+    st.zoomAnchor = null;
     const box = new T.Box3().setFromObject(root); if (box.isEmpty()) return;
     const sphere = box.getBoundingSphere(new T.Sphere()), r = Math.max(0.2, sphere.radius), c = cam?.target ? new T.Vector3(...cam.target) : sphere.center;
     grid.position.y = box.min.y - r * 0.02; grid.scale.setScalar(Math.max(0.3, r / 4));
@@ -183,7 +201,7 @@ export async function mountModel(body, props = {}, api = {}) {
     // Distance qui fait tenir la sphère englobante dans le plus petit des deux champs de vision (écrans en portrait compris).
     const vf = camera.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect), fit = r / Math.sin(Math.min(vf, hf) / 2) * 1.08;
     if (reset || cam?.position) { const dir = cam?.position ? new T.Vector3(...cam.position).sub(c) : new T.Vector3(1, 0.62, 1.35); const d = cam?.position ? Math.max(dir.length(), fit * 0.75) : fit; /* un point de vue imposé est respecté, sauf s'il coupe le modèle */ camera.position.copy(c).add(dir.normalize().multiplyScalar(d)); }
-    controls.minDistance = r * 0.15; controls.maxDistance = r * 25; controls.update(); st.dirty = true;
+    controls.minDistance = Math.max(r * 0.0005, 1e-5); controls.maxDistance = r * 1000; controls.update(); st.dirty = true;
   }
   function applyMode() {
     for (const p of st.parts) {
@@ -445,7 +463,27 @@ export async function mountModel(body, props = {}, api = {}) {
   /* Contrôle par gestes : rotation par glisser, zoom par pincement à deux mains. */
   const sense = {
     drag(dx, dy) { const off = camera.position.clone().sub(controls.target), sp = new T.Spherical().setFromVector3(off); sp.theta -= dx * 0.008; sp.phi = clamp(sp.phi - dy * 0.008, 0.05, Math.PI - 0.05); off.setFromSpherical(sp); camera.position.copy(controls.target).add(off); controls.update(); st.dirty = true; schedule(); },
-    zoom(f) { const off = camera.position.clone().sub(controls.target), len = clamp(off.length() / f, controls.minDistance, controls.maxDistance); camera.position.copy(controls.target).add(off.setLength(len)); controls.update(); st.dirty = true; schedule(); },
+    zoom(f, x, y) {
+      if (!Number.isFinite(f) || f <= 0) return;
+      const anchor = controls.target.clone(), rect = renderer.domElement.getBoundingClientRect();
+      if (Number.isFinite(x) && Number.isFinite(y) && rect.width > 0 && rect.height > 0) {
+        ndc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const hit = ray.intersectObject(root, true).find(({ object }) => {
+          for (let node = object; node && node !== root; node = node.parent) if (!node.visible) return false;
+          return true;
+        });
+        if (hit) anchor.copy(hit.point);
+        else {
+          const plane = new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new T.Vector3()), controls.target);
+          ray.ray.intersectPlane(plane, anchor);
+        }
+      }
+      if (!zoomOrbitToAnchor(camera.position, controls.target, anchor, f)) return;
+      st.zoomAnchor = anchor.clone();
+      updateClipPlanes(); controls.update(); updateClipPlanes();
+      st.dirty = true; schedule();
+    },
     click(x, y) { pickAt(x, y); },
     explodeToggle() { if (st.parts.length < 2) return false; setExplode(st.explode > 0.001 ? 0 : 1); return true; },
     /** Ajustement continu SENSE : delta signé en secondes (droite +, gauche -), sans bascule ni remise à zéro. */
