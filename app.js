@@ -79,7 +79,7 @@ async function refreshGateway() {
     return set(fresh && d.appSecretAccepted !== false && any ? 'ok' : 'warn', d.appSecretAccepted === false ? 'Secret refusé' : !fresh ? 'Passerelle à mettre à jour' : any ? 'IA connectée' : 'Aucune clé IA');
   } catch { tts.setGatewayAvailable(false); return set('error', 'Passerelle injoignable'); }
 }
-async function testVoice() { await unlockAudio(); await tts.speak('Bonjour. Je suis Génis, à votre service. Voici ma voix.', { style: 'chat' }); UI.settle(); }
+async function testVoice() { await unlockAudio(); await tts.speak('Bonjour. Les systèmes sont opérationnels. J’ai terminé l’analyse : tout est prêt. Souhaitez-vous que je poursuive ?', { style: 'chat' }); UI.settle(); }
 
 function wireEvents() {
   const speakNow = (text, style) => { const s = getSettings(); if (s.voiceEnabled && s.speakReplies !== 'never' && !document.hidden) { listener.pause(); tts.speak(text, { style }).then(() => { UI.settle(); afterTurn(); }); } };
