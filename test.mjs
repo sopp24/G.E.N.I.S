@@ -9,6 +9,7 @@ test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles',
   const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
   const sense = readFileSync(new URL('./sense.js', import.meta.url), 'utf8');
   const windows = readFileSync(new URL('./windows.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('./ui.js', import.meta.url), 'utf8');
   assert.match(css, /@media \(max-width: 899px\) and \(orientation: landscape\)/);
   assert.match(css, /grid-template-areas: "top top" "nav main"/);
   assert.match(css, /grid-template-areas: "hero thread" "composer thread"/);
@@ -20,6 +21,10 @@ test('mobile paysage : disposition PC, fil conditionnel et contrôles tactiles',
   assert.match(windows, /const compact = \(\) => .*clientWidth < 700 && !globalThis\.matchMedia\?\.\('\(max-width: 899px\) and \(orientation: landscape\)'\)\.matches/);
   assert.match(windows, /bar\.addEventListener\('pointerdown', e => start\(e, 'move'\)\)/);
   assert.match(windows, /grip\.addEventListener\('pointerdown', e => start\(e, 'size'\)\)/);
+  assert.match(ui, /function wireViewport\(\)/);
+  assert.match(ui, /globalThis\.visualViewport/);
+  assert.match(ui, /--app-visual-height/);
+  assert.match(css, /\.app \{ height: var\(--app-visual-height, 100dvh\); min-height: 0; \}/);
   assert.match(css, /--rail-w: 78px/);
   assert.match(css, /\.dock-label \{ display: block; font-size: \.58rem/);
   assert.match(css, /\.status \.chip-btn span \{ display: none; \}/);

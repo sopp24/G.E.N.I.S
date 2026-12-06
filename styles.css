@@ -673,6 +673,8 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
 
 /* ---------- téléphone en paysage : disposition PC, interactions tactiles conservées ---------- */
 @media (max-width: 899px) and (orientation: landscape) {
+  /* visualViewport suit la zone réellement visible lorsque le clavier iOS est ouvert. */
+  .app { height: var(--app-visual-height, 100dvh); min-height: 0; }
   :root {
     --top-h: 48px;
     --rail-w: 78px;

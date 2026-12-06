@@ -29,7 +29,7 @@ export function initUI(callbacks) {
   // la matière se place au-dessus du bloc de texte, quelle que soit sa hauteur (légende, actions en cours, suggestions)
   const narrow = matchMedia('(max-width: 560px)'), ph = () => { $('prompt').placeholder = narrow.matches ? 'Que voulez-vous faire ?' : 'Dites ou écrivez ce que vous voulez faire…'; }; ph(); narrow.addEventListener?.('change', ph);
   const ht = $('heroText'), fitWave = () => { wave.reservePx = ht.offsetHeight ? ht.offsetHeight + 34 : null; }; fitWave(); globalThis.ResizeObserver && new ResizeObserver(fitWave).observe(ht);
-  buildDock(); syncDock(); wireComposer(); wireTopbar(); wireKeys(); wireBus(); applyAppearance(); renderTabs(); renderThread(); setVisual(baseState()); updateBadges(); clock(); everyMinute(clock);
+  buildDock(); syncDock(); wireViewport(); wireComposer(); wireTopbar(); wireKeys(); wireBus(); applyAppearance(); renderTabs(); renderThread(); setVisual(baseState()); updateBadges(); clock(); everyMinute(clock);
 }
 export const setSources = s => Object.assign(S.sources, s);
 /** Appelle `fn` à chaque changement de minute (pas toutes les N secondes : l'heure affichée ne retarde jamais) et dès que l'onglet redevient visible
@@ -165,6 +165,21 @@ export function openPlayer(c) {
   const m = $('media'); m.hidden = false; $('mediaTitle').textContent = c.title; $('mediaFrame').src = u;
 }
 export function closePlayer() { $('mediaFrame').removeAttribute('src'); $('media').hidden = true; }
+
+/* ---------- Adaptation au clavier virtuel en paysage ---------- */
+function wireViewport() {
+  const viewport = globalThis.visualViewport;
+  const landscape = matchMedia('(max-width: 899px) and (orientation: landscape)');
+  const root = document.documentElement;
+  const sync = () => {
+    if (landscape.matches && viewport?.height) root.style.setProperty('--app-visual-height', `${Math.round(viewport.height)}px`);
+    else root.style.removeProperty('--app-visual-height');
+  };
+  viewport?.addEventListener('resize', sync);
+  addEventListener('resize', sync);
+  landscape.addEventListener?.('change', sync);
+  sync();
+}
 
 /* ---------- Composer ---------- */
 /** Un seul bouton principal à la fois : micro quand le champ est vide, envoi dès qu'il y a du texte ou une pièce jointe, arrêt pendant une action. */
