@@ -76,6 +76,7 @@ export function createEditor(c) {
   });
   const end = e => {
     const d = drag.cur; if (!d || (e && e.pointerId !== d.id)) return; drag.cur = null; c.controls.enabled = true; try { stage.releasePointerCapture(d.id); } catch {}
+    if (e?.type === 'pointercancel') { if (d.moved) { c.live(d.p, d.start); c.markDirty(); } return; }
     if (d.moved) c.commitMove(d.p, d.p.mesh.position.toArray().map(r3), d.before);
   };
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
