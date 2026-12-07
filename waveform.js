@@ -5,14 +5,14 @@
    réflexion → un réseau neuronal liquide (filaments, impulsions qui circulent ; chaque action réellement en cours allume un nœud) ·
    confirmation → un anneau liquide fermé · erreur → elles se dispersent.
    Rendu : WebGL2 (ferrofluid.js, reflets métalliques et pics de Rosensweig) ; repli Canvas 2D si WebGL2 est indisponible. Qualité adaptative sur mobile. */
-import { FerroRenderer, TINT } from './ferrofluid.js';
+import { FerroRenderer, TINT, TINT_DOOM } from './ferrofluid.js';
 import { HoloRenderer } from './holo.js';
 
 const N = 112, TAU = Math.PI * 2, NN = 16, TILT = 0.36;
 const PROFILE = { idle: { gain: 0, k: 70, d: 9, breathe: 0.022, swirl: 0 }, listening: { gain: 1, k: 170, d: 12, breathe: 0.016, swirl: 0 }, understanding: { gain: 0.6, k: 200, d: 14, breathe: 0.01, swirl: 0 }, thinking: { gain: 0, k: 110, d: 10, breathe: 0.012, swirl: 1 }, speaking: { gain: 1.2, k: 150, d: 10.5, breathe: 0.016, swirl: 0 }, error: { gain: 0, k: 220, d: 8, breathe: 0, swirl: 0 }, confirm: { gain: 0, k: 90, d: 8, breathe: 0.03, swirl: 0 } };
 const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
-const themeOfDom = () => { const t = globalThis.document?.documentElement?.dataset?.theme; return t === 'light' || t === 'jarvis' ? t : 'dark'; };
+const themeOfDom = () => { const t = globalThis.document?.documentElement?.dataset?.theme; return t === 'light' || t === 'jarvis' ? t : 'doom'; };
 export class Waveform {
   /** `compact` : petite scène centrée (séquence de démarrage), sans zone réservée sous l'onde. */
   constructor(canvas, { compact = false } = {}) {
@@ -40,8 +40,8 @@ export class Waveform {
   setSource(fn) { this.source = fn; }
   setIntensity(v) { this.intensity = Math.max(0.3, Math.min(1.6, v)); }
   setReduced(v) { this.reduced = !!v; }
-  /** 'dark' (défaut), 'light' ou 'jarvis' : la matière s'adapte au thème (métal sombre, mercure clair, hologramme de particules). */
-  setTheme(t) { this.theme = t === 'light' || t === 'jarvis' ? t : 'dark'; }
+  /** 'doom' (défaut), 'light' ou 'jarvis' : la matière s'adapte au thème (acier de Fatalis, mercure clair, hologramme de particules). */
+  setTheme(t) { this.theme = t === 'light' || t === 'jarvis' ? t : 'doom'; }
   pulse(a = 1) { this.kick = Math.max(this.kick, a); }
   /** Actions réellement en cours (événements « step » de l'exécuteur) : chacune allume un nœud du réseau ; terminée, son résultat revient au cœur. */
   setTask(id, status) {
@@ -193,15 +193,15 @@ export class Waveform {
     path.moveTo(m0[0], m0[1]);
     for (let i = 0; i < N; i++) { const p = pts[i], m = mid(p, pts[(i + 1) % N]); path.quadraticCurveTo(p[0], p[1], m[0], m[1]); }
     path.closePath();
-    const tint = TINT[this.state] || (this.micOn && this.state === 'idle' ? TINT.listening : null), light = this.theme === 'light', rgb = tint ? tint.map(v => Math.round(v * (light ? 170 : 255))).join(',') : light ? '70,80,88' : '235,240,243';
+    const doom = this.theme === 'doom', T = doom ? TINT_DOOM : TINT, tint = T[this.state] || (this.micOn && this.state === 'idle' ? T.listening : null), light = this.theme === 'light', rgb = tint ? tint.map(v => Math.round(v * (light ? 170 : 255))).join(',') : light ? '70,80,88' : doom ? '150,205,160' : '235,240,243';
     const P = i => [cx + this.nx[i] * base, cy + this.ny[i] * base];
     x.globalAlpha = alpha; x.lineCap = 'round';
     for (const [a, b, wd, act] of this.edges) { const A = a < 0 ? [cx, cy] : P(a), B = P(b); x.strokeStyle = `rgba(${rgb},${0.35 + act * 0.5})`; x.lineWidth = Math.max(1, wd * base); x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke(); }
-    if (!this.low) for (const [s, a] of [[1.16, 0.035], [1.08, 0.06]]) { x.save(); x.translate(cx, cy); x.scale(s, s); x.translate(-cx, -cy); x.globalAlpha = a * alpha; x.fillStyle = light ? '#5b666f' : '#fff'; x.fill(path); x.restore(); }
+    if (!this.low) for (const [s, a] of [[1.16, 0.035], [1.08, 0.06]]) { x.save(); x.translate(cx, cy); x.scale(s, s); x.translate(-cx, -cy); x.globalAlpha = a * alpha; x.fillStyle = light ? '#5b666f' : doom ? '#4fe08a' : '#fff'; x.fill(path); x.restore(); }
     const g = x.createRadialGradient(cx - base * 0.25, cy - base * 0.32, base * 0.05, cx, cy, base * 1.45);
-    if (light) { g.addColorStop(0, '#f7f9fa'); g.addColorStop(0.5, '#b7c0c6'); g.addColorStop(1, '#4b545c'); } else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#e9eef1'); g.addColorStop(1, '#8f99a1'); }
+    if (light) { g.addColorStop(0, '#f7f9fa'); g.addColorStop(0.5, '#b7c0c6'); g.addColorStop(1, '#4b545c'); } else if (doom) { g.addColorStop(0, '#e9d9a8'); g.addColorStop(0.35, '#8fa598'); g.addColorStop(1, '#27352d'); } else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#e9eef1'); g.addColorStop(1, '#8f99a1'); }
     x.globalAlpha = alpha; x.fillStyle = g; x.fill(path);
-    for (let i = 0; i < NN; i++) { const r = this.nr[i] * base; if (r < 0.6) continue; const [px, py] = P(i); x.fillStyle = this.nact[i] > 0.3 ? `rgb(${rgb})` : light ? '#6b757e' : '#dfe5e8'; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill(); }
+    for (let i = 0; i < NN; i++) { const r = this.nr[i] * base; if (r < 0.6) continue; const [px, py] = P(i); x.fillStyle = this.nact[i] > 0.3 ? `rgb(${rgb})` : light ? '#6b757e' : doom ? '#a9c0b0' : '#dfe5e8'; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill(); }
     if (this.state === 'error') { x.strokeStyle = 'rgba(242,118,109,.7)'; x.lineWidth = 2; x.stroke(path); }
     x.globalAlpha = 1;
   }

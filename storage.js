@@ -52,13 +52,14 @@ export const DEFAULT_SETTINGS = {
   userName: '', defaultCity: '', lang: 'fr-FR',
   voiceEnabled: true, speakReplies: 'voice', ttsEngine: 'auto', voiceName: '', speechRate: 1, speechPitch: 1, volume: 1, emotion: true,
   listenMode: 'conversation', wakeWord: false, micVisualizer: 'auto', voiceConfirm: false,
-  learnHabits: 'ask', accent: 'white', theme: 'dark', motion: 'full', waveIntensity: 1, fontScale: 1,
+  learnHabits: 'ask', accent: 'white', theme: 'doom', motion: 'full', waveIntensity: 1, fontScale: 1,
   soppLanguageUrl: '', soppPharmaUrl: '',
   addressAs: '', addressCustom: '', bootSequence: true, hudTelemetry: true, holo: 'silver', restoreWindows: true,
   senseConsent: 0, senseCalibration: null, senseSmoothing: 5, sensePinch: 5, senseSpeed: 1, senseCursor: true, senseMirror: true, sensePreview: true, senseSwipe: true,
   senseTwoHandZoom: true, sensePushPull: false, senseHand: 'auto', senseGuard: true, senseSound: true, senseHighlight: true, senseDwell: true, senseDwellMs: 700
 };
-export const getSettings = () => ({ ...DEFAULT_SETTINGS, ...store.get('settings', {}) });
+/** Réglages avec leurs valeurs par défaut. Migration : l'ancien thème « sombre » (supprimé en v4.16) devient « doom », sans rien perdre d'autre. */
+export const getSettings = () => { const s = { ...DEFAULT_SETTINGS, ...store.get('settings', {}) }; if (!['doom', 'light', 'jarvis', 'auto'].includes(s.theme)) s.theme = 'doom'; return s; };
 export function patchSettings(p) { store.set('settings', { ...store.get('settings', {}), ...p }); bus.emit('settings', getSettings()); }
 export async function usage() {
   try { const e = await navigator.storage.estimate(); return { used: e.usage || 0, quota: e.quota || 0, mode }; } catch { return { used: 0, quota: 0, mode }; }

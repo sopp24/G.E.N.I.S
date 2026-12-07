@@ -13,8 +13,9 @@ import { fitDistance, panAmounts, keepInside, easeInOut, focusPlan, boxCorners }
 
 export const MAX_FILE = 60 * 1048576, MAX_TRIS = 3_000_000;
 const DEFAULT_COLOR = '#dfe7ea';
-/** Thème JARVIS : le mode « holo » devient un vrai hologramme (cyan, additif, comme dans le film) au lieu du métal liquide. */
-const isJarvis = () => globalThis.document?.documentElement?.dataset?.theme === 'jarvis', holoDefault = () => (isJarvis() ? '#5fd8ff' : '#e6ecef');
+/** Thèmes JARVIS et Doom : le mode « holo » devient un vrai hologramme (additif) au lieu du métal liquide : cyan pour JARVIS, vert Fatalis pour Doom. */
+const themeAttr = () => globalThis.document?.documentElement?.dataset?.theme, isHolo = () => themeAttr() === 'jarvis' || themeAttr() === 'doom';
+const holoDefault = () => (themeAttr() === 'doom' ? '#52f08c' : themeAttr() === 'jarvis' ? '#5fd8ff' : '#e6ecef'), gridHolo = () => (themeAttr() === 'doom' ? '#46c978' : '#7fe6ff');
 let THREE = null;
 const loadThree = async () => (THREE ||= await import('./vendor-three.js'));
 const deg = d => d * Math.PI / 180;
@@ -43,10 +44,10 @@ export function glbJson(buf) {
 /* Matière ferrofluide : métal liquide (reflet d'un studio, bande sombre à l'horizon, liseré), un lent courant parcourt la surface. */
 function holoMaterial(color, opacity, forceHologram = false) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uOpacity: { value: opacity }, uHi: { value: 0 }, uJ: { value: (isJarvis() || forceHologram) ? 1 : 0 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uOpacity: { value: opacity }, uHi: { value: 0 }, uJ: { value: (isHolo() || forceHologram) ? 1 : 0 } },
     vertexShader: 'varying vec3 vN;varying vec3 vV;varying float vY;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);vY=(modelMatrix*vec4(position,1.)).y;gl_Position=projectionMatrix*mv;}',
     fragmentShader: 'uniform vec3 uColor;uniform float uTime;uniform float uOpacity;uniform float uHi;uniform float uJ;varying vec3 vN;varying vec3 vV;varying float vY;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 v=normalize(vV);if(uJ>.5){float fj=pow(1.-abs(dot(n,v)),2.2);float sj=.86+.14*sin(vY*38.-uTime*3.5);float aj=(.17+.9*fj)*sj*uOpacity;gl_FragColor=vec4(uColor*(.5+.9*fj)+uHi*.35,clamp(aj+uHi*.25,0.,1.));return;}vec3 r=reflect(-v,n);float sky=.44+.36*clamp(r.y*.9+.25,0.,1.);float key=smoothstep(.8,.97,dot(r,normalize(vec3(-.45,.62,.64))));float strip=smoothstep(.92,.99,dot(r,normalize(vec3(.82,.05,.57))));float hor=smoothstep(-.5,.25,r.z);float f=pow(1.-abs(dot(n,v)),3.);float flow=.05*sin(vY*12.-uTime*1.4+n.x*3.);float val=mix(.07,sky,hor)+key*1.2+strip*.5+f*.3+flow;vec3 tint=uColor/max(max(uColor.r,uColor.g),max(uColor.b,.001));vec3 c=vec3(val)*mix(vec3(1.),tint,.45)+uHi*.22;gl_FragColor=vec4(c,clamp(uOpacity+f*.25,0.,1.));}',
-    transparent: true, depthWrite: !(isJarvis() || forceHologram) && opacity >= 0.99, blending: (isJarvis() || forceHologram) ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide
+    transparent: true, depthWrite: !(isHolo() || forceHologram) && opacity >= 0.99, blending: (isHolo() || forceHologram) ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide
   });
 }
 function gearGeometry(r, teeth, thick) {
@@ -107,7 +108,7 @@ export async function mountModel(body, props = {}, api = {}) {
   const st = { mode: props.mode || 'holo', explode: 0, auto: props.autoRotate ?? true, grid: true, parts: [], scene: null, source: null, raf: 0, last: 0, dirty: true, paused: false, picked: null, t: 0, disposed: false };
   let editor = null;
   const mk = (label, ic, fn, extra = {}) => h('button', { type: 'button', class: 'm3d-btn', title: label, 'aria-label': label, onclick: fn, ...extra }, icon(ic));
-  const modeSel = h('select', { class: 'm3d-sel', 'aria-label': 'Mode de rendu', onchange: e => setMode(e.target.value) }, [['holo', isJarvis() ? 'Holographique' : 'Ferrofluide'], ['solid', 'Solide'], ['wire', 'Filaire']].map(([v, l]) => h('option', { value: v, selected: v === st.mode }, l)));
+  const modeSel = h('select', { class: 'm3d-sel', 'aria-label': 'Mode de rendu', onchange: e => setMode(e.target.value) }, [['holo', isHolo() ? 'Holographique' : 'Ferrofluide'], ['solid', 'Solide'], ['wire', 'Filaire']].map(([v, l]) => h('option', { value: v, selected: v === st.mode }, l)));
   const explode = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Amplitude de l’éclatement', class: 'm3d-range', oninput: e => setExplode(+e.target.value), onchange: () => fitAll() });
   const explodeLabel = h('span', {}, 'Éclater');
   const explodeBtn = h('button', { type: 'button', class: 'm3d-explode-btn', title: 'Afficher la vue éclatée', 'aria-label': 'Afficher la vue éclatée', 'aria-pressed': 'false', onclick: () => { setExplode(st.explode > 0.001 ? 0 : 1); fitAll(); } }, icon('layers'), explodeLabel);
@@ -123,7 +124,7 @@ export async function mountModel(body, props = {}, api = {}) {
   renderer.domElement.setAttribute('role', 'img'); renderer.domElement.setAttribute('aria-label', 'Modèle 3D interactif');
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(45, 1, 0.01, 5000), root = new T.Group(); scene.add(root);
   scene.add(new T.HemisphereLight(0xdff6ff, 0x0a0f12, 1.1)); const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 8, 6); scene.add(sun, new T.AmbientLight(0xffffff, 0.25));
-  const grid = new T.GridHelper(20, 40, 0x8d979e, 0x24292d); grid.material.transparent = true; grid.material.opacity = isJarvis() ? 0.3 : 0.22; if (isJarvis()) grid.material.color.set('#7fe6ff'); grid.material.depthWrite = false; scene.add(grid);
+  const grid = new T.GridHelper(20, 40, 0x8d979e, 0x24292d); grid.material.transparent = true; grid.material.opacity = isHolo() ? 0.3 : 0.22; if (isHolo()) grid.material.color.set(gridHolo()); grid.material.depthWrite = false; scene.add(grid);
   const controls = new T.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.autoRotateSpeed = 1.2; controls.autoRotate = st.auto;
   controls.zoomToCursor = true; controls.screenSpacePanning = true; controls.zoomSpeed = 1.15; controls.panSpeed = 1.1; // la molette zoome vers le pointeur ; déplacement dans le plan de l'écran
   controls.mouseButtons = { LEFT: T.MOUSE?.ROTATE ?? 0, MIDDLE: T.MOUSE?.PAN ?? 2, RIGHT: T.MOUSE?.PAN ?? 2 }; // clic milieu ou droit : se déplacer
@@ -272,7 +273,7 @@ export async function mountModel(body, props = {}, api = {}) {
     for (const p of st.parts) {
       if (p.flat) continue; const m = p.mesh;
       m.material = st.mode === 'holo' ? p.holo : p.solid; m.visible = true;
-      if (st.mode === 'wire') { m.material = p.holo; p.holo.uniforms.uOpacity.value = 0.12; p.holo.depthWrite = false; } else { p.holo.uniforms.uOpacity.value = Math.min(1, (p.spec.opacity ?? 1) * 1.1); const hologram = isJarvis() || p.spec?.holoMode === 'hologram'; p.holo.depthWrite = !hologram && p.holo.uniforms.uOpacity.value >= 0.99; }
+      if (st.mode === 'wire') { m.material = p.holo; p.holo.uniforms.uOpacity.value = 0.12; p.holo.depthWrite = false; } else { p.holo.uniforms.uOpacity.value = Math.min(1, (p.spec.opacity ?? 1) * 1.1); const hologram = isHolo() || p.spec?.holoMode === 'hologram'; p.holo.depthWrite = !hologram && p.holo.uniforms.uOpacity.value >= 0.99; }
       if (p.edges) { p.edges.visible = st.mode !== 'solid' || st.parts.length < 60; p.edges.material.opacity = st.mode === 'wire' ? 0.95 : st.mode === 'holo' ? (Number.isFinite(p.spec?.holoEdgeOpacity) ? clamp(p.spec.holoEdgeOpacity, 0, 1) : 0.45) : 0.12; }
     }
     if (st.mode !== 'solid') queueEdgeBuild();
@@ -280,8 +281,8 @@ export async function mountModel(body, props = {}, api = {}) {
   }
   /* Changement de thème en direct : matériau hologramme (additif) ou métal, couleur par défaut, grille, libellé du mode. */
   function applyTheme() {
-    const j = isJarvis(), hasForcedHologram = st.parts.some(p => p.spec?.holoMode === 'hologram'); modeSel.options[0].textContent = (j || hasForcedHologram) ? 'Holographique' : 'Ferrofluide';
-    grid.material.color.set(j ? '#7fe6ff' : '#ffffff'); grid.material.opacity = j ? 0.3 : 0.22;
+    const j = isHolo(), hasForcedHologram = st.parts.some(p => p.spec?.holoMode === 'hologram'); modeSel.options[0].textContent = (j || hasForcedHologram) ? 'Holographique' : 'Ferrofluide';
+    grid.material.color.set(j ? gridHolo() : '#ffffff'); grid.material.opacity = j ? 0.3 : 0.22;
     for (const p of st.parts) {
       const hologram = j || p.spec?.holoMode === 'hologram'; p.holo.uniforms.uJ.value = hologram ? 1 : 0; p.holo.blending = hologram ? T.AdditiveBlending : T.NormalBlending; p.holo.depthWrite = !hologram && p.holo.uniforms.uOpacity.value >= 0.99; p.holo.needsUpdate = true;
       if (!p.spec?.holoColor && (!p.spec.color || p.spec.color === DEFAULT_COLOR)) { if (!p.mesh.geometry.attributes.color) p.holo.uniforms.uColor.value.set(holoDefault()); p.edges?.material.color.set(holoDefault()); }

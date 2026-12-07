@@ -620,7 +620,7 @@ test('thème JARVIS : repli Canvas 2D dans tous les états, filaments bornés et
   globalThis.Path2D ??= class { moveTo() {} quadraticCurveTo() {} closePath() {} };
   const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : t[k] ?? (() => {})), set: () => true });
   const { Waveform } = await import('./waveform.js'), w = new Waveform({ getContext: () => ctx, parentElement: { clientWidth: 900, clientHeight: 700 }, style: {}, width: 0, height: 0 });
-  w.setTheme('jarvis'); assert.equal(w.theme, 'jarvis'); w.setTheme('nimporte'); assert.equal(w.theme, 'dark', 'thème inconnu : sombre'); w.setTheme('jarvis');
+  w.setTheme('jarvis'); assert.equal(w.theme, 'jarvis'); w.setTheme('nimporte'); assert.equal(w.theme, 'doom', 'thème inconnu : Doom'); w.setTheme('doom'); for (const st of ['idle', 'listening', 'error', 'confirm']) { w.setState(st); assert.doesNotThrow(() => w.draw(), `dessin Doom en état ${st}`); } w.setTheme('jarvis');
   for (const st of ['idle', 'listening', 'understanding', 'thinking', 'speaking', 'error', 'confirm']) { w.setState(st); w.setSource(o => o.fill(220)); for (let i = 0; i < 90; i++) { w.time += 0.016; w.step(0.016); } assert.doesNotThrow(() => w.draw(), `dessin JARVIS en état ${st}`); }
   w.low = true; assert.doesNotThrow(() => w.draw());
   // moteur d'hologramme : les fils du réseau restent internes, aucun éclair radial ne sort de la sphère

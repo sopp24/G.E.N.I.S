@@ -840,3 +840,109 @@ html.sense-nocursor,html.sense-nocursor *{cursor:none!important}
 @media (max-width:560px){.m3d-nav{grid-template-columns:repeat(3,38px);grid-auto-rows:38px}.m3d-edit{max-height:40%}}
 @media (prefers-reduced-motion:reduce){.m3d-nav{transition:none}}
 @media (max-width:560px){.m3d-stage.editing .m3d-nav{left:auto;right:8px;bottom:auto;top:8px}}
+
+/* ======================================================================
+   THÈME DOOM (v4.16) : l'armure de Fatalis. Acier patiné verdâtre, capuche de drap vert sombre,
+   or bruni, œil du masque vert. Textures 100 % CSS (bruit SVG en data: URI, compatible CSP) :
+   acier brossé sur les cadres, trame de drap sur le fond, rivets aux angles. Les modèles 3D restent holographiques (vert).
+   Contrastes : texte principal ≈ 15:1, secondaire ≈ 8:1, discret ≈ 5,3:1 sur le fond (WCAG AA).
+   ====================================================================== */
+:root[data-theme=doom]{color-scheme:dark;
+  --void:#040806;--graphite:#09100c;--slate:#101a14;--raised:#19271f;--surface:#050b07;--stage-hi:#14261b;
+  --line:rgba(176,214,188,.14);--line2:rgba(176,214,188,.28);
+  --paper:#ecf0e3;--mist:#adbfb2;--dim:#80968a;
+  --ice:#6fe3a0;--amber:#d9a441;--mint:#52f08c;--coral:#e8573f;
+  --accent:#d9a441;--on-accent:#150e02;
+  --ink-rgb:190,222,200;--hl-rgb:236,244,222;--panel-rgb:7,13,10;--field-rgb:11,20,15;--shadow-rgb:0,4,2;--shadow-k:1.3;--scrim:rgba(2,6,3,.78);
+  --glass:rgba(8,15,11,.9);--holo:#52f08c;--holo-rgb:82,240,140;--hot:#d9a441;--hot-rgb:217,164,65;
+  --chrome:radial-gradient(circle at 36% 30%,#fff7d6 0,#e8c46a 24%,#a06c1c 58%,#3a2406 100%);
+  --steel:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .85' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .78 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .24 -.09'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 -.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --weave:repeating-linear-gradient(45deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,rgba(150,210,170,.035) 0 1px,transparent 1px 3px);
+  --serif:"Trajan Pro","Cinzel","Palatino Linotype","Book Antiqua",Palatino,"Iowan Old Style","Hoefler Text",Georgia,serif}
+[data-theme=doom] body{background:var(--void) var(--weave)}
+[data-theme=doom] .app::before{background:radial-gradient(ellipse 60% 50% at 50% 36%,rgba(var(--holo-rgb),.07),transparent 70%),radial-gradient(ellipse 100% 60% at 50% 105%,rgba(var(--hot-rgb),.07),transparent 70%)}
+/* acier brossé : cadres et panneaux */
+[data-theme=doom] .rail,[data-theme=doom] .topbar,[data-theme=doom] .dock,[data-theme=doom] .drawer,[data-theme=doom] .overview,[data-theme=doom] .modal,[data-theme=doom] .media,[data-theme=doom] .hwin,[data-theme=doom] .m3d-edit,[data-theme=doom] .m3d-nav{background-image:var(--steel)}
+[data-theme=doom] .rail,[data-theme=doom] .topbar{border-color:rgba(var(--hot-rgb),.28)}
+[data-theme=doom] .stage{border:1px solid rgba(var(--hot-rgb),.55);border-radius:4px;
+  background:radial-gradient(ellipse 70% 60% at 50% 38%,var(--stage-hi) 0%,var(--surface) 74%),var(--weave);
+  box-shadow:inset 0 0 0 5px rgba(var(--panel-rgb),.92),inset 0 0 0 6px rgba(var(--hot-rgb),.3),inset 0 0 90px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.7),0 18px 50px rgba(0,3,1,.55)}
+[data-theme=doom] .stage::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:var(--grain);opacity:.55;mix-blend-mode:overlay}
+[data-theme=doom] .stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;
+  background:radial-gradient(circle at 11px 11px,#f3dd9a 0 1.2px,#b98a2e 2.2px,#4b3208 3.6px,transparent 4.2px),radial-gradient(circle at calc(100% - 11px) 11px,#f3dd9a 0 1.2px,#b98a2e 2.2px,#4b3208 3.6px,transparent 4.2px),radial-gradient(circle at 11px calc(100% - 11px),#f3dd9a 0 1.2px,#b98a2e 2.2px,#4b3208 3.6px,transparent 4.2px),radial-gradient(circle at calc(100% - 11px) calc(100% - 11px),#f3dd9a 0 1.2px,#b98a2e 2.2px,#4b3208 3.6px,transparent 4.2px)}
+/* typographie : capitales gravées, empattements */
+[data-theme=doom] .caption{font-family:var(--serif);font-weight:500;letter-spacing:.03em;text-shadow:0 2px 0 rgba(0,0,0,.6),0 0 30px rgba(var(--holo-rgb),.2)}
+[data-theme=doom] .state-label{font:600 .68rem var(--serif);letter-spacing:.3em;text-transform:uppercase;color:var(--hot)}
+[data-theme=doom] .state-label::before{background:var(--holo);box-shadow:0 0 10px var(--holo)}
+[data-theme=doom] .brand b,[data-theme=doom] .drawer h2,[data-theme=doom] .thread h2,[data-theme=doom] .overview h2,[data-theme=doom] .modal h2,[data-theme=doom] .hwin-bar h3{font-family:var(--serif);text-transform:uppercase;letter-spacing:.2em;font-weight:600;color:var(--hot)}
+[data-theme=doom] .drawer h2,[data-theme=doom] .thread h2,[data-theme=doom] .overview h2,[data-theme=doom] .modal h2{font-size:.86rem}
+[data-theme=doom] .hwin-bar h3{font-size:.68rem;letter-spacing:.18em}
+[data-theme=doom] .tele{font:500 .62rem var(--mono);letter-spacing:.1em;text-transform:uppercase}
+[data-theme=doom] .tele h6{font:600 .6rem var(--serif);letter-spacing:.28em;color:var(--hot)}
+[data-theme=doom] .dock-label{font:600 .56rem var(--serif);letter-spacing:.14em;text-transform:uppercase}
+[data-theme=doom] .brand .mark{background:var(--chrome);box-shadow:0 0 0 1.5px #3a2406,0 0 16px rgba(var(--hot-rgb),.4),inset 0 -2px 3px rgba(0,0,0,.4)}
+/* navigation */
+[data-theme=doom] .dock-item[aria-current=true]{color:var(--hot)}
+[data-theme=doom] .dock-item[aria-current=true] .i{background:rgba(var(--hot-rgb),.12);box-shadow:inset 0 0 0 1px rgba(var(--hot-rgb),.5),0 0 14px rgba(var(--hot-rgb),.18)}
+[data-theme=doom] .dock-item:hover{color:var(--holo)}
+[data-theme=doom] .tab[aria-current=true]{box-shadow:inset 0 0 0 1px rgba(var(--hot-rgb),.5),0 0 12px rgba(var(--hot-rgb),.12)}
+[data-theme=doom] .status{border-color:rgba(var(--hot-rgb),.3);border-radius:4px;background-image:var(--steel)}
+[data-theme=doom] .status .chip-btn{border-radius:3px}
+@media (max-width:899px){[data-theme=doom] .dock{border-top:1px solid rgba(var(--hot-rgb),.4);box-shadow:0 -8px 28px rgba(0,0,0,.5)}}
+/* barre de commande : plaque d'acier, bouton d'envoi en or biseauté, micro = œil vert */
+[data-theme=doom] .composer-row{border:1px solid rgba(var(--hot-rgb),.4);border-radius:5px;background:rgba(var(--field-rgb),.94) var(--steel);box-shadow:inset 0 1px 0 rgba(var(--hl-rgb),.07),inset 0 -2px 6px rgba(0,0,0,.5),0 10px 30px rgba(0,3,1,.45)}
+[data-theme=doom] .composer-row:focus-within{border-color:var(--hot);box-shadow:inset 0 1px 0 rgba(var(--hl-rgb),.07),0 0 0 3px rgba(var(--hot-rgb),.2),0 0 30px rgba(var(--hot-rgb),.14)}
+[data-theme=doom] .send-btn,[data-theme=doom] .composer[data-mode=voice] .mic-btn:not([aria-pressed=true]){background:linear-gradient(180deg,#f0d38a,#c08f2f 55%,#8a5e14);color:var(--on-accent);border-radius:4px;box-shadow:inset 0 1px 0 rgba(255,246,210,.6),inset 0 -2px 0 rgba(60,36,4,.55),0 2px 8px rgba(0,0,0,.5)}
+[data-theme=doom] .send-btn:disabled{background:var(--raised);color:var(--dim);box-shadow:none}
+[data-theme=doom] .mic-btn{border-radius:4px}
+[data-theme=doom] .mic-btn[aria-pressed=true]{background:radial-gradient(circle at 50% 40%,#d8ffe5 0,#52f08c 38%,#0d7a3a 100%);color:#021208;border-color:transparent;animation:micLiveD 1.6s ease-in-out infinite}
+@keyframes micLiveD{0%,100%{box-shadow:0 0 0 4px rgba(var(--holo-rgb),.18),0 0 22px rgba(var(--holo-rgb),.5)}50%{box-shadow:0 0 0 8px rgba(var(--holo-rgb),.07),0 0 34px rgba(var(--holo-rgb),.7)}}
+[data-theme=doom] .chip{border-color:rgba(var(--hot-rgb),.32);border-radius:3px;background:rgba(var(--hot-rgb),.04)}
+[data-theme=doom] .chip::before{background:var(--holo)}
+[data-theme=doom] .chip:hover{border-color:var(--hot);color:var(--paper);box-shadow:0 0 16px rgba(var(--hot-rgb),.2),inset 0 0 12px rgba(var(--hot-rgb),.07)}
+/* panneaux, cartes, fenêtres, modales */
+[data-theme=doom] .drawer,[data-theme=doom] .overview,[data-theme=doom] .modal,[data-theme=doom] .media{border-color:rgba(var(--hot-rgb),.45);border-radius:5px;box-shadow:inset 0 0 0 4px rgba(var(--panel-rgb),.9),inset 0 0 0 5px rgba(var(--hot-rgb),.22),0 30px 80px rgba(0,3,1,.75)}
+[data-theme=doom] .drawer>header,[data-theme=doom] .thread>header{border-bottom-color:rgba(var(--hot-rgb),.3);background:linear-gradient(90deg,rgba(var(--hot-rgb),.09),transparent 60%)}
+[data-theme=doom] .card,[data-theme=doom] .item,[data-theme=doom] .tile,[data-theme=doom] .rule,[data-theme=doom] .space-card{border-color:rgba(var(--ink-rgb),.2);border-radius:4px}
+[data-theme=doom] .tile:hover,[data-theme=doom] .space-card:hover{border-color:rgba(var(--hot-rgb),.6);box-shadow:0 0 16px rgba(var(--hot-rgb),.14)}
+[data-theme=doom] .msg.user{background:rgba(var(--hot-rgb),.09);border:1px solid rgba(var(--hot-rgb),.3);border-radius:6px 6px 1px 6px}
+[data-theme=doom] .toast{border-color:rgba(var(--hot-rgb),.55);border-radius:4px;box-shadow:0 0 26px rgba(var(--hot-rgb),.14),0 14px 40px rgba(0,0,0,.6)}
+[data-theme=doom] .btn.primary{background:linear-gradient(180deg,#f0d38a,#c08f2f 55%,#8a5e14);color:var(--on-accent);box-shadow:inset 0 1px 0 rgba(255,246,210,.55),0 2px 8px rgba(0,0,0,.45)}
+[data-theme=doom] .hwin{border-color:rgba(var(--hot-rgb),.4);border-radius:4px;box-shadow:inset 0 0 0 3px rgba(var(--panel-rgb),.9),inset 0 0 0 4px rgba(var(--hot-rgb),.2),0 24px 70px rgba(0,3,1,.75)}
+[data-theme=doom] .hwin.focused{border-color:rgba(var(--hot-rgb),.8);box-shadow:inset 0 0 0 3px rgba(var(--panel-rgb),.9),inset 0 0 0 4px rgba(var(--hot-rgb),.4),0 28px 80px rgba(0,3,1,.8),0 0 36px rgba(var(--hot-rgb),.16)}
+[data-theme=doom] .hwin-corner{display:block;position:absolute;z-index:6;width:9px;height:9px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#f3dd9a 0,#b98a2e 45%,#4b3208 100%);box-shadow:0 1px 2px rgba(0,0,0,.7)}
+[data-theme=doom] .hwin-corner.tl{left:6px;top:6px}[data-theme=doom] .hwin-corner.br{right:6px;bottom:6px}
+[data-theme=doom] .hwin-bar{border-bottom-color:rgba(var(--hot-rgb),.3);background:linear-gradient(90deg,rgba(var(--hot-rgb),.13),transparent 65%)}
+[data-theme=doom] .hwin-in::after{content:"";position:absolute;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,var(--holo),transparent);animation:scan .46s ease-out forwards;pointer-events:none}
+[data-theme=doom] .wchip{font:600 .62rem var(--serif);letter-spacing:.1em;text-transform:uppercase;border-radius:3px;border-color:rgba(var(--hot-rgb),.32)}
+[data-theme=doom] .m3d-stage{background:radial-gradient(ellipse at 50% 60%,rgba(var(--holo-rgb),.13),transparent 65%),var(--weave)}
+[data-theme=doom] .m3d-nav{border-color:rgba(var(--hot-rgb),.4);border-radius:4px}[data-theme=doom] .m3d-nb.mid{color:var(--hot)}
+/* démarrage et curseur SENSE */
+[data-theme=doom] .boot{background:radial-gradient(ellipse at center,#14261b 0%,#040806 72%),var(--weave)}
+[data-theme=doom] .boot-title{font-family:var(--serif);letter-spacing:.34em;color:var(--hot);text-shadow:0 2px 0 #000,0 0 26px rgba(var(--hot-rgb),.4)}
+[data-theme=doom] .boot-bar i{background:linear-gradient(90deg,#8a5e14,#f0d38a);box-shadow:0 0 12px rgba(var(--hot-rgb),.5)}
+[data-theme=doom] .boot-lines .final{color:var(--holo)}
+[data-theme=doom] .ferro-mini{width:300px;height:240px}
+[data-theme=doom] .sc-core{box-shadow:0 0 14px rgba(var(--holo-rgb),.75)}
+[data-theme=doom] .sense-cursor[data-st=hold] .sc-core,[data-theme=doom] .sense-cursor[data-st=dwell] .sc-core{background:var(--hot);box-shadow:0 0 16px var(--hot)}
+[data-theme=doom] .sense-hover{outline-color:var(--hot)!important;box-shadow:0 0 20px rgba(var(--hot-rgb),.35)}
+[data-theme=doom] .sense-preview{border-color:rgba(var(--hot-rgb),.6);border-radius:4px}
+@media (prefers-reduced-motion:reduce){[data-theme=doom] .hwin-in::after,[data-theme=doom] .mic-btn[aria-pressed=true]{animation:none!important}}
+/* curseurs : même silhouette, vert de l'œil du masque */
+@media (hover:hover) and (pointer:fine) {
+  :root[data-theme=doom] {
+    --genis-cursor-arrow: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2222%22%20viewBox%3D%220%200%2016%2022%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M1%201v18l4.8-4.9%203.1%207%202.4-1.1-3.1-7H15Z%22%2F%3E%3C%2Fsvg%3E") 1 1, auto;
+    --genis-cursor-hand: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2222%22%20viewBox%3D%220%200%2016%2022%22%3E%3Cg%20transform%3D%22scale(.8888889%201)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M5.8%2021c-1-.4-1.8-1.1-2.4-2.2L1.2%2015a1.7%201.7%200%200%201%202.7-2l1.6%201.5V4a1.8%201.8%200%200%201%203.6%200v7h1V6a1.8%201.8%200%200%201%203.6%200v5h1V8a1.8%201.8%200%200%201%203.6%200v7.4c0%203.4-2.3%205.6-5.6%205.6H8.2c-.9%200-1.7-.2-2.4-.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 6 3, pointer;
+    --genis-cursor-text: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2220%22%20viewBox%3D%220%200%2014%2020%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M1%201h12v2H8v14h5v2H1v-2h5V3H1Z%22%2F%3E%3C%2Fsvg%3E") 7 10, text;
+    --genis-cursor-grab: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2222%22%20viewBox%3D%220%200%2016%2022%22%3E%3Cg%20transform%3D%22scale(.8888889%201)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M3.1%209.5a1.6%201.6%200%200%201%203.2%200v3.1V6a1.6%201.6%200%200%201%203.2%200v6.2V7a1.6%201.6%200%200%201%203.2%200v5.2V8.5a1.6%201.6%200%200%201%203.2%200v7c0%203.7-2.3%206.2-5.7%206.2h-1c-2.3%200-3.9-1.1-5-3.1L1.8%2014a1.7%201.7%200%200%201%202.9-1.8l1.1%201.5V9.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 7 11, grab;
+    --genis-cursor-grabbing: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2222%22%20viewBox%3D%220%200%2016%2022%22%3E%3Cg%20transform%3D%22scale(.8888889%201)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M3%208.5a1.7%201.7%200%200%201%203.4%200v2.2a1.7%201.7%200%200%201%203.4%200v-.4a1.7%201.7%200%200%201%203.4%200v.5a1.7%201.7%200%200%201%203.4%200v4.7c0%203.8-2.4%206.5-6%206.5H9.4c-2.3%200-4-1.1-5.1-3.1L2%2015.1a1.7%201.7%200%200%201%202.8-1.9l1.4%201.4V8.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 7 11, grabbing;
+    --genis-cursor-move: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cg%20transform%3D%22scale(.8888889)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M9%200%205%204h3v3H5V4L1%208l4%204V9h3v3H5l4%204%204-4h-3V9h3v3l4-4-4-4v3h-3V4h3Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 8 8, move;
+    --genis-cursor-crosshair: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cg%20transform%3D%22scale(.8888889)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M8%200h2v5h5v2h-5v4h5v2h-5v5H8v-5H3v-2h5V7H3V5h5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 8 8, crosshair;
+    --genis-cursor-ew: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2212%22%20viewBox%3D%220%200%2016%2012%22%3E%3Cg%20transform%3D%22scale(.8888889%20.8571429)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M0%207%206%201v4h6V1l6%206-6%206V9H6v4Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 8 6, ew-resize;
+    --genis-cursor-ns: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2216%22%20viewBox%3D%220%200%2012%2016%22%3E%3Cg%20transform%3D%22scale(.8571429%20.8888889)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M7%200%201%206h4v6H1l6%206%206-6H9V6h4Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 6 8, ns-resize;
+    --genis-cursor-nwse: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cg%20transform%3D%22scale(.8888889)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M1%201h7L6%203l9%209%202-2v7h-7l2-2-9-9-2%202Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 8 8, nwse-resize;
+    --genis-cursor-nesw: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cg%20transform%3D%22scale(.8888889)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M17%201h-7l2%202-9%209-2-2v7h7l-2-2%209-9%202%202Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 8 8, nesw-resize;
+    --genis-cursor-forbidden: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cg%20transform%3D%22scale(.8888889)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20fill-rule%3D%22evenodd%22%20d%3D%22M9%200a9%209%200%201%200%200%2018A9%209%200%200%200%209%200Zm0%203a6%206%200%201%201%200%2012A6%206%200%200%201%209%203Z%22%2F%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22m3.1%201.7%2013.2%2013.2-2.1%202.1L1%203.8Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 8 8, not-allowed;
+    --genis-cursor-wait: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%3E%3Cg%20transform%3D%22scale(.8888889)%22%3E%3Cpath%20fill%3D%22%2352f08c%22%20fill-rule%3D%22evenodd%22%20d%3D%22M9%200a9%209%200%201%200%200%2018A9%209%200%200%200%209%200Zm0%203a6%206%200%201%201%200%2012A6%206%200%200%201%209%203Z%22%2F%3E%3Cpath%20fill%3D%22%2352f08c%22%20d%3D%22M8%204h2v4.5l3%202-1.1%201.7L8%209.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 8 8, wait;
+  }
+}

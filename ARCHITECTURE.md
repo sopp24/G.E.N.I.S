@@ -64,7 +64,7 @@ Une grille CSS unique (`styles.css`, section « MISE EN PAGE ») : barre supéri
 
 ## Thèmes
 
-Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`, `--panel-rgb`, `--shadow-rgb`…). Le thème sombre définit les valeurs de base ; `:root[data-theme=light]` (fin de `styles.css`) les redéfinit. `ui.applyAppearance` résout le réglage (`dark` par défaut, `light`, `auto` = `prefers-color-scheme`) et le transmet à l'onde (`wave.setTheme`) : le shader passe ses effets de lumière à encre (`uLight`) et reflète un studio adapté au fond. Les graphiques (`plotter.js`) lisent le thème à chaque tracé.
+Toutes les couleurs passent par des variables (`--paper`, `--mist`, `--ink-rgb`, `--panel-rgb`, `--shadow-rgb`…). Les valeurs de base de `:root` sont l'ancienne palette sombre (repli) ; `:root[data-theme=doom|light|jarvis]` (fin de `styles.css`) les redéfinissent. Le thème **Doom** (v4.16, défaut) remplace le thème sombre : `storage.getSettings` migre tout ancien réglage inconnu (dont `dark`) vers `doom`. `ui.applyAppearance` résout le réglage (`doom` par défaut, `light`, `jarvis`, `auto` = `prefers-color-scheme` → Doom si sombre) et le transmet à l'onde (`wave.setTheme`) : le shader passe ses effets de lumière à encre (`uLight`), bascule en acier verdi à reflet bronze (`uDoom`, teintes d'état `TINT_DOOM`) et reflète un studio adapté au fond. Doom et JARVIS partagent le matériau holographique des modèles 3D (`modeler.js` : `isHolo()`, couleur `holoDefault()`) ; les textures de Doom sont des data: URI SVG (bruit `feTurbulence`) autorisées par la CSP. Les graphiques (`plotter.js`) lisent le thème à chaque tracé.
 
 ### Navigation dans la vue 3D (v4.15)
 

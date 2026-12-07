@@ -21,7 +21,9 @@ C'est une application web installable (PWA) : ordinateur, téléphone, tablette.
 
 ### Direction artistique (v4.1) : une seule matière, le ferrofluide
 
-**Thèmes** (*Réglages › Apparence › Thème*) : **Sombre** (par défaut, ferrofluide argent très clair) · **Clair** (interface blanche, matière gris mercure, contrastes WCAG AA) · **JARVIS** · **Automatique** (suit l'appareil).
+**Thèmes** (*Réglages › Apparence › Thème*) : **Doom** (par défaut, v4.16 — le thème sombre a été remplacé : un ancien réglage « Sombre » bascule automatiquement sur Doom) · **Clair** (interface blanche, matière gris mercure, contrastes WCAG AA) · **JARVIS** · **Automatique** (suit l'appareil).
+
+**Thème Doom** (v4.16) — l'armure de Fatalis : acier patiné verdâtre, capuche de drap vert sombre, or bruni, liseré vert de l'œil du masque. Textures 100 % CSS (acier brossé sur les cadres, trame de drap sur le fond, rivets dorés aux angles de la scène et des fenêtres, double filet doré), titres en capitales gravées à empattements, bouton d'envoi en or biseauté, micro actif en œil vert, curseurs verts. La matière centrale devient un métal verdi à reflet bronze. Les **modèles 3D de l'Atelier restent holographiques** (vert Doom), comme dans JARVIS (cyan). « Automatique » choisit Doom quand l'appareil est en mode sombre.
 
 **Thème JARVIS** (v4.6) — la matière et l'interface sont pensées comme l'hologramme de J.A.R.V.I.S. dans Iron Man :
 - **La matière** devient un **hologramme de particules** (~9 000 points lumineux calculés sur le GPU) : une sphère dense orange/ambre dont certaines particules dessinent des parallèles et des méridiens (aspect circuit imprimé), sept **anneaux concentriques en arcs** qui tournent en sens inverse, un **cœur blanc**, de la poussière en spirale, une lueur chaude et des cercles fins.

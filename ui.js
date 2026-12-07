@@ -236,10 +236,10 @@ function wireBus() {
 }
 const darkMq = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
 /** Thème effectif : clair (défaut), sombre, ou automatique (réglage de l'appareil). */
-export const themeOf = (s = getSettings()) => (s.theme === 'jarvis' ? 'jarvis' : s.theme === 'light' || (s.theme === 'auto' && !darkMq?.matches) ? 'light' : 'dark'); // sombre par défaut ; « jarvis » : hologramme de particules et interface bleu nuit
+export const themeOf = (s = getSettings()) => (s.theme === 'jarvis' ? 'jarvis' : s.theme === 'light' || (s.theme === 'auto' && !darkMq?.matches) ? 'light' : 'doom'); // doom par défaut (et pour tout ancien réglage) ; « auto » : clair le jour, doom quand l'appareil est en mode sombre
 export function applyAppearance(s = getSettings()) {
   const root = document.documentElement, theme = themeOf(s); root.dataset.theme = theme; wave?.setTheme?.(theme);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#eef0f3' : theme === 'jarvis' ? '#030a14' : '#050607'); document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme === 'light' ? 'light' : 'dark'); bus.emit('theme', theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#eef0f3' : theme === 'jarvis' ? '#030a14' : '#050a07'); document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme === 'light' ? 'light' : 'dark'); bus.emit('theme', theme);
   if (!applyAppearance.wired) { applyAppearance.wired = true; darkMq?.addEventListener?.('change', () => applyAppearance()); } root.dataset.accent = s.accent; root.dataset.motion = s.motion; root.dataset.holo = ['ice', 'amber'].includes(s.holo) ? s.holo : 'silver'; /* anciennes valeurs (turquoise, blanc) → argent */ root.dataset.tele = s.hudTelemetry ? '1' : '0'; root.style.setProperty('--fs', s.fontScale);
   wave?.setIntensity(s.waveIntensity); wave?.setReduced(s.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
