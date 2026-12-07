@@ -5,8 +5,9 @@
    réflexion → un réseau neuronal liquide (filaments, impulsions qui circulent ; chaque action réellement en cours allume un nœud) ·
    confirmation → un anneau liquide fermé · erreur → elles se dispersent.
    Rendu : WebGL2 (ferrofluid.js, reflets métalliques et pics de Rosensweig) ; repli Canvas 2D si WebGL2 est indisponible. Qualité adaptative sur mobile. */
-import { FerroRenderer, TINT, TINT_DOOM } from './ferrofluid.js';
+import { FerroRenderer, TINT } from './ferrofluid.js';
 import { HoloRenderer } from './holo.js';
+import { MagicRenderer, PAL_DOOM } from './magic.js';
 
 const N = 112, TAU = Math.PI * 2, NN = 16, TILT = 0.36;
 const PROFILE = { idle: { gain: 0, k: 70, d: 9, breathe: 0.022, swirl: 0 }, listening: { gain: 1, k: 170, d: 12, breathe: 0.016, swirl: 0 }, understanding: { gain: 0.6, k: 200, d: 14, breathe: 0.01, swirl: 0 }, thinking: { gain: 0, k: 110, d: 10, breathe: 0.012, swirl: 1 }, speaking: { gain: 1.2, k: 150, d: 10.5, breathe: 0.016, swirl: 0 }, error: { gain: 0, k: 220, d: 8, breathe: 0, swirl: 0 }, confirm: { gain: 0, k: 90, d: 8, breathe: 0.03, swirl: 0 } };
@@ -40,7 +41,7 @@ export class Waveform {
   setSource(fn) { this.source = fn; }
   setIntensity(v) { this.intensity = Math.max(0.3, Math.min(1.6, v)); }
   setReduced(v) { this.reduced = !!v; }
-  /** 'doom' (défaut), 'light' ou 'jarvis' : la matière s'adapte au thème (acier de Fatalis, mercure clair, hologramme de particules). */
+  /** 'doom' (défaut), 'light' ou 'jarvis' : la matière s'adapte au thème (magie verte de Fatalis, mercure clair, hologramme de particules). */
   setTheme(t) { this.theme = t === 'light' || t === 'jarvis' ? t : 'doom'; }
   pulse(a = 1) { this.kick = Math.max(this.kick, a); }
   /** Actions réellement en cours (événements « step » de l'exécuteur) : chacune allume un nœud du réseau ; terminée, son résultat revient au cœur. */
@@ -164,8 +165,40 @@ export class Waveform {
       if (this.gl) { this.holo ||= HoloRenderer.create(this.gl.g, this.c) || false; if (this.holo) { this.holo.render(this, g, alpha); return; } } // si l'hologramme est refusé, retombe sur le rendu métallique
       else { this.drawJarvis2d(g, alpha); return; }
     }
+    if (this.theme === 'doom') {
+      if (this.gl) { this.magic ||= MagicRenderer.create(this.gl.g, this.c) || false; if (this.magic) { this.magic.render(this, g, alpha); return; } } // si la magie est refusée, retombe sur le rendu métallique
+      else { this.drawDoom2d(g, alpha); return; }
+    }
     if (this.gl) { this.gl.render(this, g, alpha); return; }
     this.draw2d(g, alpha);
+  }
+  /** Repli Canvas 2D du thème Doom : sphère de plasma vert, cercles de runes (traits en tirets), tentacules, éclairs entre les nœuds et feux follets (sans WebGL). */
+  drawDoom2d({ cx, cy, base }, alpha) {
+    const { x, w, h, dpr } = this, t = this.time, st = this.state, mot = this.reduced ? 0 : 1, lvl = Math.min(1, this.level * 1.6);
+    const pal = st === 'error' ? PAL_DOOM.error : st === 'confirm' ? PAL_DOOM.confirm : PAL_DOOM.base, rgb = c => c.map(v => Math.round(v * 255)).join(','), [D, B, H] = pal.map(rgb);
+    const act = st === 'speaking' || st === 'listening' ? 0.35 + lvl : st === 'thinking' || st === 'understanding' ? 0.6 : this.micOn ? 0.15 : 0.05, spin = this.rot * 4 + t * 0.25 * mot;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); x.globalAlpha = alpha; x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+    const halo = x.createRadialGradient(cx, cy, 0, cx, cy, base * 2.1); halo.addColorStop(0, `rgba(${D},${0.55 + 0.2 * act})`); halo.addColorStop(0.5, `rgba(${B},.06)`); halo.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = halo; x.fillRect(0, 0, w, h);
+    // cercles de runes : anneaux en tirets (la « hampe » des runes) qui tournent en sens inverse, et hexagramme
+    for (const [r, wd, dir] of [[1.28, 0.15, 1], [1.62, 0.11, -1]]) { x.strokeStyle = `rgba(${B},${0.4 + 0.3 * act})`; x.lineWidth = Math.max(1, base * wd * 0.7); x.setLineDash([base * wd * 0.35, base * wd * 0.75]); x.lineDashOffset = -spin * base * 0.5 * dir; x.beginPath(); x.arc(cx, cy, base * r, 0, TAU); x.stroke(); }
+    x.setLineDash([]); x.lineWidth = 1.2; x.strokeStyle = `rgba(${B},${0.3 + 0.3 * act})`; x.beginPath(); x.arc(cx, cy, base * 1.96, 0, TAU); x.stroke(); x.beginPath(); x.arc(cx, cy, base * 1.02, 0, TAU); x.stroke();
+    for (let k = 0; k < 2; k++) { x.beginPath(); for (let i = 0; i <= 3; i++) { const a = spin * 0.12 + k * Math.PI / 3 + i * TAU / 3; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * base * 1.02, cy + Math.sin(a) * base * 1.02); } x.stroke(); }
+    // tentacules d'énergie
+    for (let i = 0; i < 7; i++) {
+      const a0 = i / 7 * TAU + Math.sin(t * 0.3 + i * 2.1) * 0.35 * mot + spin * 0.18, len = base * (0.9 + act * 1.5 + Math.max(0, this.r[Math.floor(i / 7 * N)]) * 1.4);
+      x.strokeStyle = `rgba(${B},${0.25 + act * 0.5})`; x.lineWidth = Math.max(1.2, base * 0.045); x.beginPath(); x.moveTo(cx + Math.cos(a0) * base * 0.72, cy + Math.sin(a0) * base * 0.72);
+      for (let s = 1; s <= 12; s++) { const l = base * 0.72 + len * s / 12, a = a0 + Math.sin(s * 0.55 - t * 1.9 * mot + i * 1.7) * 0.2 * s / 12; x.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l); }
+      x.stroke();
+    }
+    // sphère de plasma : bords animés par le spectre
+    const R0 = base * 0.72 * (1 + lvl * 0.14), pts = 48; x.beginPath();
+    for (let i = 0; i <= pts; i++) { const a = i / pts * TAU, rr = R0 * (1 + 0.09 * Math.sin(a * 5 + t * 1.6 * mot) + Math.max(0, this.r[Math.floor(i / pts * N) % N]) * 0.9 * (0.45 + act)); x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    x.closePath(); const g = x.createRadialGradient(cx, cy, 0, cx, cy, R0 * 1.4); g.addColorStop(0, `rgba(${H},1)`); g.addColorStop(0.4, `rgba(${B},.85)`); g.addColorStop(1, `rgba(${D},.15)`); x.fillStyle = g; x.fill();
+    // éclairs entre les nœuds et feux follets
+    const P = i => [cx + this.nx[i] * base, cy + this.ny[i] * base]; x.lineWidth = 1.3;
+    for (const [a, b, wd, ac = 0] of this.edges) { if ((a >= 0 && this.nr[a] * base < 0.5) || this.nr[b] * base < 0.5) continue; const A = a < 0 ? [cx, cy] : P(a), B2 = P(b), seed = (a + 2) * 0.37 + b * 0.61; x.strokeStyle = `rgba(${B},${0.45 + ac * 0.45})`; x.beginPath(); x.moveTo(A[0], A[1]); for (let s = 1; s < 7; s++) { const f = s / 7, j = (hash(seed * 31 + s + Math.floor(t * 8)) - 0.5) * (6 + ac * 10) * Math.sin(Math.PI * f); x.lineTo(A[0] + (B2[0] - A[0]) * f - (B2[1] - A[1]) * j / (Math.hypot(B2[0] - A[0], B2[1] - A[1]) || 1), A[1] + (B2[1] - A[1]) * f + (B2[0] - A[0]) * j / (Math.hypot(B2[0] - A[0], B2[1] - A[1]) || 1)); } x.lineTo(B2[0], B2[1]); x.stroke(); }
+    for (let i = 0; i < NN; i++) { const r = this.nr[i] * base; if (r < 0.5) continue; const [px, py] = P(i); x.fillStyle = `rgba(${this.nact[i] > 0.3 ? H : B},.9)`; x.beginPath(); x.arc(px, py, r + 1.5, 0, TAU); x.fill(); }
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   }
   /** Repli Canvas 2D du thème JARVIS : lueur, anneaux en arcs, particules de la sphère, filaments et nœuds (sans WebGL). */
   drawJarvis2d({ cx, cy, base }, alpha) {
@@ -193,15 +226,15 @@ export class Waveform {
     path.moveTo(m0[0], m0[1]);
     for (let i = 0; i < N; i++) { const p = pts[i], m = mid(p, pts[(i + 1) % N]); path.quadraticCurveTo(p[0], p[1], m[0], m[1]); }
     path.closePath();
-    const doom = this.theme === 'doom', T = doom ? TINT_DOOM : TINT, tint = T[this.state] || (this.micOn && this.state === 'idle' ? T.listening : null), light = this.theme === 'light', rgb = tint ? tint.map(v => Math.round(v * (light ? 170 : 255))).join(',') : light ? '70,80,88' : doom ? '150,205,160' : '235,240,243';
+    const tint = TINT[this.state] || (this.micOn && this.state === 'idle' ? TINT.listening : null), light = this.theme === 'light', rgb = tint ? tint.map(v => Math.round(v * (light ? 170 : 255))).join(',') : light ? '70,80,88' : '235,240,243';
     const P = i => [cx + this.nx[i] * base, cy + this.ny[i] * base];
     x.globalAlpha = alpha; x.lineCap = 'round';
     for (const [a, b, wd, act] of this.edges) { const A = a < 0 ? [cx, cy] : P(a), B = P(b); x.strokeStyle = `rgba(${rgb},${0.35 + act * 0.5})`; x.lineWidth = Math.max(1, wd * base); x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke(); }
-    if (!this.low) for (const [s, a] of [[1.16, 0.035], [1.08, 0.06]]) { x.save(); x.translate(cx, cy); x.scale(s, s); x.translate(-cx, -cy); x.globalAlpha = a * alpha; x.fillStyle = light ? '#5b666f' : doom ? '#4fe08a' : '#fff'; x.fill(path); x.restore(); }
+    if (!this.low) for (const [s, a] of [[1.16, 0.035], [1.08, 0.06]]) { x.save(); x.translate(cx, cy); x.scale(s, s); x.translate(-cx, -cy); x.globalAlpha = a * alpha; x.fillStyle = light ? '#5b666f' : '#fff'; x.fill(path); x.restore(); }
     const g = x.createRadialGradient(cx - base * 0.25, cy - base * 0.32, base * 0.05, cx, cy, base * 1.45);
-    if (light) { g.addColorStop(0, '#f7f9fa'); g.addColorStop(0.5, '#b7c0c6'); g.addColorStop(1, '#4b545c'); } else if (doom) { g.addColorStop(0, '#e9d9a8'); g.addColorStop(0.35, '#8fa598'); g.addColorStop(1, '#27352d'); } else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#e9eef1'); g.addColorStop(1, '#8f99a1'); }
+    if (light) { g.addColorStop(0, '#f7f9fa'); g.addColorStop(0.5, '#b7c0c6'); g.addColorStop(1, '#4b545c'); } else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#e9eef1'); g.addColorStop(1, '#8f99a1'); }
     x.globalAlpha = alpha; x.fillStyle = g; x.fill(path);
-    for (let i = 0; i < NN; i++) { const r = this.nr[i] * base; if (r < 0.6) continue; const [px, py] = P(i); x.fillStyle = this.nact[i] > 0.3 ? `rgb(${rgb})` : light ? '#6b757e' : doom ? '#a9c0b0' : '#dfe5e8'; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill(); }
+    for (let i = 0; i < NN; i++) { const r = this.nr[i] * base; if (r < 0.6) continue; const [px, py] = P(i); x.fillStyle = this.nact[i] > 0.3 ? `rgb(${rgb})` : light ? '#6b757e' : '#dfe5e8'; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill(); }
     if (this.state === 'error') { x.strokeStyle = 'rgba(242,118,109,.7)'; x.lineWidth = 2; x.stroke(path); }
     x.globalAlpha = 1;
   }

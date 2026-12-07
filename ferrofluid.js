@@ -5,7 +5,6 @@
    Éclairage : métal liquide (reflet d'un studio : grande boîte à lumière, bande sombre à l'horizon, liseré lumineux). Autour : limaille de fer
    alignée sur le champ magnétique et ondes de surface quand G.E.N.I.S écoute ou parle. Aucun fichier externe, aucune texture. */
 /** Teinte des reflets par état : la matière reste blanche/argent ; la couleur ne sert qu'à signaler un état. */
-export const TINT_DOOM = { listening: [0.42, 1, 0.58], confirm: [0.95, 0.77, 0.43], error: [1, 0.35, 0.3] };
 export const TINT = { listening: [0.61, 0.84, 1], confirm: [0.95, 0.77, 0.43], error: [0.95, 0.46, 0.43] };
 
 const NN = 16, MAXE = 28;
@@ -17,7 +16,7 @@ out vec4 o;
 uniform vec2 uRes;uniform float uScale;uniform vec2 uC;uniform float uB;uniform vec4 uDisp[16];uniform float uRot;
 uniform float uSpike;uniform float uSpikeK;uniform float uSpikePh;uniform float uSpikeIdle;
 uniform int uN;uniform vec4 uNode[${NN}];uniform int uE;uniform vec4 uEdge[${MAXE}];uniform vec4 uEdgeP[${MAXE}];
-uniform float uTime;uniform float uAlpha;uniform vec3 uTint;uniform float uTintAmt;uniform float uLevel;uniform float uField;uniform float uRipple;uniform float uK;uniform float uBound;uniform float uErr;uniform float uLight;uniform float uDoom;
+uniform float uTime;uniform float uAlpha;uniform vec3 uTint;uniform float uTintAmt;uniform float uLevel;uniform float uField;uniform float uRipple;uniform float uK;uniform float uBound;uniform float uErr;uniform float uLight;
 const float TAU=6.2831853;
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float dsamp(int i){vec4 v=uDisp[(i>>2)&15];int c=i&3;return c==0?v.x:c==1?v.y:c==2?v.z:v.w;}
@@ -48,13 +47,6 @@ vec3 env(vec3 r,vec3 n){
   float rim=smoothstep(.7,1.,1.-n.z)*(mix(.34,.22,uLight)+.38*clamp(-n.y+.3,0.,1.));
   float v=mix(mix(.36,.3,uLight),sky,horizon)+key*1.25+strip*.55+rim;
   vec3 c=vec3(v)*vec3(.97,.985,1.);
-  if(uDoom>0.){ // armure de Fatalis : acier patiné verdâtre, reflet principal bronze, liseré vert (l'œil du masque)
-    float vd=mix(.2,.5,horizon)*(.8+.35*clamp(-r.y*.9+.3,0.,1.))+key*1.15+strip*.35+rim*.55;
-    vec3 steel=vd*vec3(.60,.74,.64);
-    steel=mix(steel,vec3(1.,.8,.4)*key*1.25+steel*.7,key*.85);
-    steel+=vec3(.12,.9,.42)*rim*.55;
-    c=mix(c,steel,uDoom);
-  }
   return mix(c,c*uTint*1.15,uTintAmt*(.35+.65*clamp(key+strip+rim,0.,1.)));
 }
 float hsh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -108,7 +100,7 @@ export class FerroRenderer {
     this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); // état d'attributs propre à ce rendu : le moteur d'hologramme (holo.js) partage le contexte
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    this.u = {}; for (const n of ['uRes', 'uScale', 'uC', 'uB', 'uDisp', 'uRot', 'uSpike', 'uSpikeK', 'uSpikePh', 'uSpikeIdle', 'uN', 'uNode', 'uE', 'uEdge', 'uEdgeP', 'uTime', 'uAlpha', 'uTint', 'uTintAmt', 'uLevel', 'uField', 'uRipple', 'uK', 'uBound', 'uErr', 'uLight', 'uDoom']) this.u[n] = gl.getUniformLocation(pr, n);
+    this.u = {}; for (const n of ['uRes', 'uScale', 'uC', 'uB', 'uDisp', 'uRot', 'uSpike', 'uSpikeK', 'uSpikePh', 'uSpikeIdle', 'uN', 'uNode', 'uE', 'uEdge', 'uEdgeP', 'uTime', 'uAlpha', 'uTint', 'uTintAmt', 'uLevel', 'uField', 'uRipple', 'uK', 'uBound', 'uErr', 'uLight']) this.u[n] = gl.getUniformLocation(pr, n);
     this.disp = new Float32Array(64); this.node = new Float32Array(NN * 4); this.edge = new Float32Array(MAXE * 4); this.edgeP = new Float32Array(MAXE * 4);
     this.tint = [1, 1, 1]; this.tintAmt = 0; this.err = 0;
     canvas.addEventListener?.('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
@@ -128,7 +120,7 @@ export class FerroRenderer {
       const A = P(a), B = P(b), speed = w.reduced ? 0 : (0.35 + act * 0.55) * dir;
       this.edge.set([A[0], A[1], B[0], B[1]], ne * 4); this.edgeP.set([Math.max(0.8, wd * base * (0.7 + 0.3 * Math.min(1, w.nr[b] / 0.06))), ((a + 1) * 0.37 + b * 0.61) % 1, speed, act], ne * 4); ne++;
     }
-    const T = w.theme === 'doom' ? TINT_DOOM : TINT, st = w.state, target = T[st] || (w.micOn && st === 'idle' ? T.listening : null), k = 0.08;
+    const st = w.state, target = TINT[st] || (w.micOn && st === 'idle' ? TINT.listening : null), k = 0.08;
     this.tintAmt += ((target ? (st === 'listening' || st === 'idle' ? 0.45 : 0.8) : 0) - this.tintAmt) * k; if (target) this.tint = target;
     this.err += ((st === 'error' ? 1 : 0) - this.err) * k;
     const speaking = st === 'speaking' || st === 'listening';
@@ -138,7 +130,7 @@ export class FerroRenderer {
     gl.uniform1i(u.uN, nn); gl.uniform4fv(u.uNode, this.node); gl.uniform1i(u.uE, ne); gl.uniform4fv(u.uEdge, this.edge); gl.uniform4fv(u.uEdgeP, this.edgeP);
     gl.uniform1f(u.uTime, w.time); gl.uniform1f(u.uAlpha, alpha); gl.uniform3f(u.uTint, ...this.tint); gl.uniform1f(u.uTintAmt, this.tintAmt); gl.uniform1f(u.uLevel, Math.min(1, w.level * 1.6));
     gl.uniform1f(u.uField, w.compact ? 0.6 : st === 'idle' && !w.micOn ? 0.55 : 1); gl.uniform1f(u.uRipple, w.reduced ? 0 : speaking ? Math.min(1, 0.25 + w.level * 2) : st === 'confirm' ? 0.35 : 0);
-    gl.uniform1f(u.uK, base * 0.2); gl.uniform1f(u.uBound, far + base * 0.8); gl.uniform1f(u.uErr, this.err); gl.uniform1f(u.uLight, w.theme === 'light' ? 1 : 0); gl.uniform1f(u.uDoom, w.theme === 'doom' ? 1 : 0);
+    gl.uniform1f(u.uK, base * 0.2); gl.uniform1f(u.uBound, far + base * 0.8); gl.uniform1f(u.uErr, this.err); gl.uniform1f(u.uLight, w.theme === 'light' ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   dispose() { try { this.g.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} }
