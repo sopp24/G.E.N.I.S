@@ -21,12 +21,12 @@ C'est une application web installable (PWA) : ordinateur, téléphone, tablette.
 
 ### Direction artistique (v4.1) : une seule matière, le ferrofluide
 
-**Thèmes** (*Réglages › Apparence › Thème*) : **Doom** (par défaut, v4.16 — le thème sombre a été remplacé : un ancien réglage « Sombre » bascule automatiquement sur Doom) · **Clair** (interface blanche, matière gris mercure, contrastes WCAG AA) · **JARVIS** · **Automatique** (suit l'appareil).
+**Thèmes** (*Réglages › Apparence › Thème*) : **JARVIS** (par défaut) · **Doom** (v4.16) · **Clair** (interface blanche, matière gris mercure, contrastes WCAG AA) · **Automatique** (suit l'appareil).
 
 **Thème Doom** (v4.16, refondu en v4.17) — l'armure et la sorcellerie du Docteur Fatalis ([références](https://thedirect.com/article/avengers-doomsday-theory-doctor-doom-red-green-magic) : magie verte, runes, « Kirby Krackle »).
 - **La matière est de la magie verte**, plus du ferrofluide : un cœur de plasma vert dont les flammes se dressent avec le son, des tentacules d'énergie, un hexagramme gravé et deux **cercles de runes** de type nordique qui tournent en sens inverse, des taches d'encre noire dans l'énergie (Kirby Krackle), des braises vertes. Le réseau neuronal devient des **éclairs** entre des feux follets, une action en cours allume un nœud. Les états changent la couleur : **rouge** (l'autre magie de Fatalis) pour une erreur, **or** pour une confirmation. Sans WebGL2, un repli Canvas 2D dessine la même scène.
 - **L'interface est une armure** : plaques d'acier gris-vert **biseautées** (angles taillés quand le navigateur gère `corner-shape`), cadre à double filet de laiton et **rivets**, barre du haut en acier brossé, navigation en **drap vert plissé** comme la cape, masque de fer en emblème (logo, démarrage, filigrane de la scène), titres en capitales gravées à empattements, boutons à voyant vert, curseurs verts. Tout ce qui est actif est vert « magie » ; le laiton est réservé aux rivets et aux plaques gravées.
-- Les **modèles 3D de l'Atelier restent holographiques** (vert Doom), comme dans JARVIS (cyan). « Automatique » choisit Doom quand l'appareil est en mode sombre.
+- Les **modèles 3D de l'Atelier restent holographiques** (vert Doom), comme dans JARVIS (cyan). « Automatique » choisit JARVIS quand l'appareil est en mode sombre.
 
 **Thème JARVIS** (v4.6) — la matière et l'interface sont pensées comme l'hologramme de J.A.R.V.I.S. dans Iron Man :
 - **La matière** devient un **hologramme de particules** (~9 000 points lumineux calculés sur le GPU) : une sphère dense orange/ambre dont certaines particules dessinent des parallèles et des méridiens (aspect circuit imprimé), sept **anneaux concentriques en arcs** qui tournent en sens inverse, un **cœur blanc**, de la poussière en spirale, une lueur chaude et des cercles fins.

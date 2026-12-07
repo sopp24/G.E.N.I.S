@@ -13,7 +13,7 @@ const N = 112, TAU = Math.PI * 2, NN = 16, TILT = 0.36;
 const PROFILE = { idle: { gain: 0, k: 70, d: 9, breathe: 0.022, swirl: 0 }, listening: { gain: 1, k: 170, d: 12, breathe: 0.016, swirl: 0 }, understanding: { gain: 0.6, k: 200, d: 14, breathe: 0.01, swirl: 0 }, thinking: { gain: 0, k: 110, d: 10, breathe: 0.012, swirl: 1 }, speaking: { gain: 1.2, k: 150, d: 10.5, breathe: 0.016, swirl: 0 }, error: { gain: 0, k: 220, d: 8, breathe: 0, swirl: 0 }, confirm: { gain: 0, k: 90, d: 8, breathe: 0.03, swirl: 0 } };
 const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
-const themeOfDom = () => { const t = globalThis.document?.documentElement?.dataset?.theme; return t === 'light' || t === 'jarvis' ? t : 'doom'; };
+const themeOfDom = () => { const t = globalThis.document?.documentElement?.dataset?.theme; return t === 'light' || t === 'doom' ? t : 'jarvis'; };
 export class Waveform {
   /** `compact` : petite scène centrée (séquence de démarrage), sans zone réservée sous l'onde. */
   constructor(canvas, { compact = false } = {}) {
@@ -41,8 +41,8 @@ export class Waveform {
   setSource(fn) { this.source = fn; }
   setIntensity(v) { this.intensity = Math.max(0.3, Math.min(1.6, v)); }
   setReduced(v) { this.reduced = !!v; }
-  /** 'doom' (défaut), 'light' ou 'jarvis' : la matière s'adapte au thème (magie verte de Fatalis, mercure clair, hologramme de particules). */
-  setTheme(t) { this.theme = t === 'light' || t === 'jarvis' ? t : 'doom'; }
+  /** 'jarvis' (défaut), 'doom' ou 'light' : la matière s'adapte au thème (magie verte de Fatalis, mercure clair, hologramme de particules). */
+  setTheme(t) { this.theme = t === 'light' || t === 'doom' ? t : 'jarvis'; }
   pulse(a = 1) { this.kick = Math.max(this.kick, a); }
   /** Actions réellement en cours (événements « step » de l'exécuteur) : chacune allume un nœud du réseau ; terminée, son résultat revient au cœur. */
   setTask(id, status) {
