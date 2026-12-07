@@ -775,3 +775,39 @@ test('Atelier connecté : outils web, constats et édition — permissions, rout
   (await import('./storage.js')).patchSettings({ gatewayUrl: '' }); // d'autres tests ont pu configurer une passerelle : on repart de « aucune »
   assert.equal((await R.find('web_read_page').cap.run({ url: 'https://exemple.fr/x' }, {})).status, 'needs_config', 'hors Wikipédia, sans passerelle : demande la configuration, ne simule jamais');
 });
+
+test('navigation 3D : cadrage, déplacement dans l’écran, garde-fou anti-perte, commandes', async () => {
+  const V = await import('./model-view.js'), R = await import('./connectors.js'), N = await import('./nlu-local.js'), now = new Date(2026, 11, 7, 10, 0);
+  // cadrage : la sphère tient dans le plus petit champ de vision (portrait compris), sans changer l'angle
+  const wide = V.fitDistance(10, 45, 1.78, 1), tall = V.fitDistance(10, 45, 0.5, 1); assert.ok(tall > wide * 1.5, 'écran en portrait : la caméra recule davantage'); assert.ok(V.fitDistance(10, 45, 1.5, 1.5) > V.fitDistance(10, 45, 1.5, 1.1)); assert.ok(Number.isFinite(V.fitDistance(0, 45, 0)), 'rayon ou ratio nuls : pas de NaN');
+  const box = { min: [-1, 0, -1], max: [3, 2, 1] }, plan = V.focusPlan(box, [0, 0, 5], { fovDeg: 45, aspect: 1.5, pad: 1.2 });
+  assert.deepEqual(plan.target, [1, 1, 0], 'la cible est le centre de la boîte'); assert.equal(plan.position[0], 1); assert.equal(plan.position[1], 1); assert.ok(plan.position[2] > 3 && Math.abs(plan.position[2] - plan.distance) < 1e-9, 'caméra reculée le long de la même direction');
+  const bs = V.boxSphere(box); assert.ok(Math.abs(bs.radius - Math.hypot(2, 1, 1)) < 1e-12);
+  // cadrage exact : les huit coins tiennent dans le champ (largeur ET hauteur), et le plan est plus serré qu'une sphère englobante
+  for (const [dir, aspect] of [[[0, 0, 5], 1.5], [[1, 0.62, 1.35], 2.4], [[0.2, 1, 0.1], 0.6], [[0, 1, 0], 1]]) {
+    const big = { min: [-3, -0.5, -1], max: [5, 0.5, 2] }, f = V.focusPlan(big, dir, { fovDeg: 45, aspect, pad: 1 }), back = f.position.map((p, k) => p - f.target[k]), bl = Math.hypot(...back), bn = back.map(x => x / bl);
+    let right = [bn[1] * 0 - bn[2] * 1, bn[2] * 0 - bn[0] * 0, bn[0] * 1 - bn[1] * 0]; if (Math.hypot(...right) < 1e-6) right = [1, 0, 0]; const rl = Math.hypot(...right); right = right.map(x => x / rl); const upv = [bn[1] * right[2] - bn[2] * right[1], bn[2] * right[0] - bn[0] * right[2], bn[0] * right[1] - bn[1] * right[0]];
+    const tanV = Math.tan(45 * Math.PI / 360), tanH = tanV * aspect; let worst = 0;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { const c = [4 * sx, 0.5 * sy, 1.5 * sz], w = c[0] * bn[0] + c[1] * bn[1] + c[2] * bn[2], depth = f.distance - w, x = Math.abs(c[0] * right[0] + c[1] * right[1] + c[2] * right[2]), y = Math.abs(c[0] * upv[0] + c[1] * upv[1] + c[2] * upv[2]); assert.ok(depth > 0, 'devant la caméra'); assert.ok(x <= depth * tanH + 1e-9 && y <= depth * tanV + 1e-9, `coin hors champ (dir ${dir}, ratio ${aspect})`); worst = Math.max(worst, x / (depth * tanH), y / (depth * tanV)); }
+    assert.ok(worst > 0.995, `cadrage serré : un coin touche le bord (${worst.toFixed(3)})`); assert.ok(f.distance < V.fitDistance(V.boxSphere(big).radius, 45, aspect, 1) + 1e-9, 'plus serré que la sphère englobante');
+  }
+  // déplacement : proportionnel à la distance (un pas reste de la même taille à l'écran, loin comme près)
+  const near = V.panAmounts(2, 45, 0.3, 0), far = V.panAmounts(200, 45, 0.3, 0); assert.ok(Math.abs(far[0] / near[0] - 100) < 1e-9, 'pas proportionnel à la distance'); assert.equal(V.panAmounts(5, 45, 0, 0.5)[0], 0); assert.ok(V.panAmounts(5, 45, 0, 0.5)[1] > 0, 'fy > 0 : vers le haut');
+  // garde-fou : la cible ne sort jamais de la boîte élargie
+  assert.deepEqual(V.keepInside([1, 1, 1], [0, 0, 0], [2, 2, 2], 0), [0, 0, 0]); assert.deepEqual(V.keepInside([5, 1, -4], [0, 0, 0], [2, 2, 2], 1), [-2, 0, 3], 'ramenée à la limite élargie, axe par axe'); assert.deepEqual(V.keepInside([3, 1, 1], [0, 0, 0], [2, 2, 2], 1), [0, 0, 0], 'dans la marge : pas touché');
+  // cadrage sur les pièces elles-mêmes : plus serré qu'avec la boîte globale (coins vides d'une couronne), pièces toutes dans le champ, vue recentrée
+  { const ring = []; for (let i = 0; i < 10; i++) { const an = i / 10 * Math.PI * 2; ring.push({ min: [Math.cos(an) * 6 - 0.3, -0.3, Math.sin(an) * 6 - 0.3], max: [Math.cos(an) * 6 + 0.3, 0.3, Math.sin(an) * 6 + 0.3] }); }
+    const pts = ring.flatMap(V.boxCorners), all = V.unionBoxes(ring), dir = [1, 0.62, 1.35], opt = { fovDeg: 45, aspect: 1.63, pad: 1.1 }, whole = V.focusPlan(all, dir, opt), fine = V.focusPlan(all, dir, { ...opt, points: pts });
+    assert.ok(fine.distance < whole.distance * 0.85, `cadrage par pièces plus serré (${fine.distance.toFixed(1)} < ${whole.distance.toFixed(1)})`); assert.equal(V.boxCorners(all).length, 8);
+    const back = fine.position.map((p, k) => p - fine.target[k]), bl = Math.hypot(...back), bn = back.map(x => x / bl), R = (() => { const r = [bn[2], 0, -bn[0]], l = Math.hypot(...r); return r.map(x => x / l); })(), U = [bn[1] * R[2] - bn[2] * R[1], bn[2] * R[0] - bn[0] * R[2], bn[0] * R[1] - bn[1] * R[0]], tv = Math.tan(45 * Math.PI / 360);
+    for (const p of pts) { const r = p.map((x, k) => x - fine.target[k]), w = r[0] * bn[0] + r[1] * bn[1] + r[2] * bn[2], depth = fine.distance - w; assert.ok(depth > 0 && Math.abs(r[0] * R[0] + r[1] * R[1] + r[2] * R[2]) <= depth * tv * 1.63 + 1e-9 && Math.abs(r[0] * U[0] + r[1] * U[1] + r[2] * U[2]) <= depth * tv + 1e-9, 'chaque pièce reste dans le champ'); }
+    const lopsided = V.focusPlan(V.unionBoxes([{ min: [0, 0, 0], max: [1, 1, 1] }, { min: [20, 0, 0], max: [21, 1, 1] }]), [0, 0, 1], { ...opt, points: [...V.boxCorners({ min: [0, 0, 0], max: [1, 1, 1] }), ...V.boxCorners({ min: [20, 0, 0], max: [21, 1, 1] })] }); assert.ok(Math.abs(lopsided.target[0] - 10.5) < 1e-9, 'vue recentrée sur le milieu des pièces'); }
+  // courbe de mouvement et union de boîtes
+  assert.equal(V.easeInOut(0), 0); assert.equal(V.easeInOut(1), 1); assert.ok(V.easeInOut(0.25) < 0.25 && V.easeInOut(0.75) > 0.75, 'départ et arrivée en douceur'); assert.equal(V.easeInOut(-3), 0); assert.equal(V.easeInOut(9), 1);
+  assert.deepEqual(V.unionBoxes([{ min: [0, 0, 0], max: [1, 1, 1] }, { min: [-2, 0, 5], max: [0, 3, 6] }, null, { min: [NaN, 0, 0], max: [1, 1, 1] }]), { min: [-2, 0, 0], max: [1, 3, 6] }, 'boîtes invalides ignorées'); assert.equal(V.unionBoxes([]), null);
+  // outils de l'IA et commandes hors ligne
+  assert.deepEqual(await R.loadConnectors(), []); const upd = R.find('studio_model_update').cap; assert.ok(upd.params.focus && upd.params.fit_view, 'l’IA peut cadrer une pièce et tout voir');
+  const cases = { 'Cadre la pièce Toit': a => a.focus === 'Toit', 'Zoome sur la pièce Mur nord': a => a.focus === 'Mur nord', 'Montre tout': a => a.fit_view === true, 'Vue d’ensemble': a => a.fit_view === true, 'Montre-moi le composant Moteur': a => a.focus === 'Moteur' };
+  for (const [p, ok] of Object.entries(cases)) { const r = N.parseLocal(p, { now }); assert.equal(r?.calls?.[0]?.name, 'studio_model_update', `« ${p} » → ${JSON.stringify(r)}`); assert.ok(ok(r.calls[0].args), `${p} : ${JSON.stringify(r.calls[0].args)}`); }
+  assert.equal(N.parseLocal('Zoome avant', { now }).calls[0].args.zoom, 1.5, 'les commandes de zoom existantes sont inchangées');
+});

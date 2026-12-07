@@ -9,6 +9,7 @@ import { applyEdits, findTargets, History, analyzeParts, isBond, isOrbiting } fr
 import { createEditor } from './model-editor.js';
 import { addFindings } from './findings.js';
 import { openWindow } from './windows.js';
+import { fitDistance, panAmounts, keepInside, easeInOut, focusPlan, boxCorners } from './model-view.js';
 
 export const MAX_FILE = 60 * 1048576, MAX_TRIS = 3_000_000;
 const DEFAULT_COLOR = '#dfe7ea';
@@ -107,9 +108,9 @@ export async function mountModel(body, props = {}, api = {}) {
   let editor = null;
   const mk = (label, ic, fn, extra = {}) => h('button', { type: 'button', class: 'm3d-btn', title: label, 'aria-label': label, onclick: fn, ...extra }, icon(ic));
   const modeSel = h('select', { class: 'm3d-sel', 'aria-label': 'Mode de rendu', onchange: e => setMode(e.target.value) }, [['holo', isJarvis() ? 'Holographique' : 'Ferrofluide'], ['solid', 'Solide'], ['wire', 'Filaire']].map(([v, l]) => h('option', { value: v, selected: v === st.mode }, l)));
-  const explode = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Amplitude de l’éclatement', class: 'm3d-range', oninput: e => setExplode(+e.target.value) });
+  const explode = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Amplitude de l’éclatement', class: 'm3d-range', oninput: e => setExplode(+e.target.value), onchange: () => fitAll() });
   const explodeLabel = h('span', {}, 'Éclater');
-  const explodeBtn = h('button', { type: 'button', class: 'm3d-explode-btn', title: 'Afficher la vue éclatée', 'aria-label': 'Afficher la vue éclatée', 'aria-pressed': 'false', onclick: () => setExplode(st.explode > 0.001 ? 0 : 1) }, icon('layers'), explodeLabel);
+  const explodeBtn = h('button', { type: 'button', class: 'm3d-explode-btn', title: 'Afficher la vue éclatée', 'aria-label': 'Afficher la vue éclatée', 'aria-pressed': 'false', onclick: () => { setExplode(st.explode > 0.001 ? 0 : 1); fitAll(); } }, icon('layers'), explodeLabel);
   const autoBtn = mk('Rotation automatique', 'refresh', () => setAuto(!st.auto), { 'aria-pressed': String(st.auto) });
   const editBtn = mk('Éditer le modèle (déplacer, ajouter, supprimer, exporter)', 'edit', () => { const on = editor.toggle(); editBtn.setAttribute('aria-pressed', String(on)); }, { 'aria-pressed': 'false' });
   const tools = h('div', { class: 'm3d-tools' }, modeSel, editBtn, explodeBtn, h('label', { class: 'm3d-lab' }, h('span', {}, 'Amplitude'), explode), autoBtn, mk('Recentrer la vue', 'search', () => frame(true)), mk('Capture PNG', 'download', () => capture()), mk('Ouvrir un fichier 3D (GLB, glTF, OBJ, STL)', 'folder', () => fileIn.click()), fileIn);
@@ -124,6 +125,8 @@ export async function mountModel(body, props = {}, api = {}) {
   scene.add(new T.HemisphereLight(0xdff6ff, 0x0a0f12, 1.1)); const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 8, 6); scene.add(sun, new T.AmbientLight(0xffffff, 0.25));
   const grid = new T.GridHelper(20, 40, 0x8d979e, 0x24292d); grid.material.transparent = true; grid.material.opacity = isJarvis() ? 0.3 : 0.22; if (isJarvis()) grid.material.color.set('#7fe6ff'); grid.material.depthWrite = false; scene.add(grid);
   const controls = new T.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.08; controls.autoRotateSpeed = 1.2; controls.autoRotate = st.auto;
+  controls.zoomToCursor = true; controls.screenSpacePanning = true; controls.zoomSpeed = 1.15; controls.panSpeed = 1.1; // la molette zoome vers le pointeur ; déplacement dans le plan de l'écran
+  controls.mouseButtons = { LEFT: T.MOUSE?.ROTATE ?? 0, MIDDLE: T.MOUSE?.PAN ?? 2, RIGHT: T.MOUSE?.PAN ?? 2 }; // clic milieu ou droit : se déplacer
   function updateClipPlanes() {
     const radius = Math.max(0.2, st.radius || 1), distance = Math.max(1e-7, camera.position.distanceTo(controls.target));
     const nearest = st.zoomAnchor ? Math.min(distance, camera.position.distanceTo(st.zoomAnchor)) : distance;
@@ -131,7 +134,7 @@ export async function mountModel(body, props = {}, api = {}) {
     camera.far = Math.max(radius * 25, distance * 2 + radius * 10);
     camera.updateProjectionMatrix();
   }
-  controls.addEventListener('change', () => { updateClipPlanes(); st.dirty = true; });
+  controls.addEventListener('change', () => { keepTargetInside(); updateClipPlanes(); st.dirty = true; });
   controls.addEventListener('start', () => { st.zoomAnchor = null; });
   const ray = new T.Raycaster(), ndc = new T.Vector2();
 
@@ -187,7 +190,7 @@ export async function mountModel(body, props = {}, api = {}) {
     st.explode = 0; measure(); setExplode(0); applyMode(); if (opts.keepView) { const bb = new T.Box3().setFromObject(root); if (!bb.isEmpty()) grid.position.y = bb.min.y - bb.getBoundingSphere(new T.Sphere()).radius * 0.02; } else frame(true, spec.camera); describe();
   }
   function describe() {
-    const box = new T.Box3().setFromObject(root), size = box.getSize(new T.Vector3()), tris = st.parts.reduce((s, p) => s + (p.tris || 0), 0);
+    const box = new T.Box3().setFromObject(root), size = box.getSize(new T.Vector3()), tris = st.parts.reduce((s, p) => s + (p.tris || 0), 0); st.totalTris = tris;
     const logical = new Set(st.parts.map((p, i) => p.spec?.explodeGroup ? 'group:' + p.spec.explodeGroup : 'part:' + i)).size;
     info.textContent = `${logical} pièce${logical > 1 ? 's' : ''} · ${Math.round(tris).toLocaleString('fr-FR')} triangles · ${[size.x, size.y, size.z].map(v => v.toFixed(2)).join(' × ')}${st.scene?.units ? ' ' + st.scene.units : ''}${st.note ? ' · ' + st.note : ''}`;
     api.setMeta?.(`${logical} pièce${logical > 1 ? 's' : ''}`);
@@ -203,6 +206,68 @@ export async function mountModel(body, props = {}, api = {}) {
     if (reset || cam?.position) { const dir = cam?.position ? new T.Vector3(...cam.position).sub(c) : new T.Vector3(1, 0.62, 1.35); const d = cam?.position ? Math.max(dir.length(), fit * 0.75) : fit; /* un point de vue imposé est respecté, sauf s'il coupe le modèle */ camera.position.copy(c).add(dir.normalize().multiplyScalar(d)); }
     controls.minDistance = Math.max(r * 0.0005, 1e-5); controls.maxDistance = r * 1000; controls.update(); st.dirty = true;
   }
+
+  /* ---------- Navigation : se déplacer, zoomer vers le curseur, cadrer une pièce, tout voir ----------
+     Le zoom de la molette va vers le POINTEUR (pas vers le centre du modèle) : on peut donc atteindre n'importe quelle pièce, même après un éclatement.
+     Se déplacer : croix à l'écran, flèches du clavier, Alt + molette (Maj + molette : horizontal), clic droit ou milieu + glisser, deux doigts.
+     Cadrer : double-clic sur une pièce, touche F ; tout voir : double-clic dans le vide, touche Origine ; la vue se réajuste après un éclatement. */
+  const motionReduced = () => document.documentElement.dataset.motion === 'reduced' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const boxOfPart = p => new T.Box3().setFromObject(p.mesh), partsBounds = list => { const b = new T.Box3(); for (const p of list) if (p.mesh.visible) b.union(boxOfPart(p)); return b.isEmpty() ? null : b; };
+  const getBounds = () => (st.bounds ||= partsBounds(st.parts));
+  function keepTargetInside() { // on ne peut pas se perdre dans le vide : la cible reste dans la boîte du modèle (éclaté compris), élargie d'une marge
+    const b = getBounds(); if (!b) return; const margin = b.getBoundingSphere(new T.Sphere()).radius * 0.6, d = keepInside(controls.target.toArray(), b.min.toArray(), b.max.toArray(), margin);
+    if (!d[0] && !d[1] && !d[2]) return; const v = new T.Vector3(...d); controls.target.add(v); camera.position.add(v); camera.lookAt(controls.target);
+  }
+  function flyTo(position, target, ms = 380) {
+    st.zoomAnchor = null;
+    if (motionReduced() || ms <= 0) { camera.position.copy(position); controls.target.copy(target); controls.update(); updateClipPlanes(); st.dirty = true; schedule(); return; }
+    st.fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: position.clone(), t1: target.clone(), start: null, ms }; schedule();
+  }
+  function focusBox(box, pad = 1.2, parts = null) {
+    const dir = camera.position.clone().sub(controls.target); if (dir.lengthSq() < 1e-12) dir.set(1, 0.62, 1.35);
+    const points = parts?.length ? parts.filter(p => p.mesh.visible).flatMap(p => { const b = boxOfPart(p); return b.isEmpty() ? [] : boxCorners({ min: b.min.toArray(), max: b.max.toArray() }); }) : null; // coins de chaque pièce : cadrage serré
+    const plan = focusPlan({ min: box.min.toArray(), max: box.max.toArray() }, dir.toArray(), { fovDeg: camera.fov, aspect: camera.aspect, pad, points }); flyTo(new T.Vector3(...plan.position), new T.Vector3(...plan.target));
+  }
+  function fitAll() { st.bounds = null; const b = getBounds(); if (b) focusBox(b, 1.1, st.parts); navHint(); }
+  function focusPart(p) { const b = p && p.mesh.visible ? boxOfPart(p) : null; if (b && !b.isEmpty()) focusBox(b, 1.7); }
+  const focusSelection = () => (st.picked ? focusPart(st.picked) : fitAll());
+  function panView(fx, fy) { // fractions de la demi-hauteur de la vue : fx > 0 vers la droite, fy > 0 vers le haut
+    camera.updateMatrixWorld(); const [dx, dy] = panAmounts(camera.position.distanceTo(controls.target), camera.fov, fx, fy);
+    const v = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(dx).addScaledVector(new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), dy);
+    st.fly = null; st.zoomAnchor = null; camera.position.add(v); controls.target.add(v); controls.update(); keepTargetInside(); updateClipPlanes(); st.dirty = true; schedule();
+  }
+  function zoomView(f) { st.fly = null; if (zoomOrbitToAnchor(camera.position, controls.target, controls.target.clone(), f)) { st.zoomAnchor = null; controls.update(); updateClipPlanes(); st.dirty = true; schedule(); } }
+  function navHint() { if (st.explode < 0.3) return; try { if (sessionStorage.getItem('genis:navhint')) return; sessionStorage.setItem('genis:navhint', '1'); } catch {} toast('Vue éclatée : la molette zoome vers le curseur ; Alt + molette, clic droit ou la croix en bas à gauche pour vous déplacer ; double-clic sur une pièce pour la cadrer.', 'info'); }
+  /* croix de navigation (tactile et pavé tactile compris) : appui = un pas, maintien = déplacement continu */
+  const navBtn = (label, content, fn, extra = '') => {
+    const b = h('button', { type: 'button', class: `m3d-nb ${extra}`, title: label, 'aria-label': label }, content); let wait = 0, rep = 0;
+    const stop = () => { clearTimeout(wait); clearInterval(rep); };
+    b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} stop(); fn(1); wait = setTimeout(() => { rep = setInterval(() => fn(0.2), 32); }, 320); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, stop);
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fn(1); } });
+    return b;
+  };
+  const arrow = (ic, rot) => h('span', { class: 'm3d-arrow', style: { transform: `rotate(${rot}deg)` } }, icon(ic));
+  const nav = h('div', { class: 'm3d-nav', role: 'group', 'aria-label': 'Navigation dans la vue : se déplacer et zoomer' },
+    navBtn('Zoom avant (+)', '+', k => zoomView(1 + 0.25 * k), 'txt'), navBtn('Monter la vue (↑)', arrow('chevron', -90), k => panView(0, 0.3 * k)), navBtn('Zoom arrière (−)', '−', k => zoomView(1 / (1 + 0.25 * k)), 'txt'),
+    navBtn('Aller à gauche (←)', arrow('chevron-left', 0), k => panView(-0.3 * k, 0)), navBtn('Cadrer la pièce sélectionnée, sinon tout voir (F)', icon('target'), () => focusSelection(), 'mid'), navBtn('Aller à droite (→)', arrow('chevron', 0), k => panView(0.3 * k, 0)),
+    navBtn('Tout voir (Origine)', icon('cube'), () => fitAll()), navBtn('Descendre la vue (↓)', arrow('chevron', 90), k => panView(0, -0.3 * k)), h('span', { 'aria-hidden': 'true' }));
+  stage.append(nav); stage.tabIndex = 0;
+  stage.addEventListener('pointerdown', () => { if (document.activeElement !== stage) stage.focus({ preventScroll: true }); });
+  stage.addEventListener('wheel', e => {
+    if (e.target !== renderer.domElement) return; e.preventDefault(); e.stopImmediatePropagation(); st.fly = null; // la molette est gérée ici, pas par OrbitControls
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    if (e.altKey || e.shiftKey) { const m = unit * 0.0016; if (e.altKey) panView(e.deltaX * m, -e.deltaY * m); else panView((e.deltaX || e.deltaY) * m, 0); return; } // Alt + molette : se déplacer partout (pavé tactile : deux doigts) ; Maj + molette : horizontalement
+    const dy = e.deltaY * unit; if (dy) sense.zoom(Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0013)), e.clientX, e.clientY); // zoom vers la SURFACE sous le pointeur (pincement du pavé tactile compris)
+  }, { capture: true, passive: false });
+  renderer.domElement.addEventListener('dblclick', e => { const p = hitAt(e.clientX, e.clientY); if (p) { selectPart(p); focusPart(p); } else fitAll(); });
+  stage.addEventListener('keydown', e => {
+    if (/^(input|textarea|select)$/i.test(e.target.tagName) || e.ctrlKey || e.metaKey) return; const k = e.key, step = e.shiftKey ? 0.9 : 0.3, ar = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[k];
+    if (ar && (!editor?.on || e.altKey)) { e.preventDefault(); panView(ar[0] * step, ar[1] * step); } // en édition, les flèches seules déplacent la pièce : Alt + flèches déplacent la vue
+    else if (k === '+' || k === '=') { e.preventDefault(); zoomView(1.25); } else if (k === '-' || k === '_') { e.preventDefault(); zoomView(0.8); }
+    else if (k === 'f' || k === 'F') { e.preventDefault(); focusSelection(); } else if (k === 'Home' || k === '0') { e.preventDefault(); fitAll(); }
+  });
+  controls.addEventListener('start', () => { st.fly = null; });
   function applyMode() {
     for (const p of st.parts) {
       if (p.flat) continue; const m = p.mesh;
@@ -231,7 +296,7 @@ export async function mountModel(body, props = {}, api = {}) {
     root.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(root);
     st.center = box.getCenter(new T.Vector3());
-    st.radius = box.getBoundingSphere(new T.Sphere()).radius || 1;
+    st.radius = box.getBoundingSphere(new T.Sphere()).radius || 1; st.bounds = null;
     const groups = new Map();
     for (const p of st.parts) {
       const partBox = new T.Box3().setFromObject(p.mesh);
@@ -263,7 +328,7 @@ export async function mountModel(body, props = {}, api = {}) {
       const local = dir.normalize().multiplyScalar(amount).applyMatrix4(inv).sub(new T.Vector3().applyMatrix4(inv));
       p.mesh.position.copy(p.base).add(local);
     }
-    st.dirty = true; schedule();
+    st.bounds = null; st.dirty = true; schedule();
   }
   function setAuto(on) { st.auto = !!on; controls.autoRotate = st.auto; autoBtn.setAttribute('aria-pressed', String(st.auto)); st.dirty = true; api.persist?.(); }
   function capture() {
@@ -445,9 +510,11 @@ export async function mountModel(body, props = {}, api = {}) {
       if (s.orbit) { const a = deg(s.orbit.phase + s.orbit.speed * st.t), tl = deg(s.orbit.tilt); p.base.set(s.orbit.radius * Math.cos(a), s.orbit.radius * Math.sin(a) * Math.sin(tl), s.orbit.radius * Math.sin(a) * Math.cos(tl)); p.mesh.position.copy(p.base); }
       if (p.holo) p.holo.uniforms.uTime.value = st.t;
     }
+    if (st.fly) { const f = st.fly; f.start ??= now; const k = Math.min(1, (now - f.start) / f.ms), e = easeInOut(k); camera.position.lerpVectors(f.p0, f.p1, e); controls.target.lerpVectors(f.t0, f.t1, e); if (k >= 1) st.fly = null; st.dirty = true; }
     const moving = controls.update();
+    if (st.fly) updateClipPlanes();
     if (st.dirty || moving || controls.autoRotate || animated()) { renderer.render(scene, camera); st.dirty = false; }
-    if (controls.autoRotate || animated() || moving) schedule();
+    if (controls.autoRotate || animated() || moving || st.fly) schedule();
   }
   const schedule = () => { if (!st.raf && !st.disposed && !st.paused) st.raf = requestAnimationFrame(tick); };
   controls.addEventListener('change', schedule); controls.addEventListener('start', schedule);
@@ -469,7 +536,7 @@ export async function mountModel(body, props = {}, api = {}) {
       if (Number.isFinite(x) && Number.isFinite(y) && rect.width > 0 && rect.height > 0) {
         ndc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
         ray.setFromCamera(ndc, camera);
-        const hit = ray.intersectObject(root, true).find(({ object }) => {
+        const hit = (st.totalTris || 0) > 400000 ? null : ray.intersectObject(root, true).find(({ object }) => { // très gros modèle : pas de lancer de rayon à chaque cran de molette
           for (let node = object; node && node !== root; node = node.parent) if (!node.visible) return false;
           return true;
         });
@@ -513,7 +580,9 @@ export async function mountModel(body, props = {}, api = {}) {
       if (u.remove && st.source?.kind === 'scene') { const n = String(u.remove).toLowerCase(), keep = st.scene.objects.filter(o => !o.name.toLowerCase().includes(n)); if (keep.length && keep.length < st.scene.objects.length) { buildScene({ ...st.scene, objects: keep }); done.push('objet(s) retiré(s)'); } }
       if (u.color) { const target = String(u.target || '').toLowerCase(), list = st.parts.filter(p => !target || p.name.toLowerCase().includes(target)); for (const p of list) { p.solid?.color?.set?.(u.color); p.holo?.uniforms.uColor.value.set(u.color); p.edges?.material.color.set(u.color); if (p.spec && !p.spec.fromFile) p.spec.color = u.color; } if (list.length) done.push(`couleur appliquée à ${list.length} pièce(s)`); }
       if (u.mode) { setMode(u.mode); done.push(`mode ${u.mode === 'holo' ? 'ferrofluide' : u.mode === 'solid' ? 'solide' : 'filaire'}`); }
-      if (u.explode != null) { setExplode(+u.explode); done.push(u.explode > 0 ? 'vue éclatée' : 'pièces rassemblées'); }
+      if (u.focus) { const idx = findTargets(st.parts.map(p => ({ name: p.name })), u.focus), b = partsBounds(idx.map(i => st.parts[i])); if (b) { focusBox(b, idx.length > 1 ? 1.2 : 1.7, idx.map(i => st.parts[i])); if (idx.length === 1) selectPart(st.parts[idx[0]]); done.push(idx.length === 1 ? `« ${st.parts[idx[0]].name} » cadrée` : `${idx.length} pièces cadrées`); } else done.push('aucune pièce de ce nom'); }
+      if (u.fit_view) { fitAll(); done.push('vue d’ensemble'); }
+      if (u.explode != null) { setExplode(+u.explode); fitAll(); done.push(u.explode > 0 ? 'vue éclatée' : 'pièces rassemblées'); }
       if (u.auto_rotate != null) { setAuto(!!u.auto_rotate); done.push(u.auto_rotate ? 'rotation activée' : 'rotation arrêtée'); }
       if (u.zoom) { sense.zoom(clamp(+u.zoom, 0.2, 5)); done.push('zoom'); }
       if (u.reset_view) { frame(true); done.push('vue recentrée'); }
@@ -522,6 +591,8 @@ export async function mountModel(body, props = {}, api = {}) {
     },
     screenOf: name => { const p = st.parts.find(q => q.name === name); if (!p) return null; const c = new T.Box3().setFromObject(p.mesh).getCenter(new T.Vector3()).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height }; }, // position à l'écran d'une pièce (tests, SENSE)
     edit, undo, redo, analyze, inspect: () => analyze({ report: false }), edition: () => editor?.on || false,
+    view: () => ({ target: controls.target.toArray(), position: camera.position.toArray(), distance: camera.position.distanceTo(controls.target), flying: !!st.fly, bounds: getBounds() ? { min: getBounds().min.toArray(), max: getBounds().max.toArray() } : null }),
+    pan: panView, zoomBy: zoomView, fit: fitAll, focus: name => { const i = findTargets(st.parts.map(p => ({ name: p.name })), name)[0]; if (i != null) focusPart(st.parts[i]); return i != null; },
     info: () => ({ parts: st.parts.length, names: st.parts.slice(0, 40).map(p => p.name), mode: st.mode, explode: st.explode, autoRotate: st.auto, title: st.scene?.title, source: st.source?.kind })
   };
 }

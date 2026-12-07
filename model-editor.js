@@ -51,7 +51,7 @@ export function createEditor(c) {
     color.value = v.color; opa.value = String(v.opacity); color.disabled = opa.disabled = !v.editableLook; lockNote.hidden = !lock; lockNote.textContent = lock?.text || '';
   }
   function toggle(on = !ed.on) {
-    ed.on = !!on; panel.hidden = !on; stage.classList.toggle('editing', on); stage.tabIndex = on ? 0 : -1;
+    ed.on = !!on; panel.hidden = !on; stage.classList.toggle('editing', on);
     if (on) { c.prepare(); toast('Édition : cliquez une pièce, glissez pour la déplacer, flèches pour affiner.', 'info'); refresh(); stage.focus({ preventScroll: true }); }
     c.markDirty(); return ed.on;
   }

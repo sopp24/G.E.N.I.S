@@ -53,6 +53,15 @@ Tout ce qui « vit » à l'écran est fait de la même matière : un **ferroflui
 **Catalogue GLB (v4.14.12)** — dans **Atelier > Modèles**, six ressources 3D sont disponibles sans IA : **Cerveau**, **ADN**, **Cœur**, **Réacteur ARC**, **Armure Mark LXXXV** et **E.D.I.T.H.**. Le catalogue les charge à la demande depuis le dossier technique `models/` à la racine du dépôt. Ce dossier de ressources n'est pas l'arborescence de l'interface ; voir `models/README.md`.
 
 
+**Se déplacer dans la vue 3D** (v4.15) — en vue éclatée ou très zoomé, on atteint toujours chaque pièce :
+- **Molette / pincement : zoom vers la surface sous le pointeur** (et non plus vers le centre du modèle).
+- **Croix de navigation** en bas à gauche de la vue : ↑ ↓ ← → pour se déplacer à la verticale et à l'horizontale (un appui = un pas, maintenu = continu), **+ / −** pour zoomer, **◎ cadrer** la pièce sélectionnée (ou tout), **▣ tout voir**. Fonctionne au pavé tactile et au doigt.
+- **Clavier** (vue active) : flèches = se déplacer (Maj = plus vite), `+` / `-` = zoom, `F` = cadrer la sélection (sinon tout), `Origine` ou `0` = tout voir. En édition, les flèches déplacent la *pièce* : `Alt` + flèches déplacent la *vue*.
+- **Souris / pavé tactile** : `Alt` + molette = se déplacer partout (pavé tactile : deux doigts), `Maj` + molette = horizontalement, clic droit ou milieu + glisser = se déplacer.
+- **Double-clic** sur une pièce = la **cadrer** et la sélectionner ; double-clic dans le vide = tout voir.
+- **Après un éclatement**, la vue se réajuste d'elle-même pour montrer toutes les pièces ; on ne peut pas se perdre dans le vide (la cible reste dans le modèle, marge comprise).
+- À la voix : *« cadre la pièce Toit »*, *« zoome sur la pièce Moteur »*, *« montre tout »*.
+
 **Pages web** — fenêtre « Page web » (tuile *Atelier › Page web*, ou *« ouvre wikipedia.org/wiki/Paris »*) : la page s'ouvre dans un onglet du navigateur courant (Chrome si G.E.N.I.S y est ouverte), avec le profil et la session Google de ce navigateur. Elle n'est pas intégrée dans une iframe. Le **mode lecture** (texte seul, liens cliquables) reste disponible dans G.E.N.I.S ; l'IA peut **ouvrir** une page (`web_open_page`) ou la **lire** (`web_read_page`) pour la résumer : Wikipédia se lit directement, les autres sites demandent la passerelle (voir ci-dessous) et l'autorisation « Lire le contenu de pages web ».
 
 **Constats** — la fenêtre « Constats » (*« ouvre le rapport »*) rassemble vos observations : saisies à la main, notées depuis une page web (bouton 📌), issues de l'analyse d'un modèle, ou rédigées par l'IA (*« ouvre cette page et fais-moi un constat »*). Tri par gravité (information, à surveiller, critique), modification en place, copie et export **Markdown**. Stockage local uniquement.
