@@ -528,7 +528,7 @@ export async function mountModel(body, props = {}, api = {}) {
   resize();
   if (presetFile(props.preset)) { if (!await loadPresetAsset(props.preset)) buildScene(presetScene('icosahedron')); }
   else { const initial = props.scene ? validateScene(props.scene) : { scene: presetScene(props.preset || 'icosahedron'), warnings: [] }; buildScene(initial.scene); if (initial.warnings?.length) toast(initial.warnings.slice(0, 2).join(' '), 'warn'); }
-  /* Contrôle par gestes : rotation par glisser, zoom par pincement à deux mains. */
+  /* Contrôle par gestes : rotation par glisser, déplacement par glisser avec le petit doigt levé, zoom par pincement à deux mains. */
   const sense = {
     drag(dx, dy) { const off = camera.position.clone().sub(controls.target), sp = new T.Spherical().setFromVector3(off); sp.theta -= dx * 0.008; sp.phi = clamp(sp.phi - dy * 0.008, 0.05, Math.PI - 0.05); off.setFromSpherical(sp); camera.position.copy(controls.target).add(off); controls.update(); st.dirty = true; schedule(); },
     zoom(f, x, y) {
@@ -552,6 +552,8 @@ export async function mountModel(body, props = {}, api = {}) {
       updateClipPlanes(); controls.update(); updateClipPlanes();
       st.dirty = true; schedule();
     },
+    /** Pincement + petit doigt levé : déplacement vertical et horizontal de la vue, la scène suit la main (le modèle éclaté reste atteignable à fort zoom). */
+    pan(dx, dy) { const h = renderer.domElement.clientHeight || 1; if (Number.isFinite(dx) && Number.isFinite(dy)) panView(-dx / (h / 2), dy / (h / 2)); },
     click(x, y) { pickAt(x, y); },
     explodeToggle() { if (st.parts.length < 2) return false; setExplode(st.explode > 0.001 ? 0 : 1); return true; },
     /** Ajustement continu SENSE : delta signé en secondes (droite +, gauche -), sans bascule ni remise à zéro. */

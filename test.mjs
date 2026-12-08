@@ -453,6 +453,15 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   g = new GestureEngine({ width: 1000, height: 800 }); const fist = run(g, [['point', 4], ['fist', 10], ['point', 4]]); assert.equal(fist.includes('click') || fist.includes('press'), false, 'fermer le poing ne clique pas');
   g = new GestureEngine({ width: 1000, height: 800 }); const drag = run(g, [['point', 4], ['pinch', 3], ['pinch', 10, i => 0.5 - 0.02 * i], ['point', 3]]);
   assert.ok(drag.includes('dragstart') && drag.includes('dragend')); assert.equal(drag.includes('click'), false, 'un glisser ne produit pas de clic');
+  { // pincement + petit doigt levé = déplacement de la vue ; le « OK » (majeur et annulaire levés) reste une rotation
+    const drags = pose => { const gg = new GestureEngine({ width: 1000, height: 800 }); let t = 0; const out = []; const step = (p, cx) => { t += 33; out.push(...gg.update([{ landmarks: synthHand(p, cx, 0.45), handedness: 'Right' }], t, 1).events); };
+      for (let i = 0; i < 4; i++) step('point', 0.5); for (let i = 0; i < 3; i++) step(pose, 0.5); for (let i = 0; i < 14; i++) step(pose, 0.5 - 0.02 * i); return out.filter(e => e.type === 'drag'); };
+    const pinky = drags('pinchPinky'), ok = drags('pinch');
+    assert.ok(pinky.length > 3 && pinky.slice(-4).every(e => e.pan === true), 'pincement + petit doigt levé : les glissers demandent un déplacement');
+    assert.ok(ok.length > 3 && ok.every(e => e.pan === false), 'pincement « OK » (majeur et annulaire levés) : rotation, jamais de déplacement');
+    const { pinkyRaised } = await import('./gestures.js'); assert.equal(pinkyRaised(analyzeHand(synthHand('pinchPinky'), 1)), true); assert.equal(pinkyRaised(analyzeHand(synthHand('pinch'), 1)), false); assert.equal(pinkyRaised(analyzeHand(synthHand('point'), 1)), false);
+    assert.match(senseSource, /p\.wt\.sense\.pan\(e\.dx, e\.dy/, 'SENSE appelle le déplacement du modèle'); assert.match(modelerSource, /pan\(dx, dy\) \{ const h = renderer\.domElement\.clientHeight/, 'le modèle 3D expose le déplacement par geste');
+  }
   g = new GestureEngine({ width: 1000, height: 800 }); const lost = run(g, [['point', 4], ['pinch', 4]]); g.update([], g.__t + 33, 1); const r = g.update([], g.__t + 400, 1); assert.ok(lost.includes('press') && r.events.some(e => e.type === 'cancel') && !r.events.some(e => e.type === 'click'), 'main perdue pendant un appui : annulation, pas de clic');
   g = new GestureEngine({ width: 1000, height: 800 }); run(g, [['point', 4], ['pinch', 3]]); g.consumePress(); assert.equal(run(g, [['point', 4]]).includes('click'), false, 'appui consommé (confirmation par maintien) : pas de second clic');
   g = new GestureEngine({ width: 1000, height: 800 }); assert.deepEqual(run(g, [['open', 40]]).filter(e => e === 'palm'), ['palm'], 'main ouverte immobile : un seul menu');

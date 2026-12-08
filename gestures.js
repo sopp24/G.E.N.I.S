@@ -37,6 +37,8 @@ export const FRAME_MARGIN = 0.015;
 export const WAIST_LIMIT = 0.78;
 
 /* ---------- Géométrie de la main ---------- */
+/** Petit doigt levé pendant le pincement (déplacement de la vue 3D) : l'annulaire et le majeur ne sont pas levés ensemble, ce qui exclut le « OK » à main ouverte. */
+export const pinkyRaised = a => !!(a?.ext?.pinky && !(a.ext.middle && a.ext.ring));
 export function analyzeHand(lm, aspect = 4 / 3) {
   const P = i => ({ x: lm[i].x * aspect, y: lm[i].y, z: (lm[i].z || 0) * aspect });
   const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * 0.6);
@@ -269,13 +271,16 @@ export class GestureEngine {
     if (s.pinching && !s.press && canPoint && t - s.lastClick > o.refractoryMs) {
       const before = s.stable && t - s.stable.t < 450 ? s.stable : s.hist.find(p => t - p.t <= 140) || { x: fx, y: fy };
       const m = this.map(a.palmCenter);
+      s.pan = false; s.panCount = 0;
       s.press = { t0: t, x: before.x, y: before.y, dragging: false, offset: { x: before.x - m.x, y: before.y - m.y }, palm0: a.palm, consumed: false };
       this.fx.x = before.x / W; this.fy.x = before.y / H; fx = before.x; fy = before.y;
       ev.push({ type: 'press', x: before.x, y: before.y, side: 'right' });
     } else if (s.press && s.pinching) {
       const p = s.press, dist = Math.hypot(fx - p.x, fy - p.y);
-      if (!p.dragging && dist > slop) { p.dragging = true; ev.push({ type: 'dragstart', x: p.x, y: p.y, side: 'right' }); p.lx = p.x; p.ly = p.y; }
-      if (p.dragging) { ev.push({ type: 'drag', x: fx, y: fy, dx: fx - p.lx, dy: fy - p.ly, side: 'right' }); p.lx = fx; p.ly = fy; }
+      /* Pincement + petit doigt levé = se déplacer (haut, bas, gauche, droite) au lieu de pivoter. Le geste est lissé : 3 images pour l'activer, il faut perdre le petit doigt ~6 images pour revenir à la rotation. Le pouce-index « OK » (majeur et annulaire levés) n'en est pas un. */
+      s.panCount = pinkyRaised(a) ? Math.min(8, (s.panCount || 0) + 1) : Math.max(0, (s.panCount || 0) - 1.5); if (s.panCount >= 3) s.pan = true; else if (s.panCount <= 0) s.pan = false;
+      if (!p.dragging && dist > slop) { p.dragging = true; ev.push({ type: 'dragstart', x: p.x, y: p.y, side: 'right', pan: !!s.pan }); p.lx = p.x; p.ly = p.y; }
+      if (p.dragging) { ev.push({ type: 'drag', x: fx, y: fy, dx: fx - p.lx, dy: fy - p.ly, side: 'right', pan: !!s.pan }); p.lx = fx; p.ly = fy; }
       else {
         ev.push({ type: 'hold', x: p.x, y: p.y, ms: t - p.t0, side: 'right' });
         if (o.pushPullZoom && t - p.t0 > 350) {
@@ -284,7 +289,7 @@ export class GestureEngine {
         }
       }
     } else if (s.press && !s.pinching) {
-      const p = s.press; s.press = null;
+      const p = s.press; s.press = null; s.pan = false; s.panCount = 0;
       if (p.dragging) ev.push({ type: 'dragend', x: fx, y: fy, side: 'right' });
       else if (!p.consumed && !p.zoomed) { ev.push({ type: 'click', x: p.x, y: p.y, ms: t - p.t0, side: 'right' }); s.lastClick = t; }
       else ev.push({ type: 'release', x: p.x, y: p.y, side: 'right' });
@@ -391,11 +396,11 @@ export function synthHand(pose = 'point', cx = 0.5, cy = 0.5, size = 0.18) {
   set(0, 0, 0.55); // poignet sous la paume
   const bases = { index: [-0.22, 5], middle: [-0.06, 9], ring: [0.09, 13], pinky: [0.22, 17] };
   for (const [f, [x, i0]] of Object.entries(bases)) {
-    const up = pose === 'open' || (pose === 'point' && f === 'index') || (pose === 'two' && ['index', 'middle'].includes(f)) || (pose === 'pinch' && f !== 'index');
+    const up = pose === 'open' || (pose === 'point' && f === 'index') || (pose === 'two' && ['index', 'middle'].includes(f)) || (pose === 'pinch' && f !== 'index') || (pose === 'pinchPinky' && f === 'pinky');
     set(i0, x, 0); if (up) { set(i0 + 1, x * 1.05, -0.3); set(i0 + 2, x * 1.08, -0.5); set(i0 + 3, x * 1.1, -0.68); } else { set(i0 + 1, x, -0.18); set(i0 + 2, x * 0.9, -0.05); set(i0 + 3, x * 0.85, 0.06); }
   }
   set(1, -0.3, 0.42); set(2, -0.42, 0.3);
-  if (pose === 'pinch') { set(5, -0.22, 0); set(6, -0.3, -0.3); set(7, -0.36, -0.42); set(8, -0.38, -0.5); set(3, -0.48, -0.1); set(4, -0.4, -0.44); }
+  if (pose === 'pinch' || pose === 'pinchPinky') { set(5, -0.22, 0); set(6, -0.3, -0.3); set(7, -0.36, -0.42); set(8, -0.38, -0.5); set(3, -0.48, -0.1); set(4, -0.4, -0.44); }
   else if (pose === 'open') { set(3, -0.55, 0.15); set(4, -0.68, 0.02); }
   else { set(3, -0.36, 0.2); set(4, -0.18, 0.18); } // pouce replié contre la paume
   return pts;

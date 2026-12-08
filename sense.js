@@ -575,13 +575,14 @@ function handle({ events, cursor, handCursors }, paused) {
         const p = S.press; if (!p) break; p.mode = 'drag'; moveMousePress(p, e.x, e.y);
         if (p.wt?.kind === 'move') senseMove.start(p.wt.win);
         else if (p.raw?.matches?.('input[type=range]')) p.range = p.raw;
+        else if (p.wt?.kind === 'content' && p.wt.sense.pan && !S.hintPan) { S.hintPan = true; toast('Pour vous déplacer dans le modèle (haut, bas, gauche, droite) : pincez en gardant le petit doigt levé.', 'info'); }
         break;
       }
       case 'drag': {
         const p = S.press; if (!p) break; moveMousePress(p, e.x, e.y);
         if (p.wt?.kind === 'move') senseMove.by(p.wt.win, e.dx, e.dy, e.x, e.y);
         else if (p.wt?.kind === 'size') senseSize.by(p.wt.win, e.dx, e.dy);
-        else if (p.wt?.kind === 'content' && p.wt.sense.drag) p.wt.sense.drag(e.dx, e.dy, e.x, e.y);
+        else if (p.wt?.kind === 'content' && p.wt.sense.drag) { p.panning = !!(e.pan && p.wt.sense.pan); if (p.panning) p.wt.sense.pan(e.dx, e.dy, e.x, e.y); else p.wt.sense.drag(e.dx, e.dy, e.x, e.y); }
         else if (p.range) rangeAt(p.range, e.x);
         else if (p.sp) p.sp.scrollTop -= e.dy * 1.4;
         break;
@@ -610,7 +611,7 @@ function handle({ events, cursor, handCursors }, paused) {
   const p = S.press, dw = dwellStep(cursor);
   if (p?.guarded && !p.done && cursor.hold) setCursor('hold', cursor.hold / GUARD_MS, 'Maintenez pour confirmer');
   else if (dw > 0.05) setCursor('dwell', dw, '');
-  else setCursor(cursor.pose === 'zoom' ? 'zoom' : p?.mode === 'drag' ? 'drag' : cursor.pinch ? 'pinch' : target ? 'hover' : cursor.pose === 'open' ? 'open' : 'track', cursor.palm || 0, cursor.palm > 0.15 ? 'Menu…' : '');
+  else setCursor(cursor.pose === 'zoom' ? 'zoom' : p?.mode === 'drag' ? 'drag' : cursor.pinch ? 'pinch' : target ? 'hover' : cursor.pose === 'open' ? 'open' : 'track', cursor.palm || 0, p?.panning ? 'Déplacer' : cursor.palm > 0.15 ? 'Menu…' : '');
 }
 /** Index levé et immobile sur un bouton pendant la durée choisie (0,7 s par défaut) : clic. Renvoie la progression (0–1) pour la jauge du curseur. */
 function dwellStep(cursor) {
