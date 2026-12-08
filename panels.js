@@ -214,6 +214,7 @@ function settings(body, api) {
       row('Image miroir', 'Déplacer la main vers la droite déplace le curseur vers la droite.', toggle(() => S('senseMirror'), v => P('senseMirror', v), 'Image miroir')),
       row('Navigation par balayage', 'Main ouverte balayée : espace ou panneau suivant.', toggle(() => S('senseSwipe'), v => P('senseSwipe', v), 'Navigation par balayage')),
       row('Se déplacer dans un modèle 3D', 'Pincez en gardant le petit doigt levé, puis déplacez la main : la vue se déplace (haut, bas, gauche, droite). Pincement seul = pivoter.', h('span', { class: 'dim' }, 'Geste')),
+      row('Figer le curseur', 'Main gauche : pouce et index pincés, auriculaire levé. Le curseur de la main droite reste immobile le temps de cliquer (info-bulle « Figé »). Le zoom à deux mains est suspendu pendant ce geste.', h('span', { class: 'dim' }, 'Geste')),
       row('Zoom à deux mains', 'Deux pincements qui s’écartent ou se rapprochent.', toggle(() => S('senseTwoHandZoom'), v => P('senseTwoHandZoom', v), 'Zoom à deux mains')),
       row('Zoom « pousser-tirer »', 'Expérimental : pincer puis avancer ou reculer la main.', toggle(() => S('sensePushPull'), v => P('sensePushPull', v), 'Zoom pousser-tirer')),
       row('Confirmer par geste', 'Actions importantes : pincement maintenu 1,5 s (jamais pour le niveau 4).', toggle(() => S('senseGuard'), v => P('senseGuard', v), 'Confirmer par geste')),

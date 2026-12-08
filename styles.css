@@ -201,6 +201,7 @@ input[type=range]{width:160px;accent-color:var(--accent)}.acc{border-bottom:1px 
 .sense-cursor[data-st=hover] .sc-halo{width:58px;height:58px}.sense-cursor[data-st=hover] .sc-core{width:9px;height:9px}
 .sense-cursor[data-st=pinch] .sc-core,.sense-cursor[data-st=drag] .sc-core{width:18px;height:18px;background:#fff;box-shadow:0 0 18px var(--holo)}
 .sense-cursor[data-st=drag] .sc-halo{width:70px;height:70px}.sense-cursor[data-st=zoom] .sc-halo{width:96px;height:96px;border:1px dashed var(--holo);background:none}
+.sense-cursor[data-st=freeze] .sc-halo{width:54px;height:54px;border:1.5px solid var(--amber);background:none}.sense-cursor[data-st=freeze] .sc-core{background:var(--amber);box-shadow:0 0 12px var(--amber)}.sense-cursor[data-st=freeze] .sc-tip{color:var(--amber)}
 .sense-cursor[data-st=hold] .sc-core{background:var(--amber);box-shadow:0 0 14px var(--amber)}.sense-cursor[data-st=hold] .sc-ring{background:conic-gradient(var(--amber) calc(var(--p)*360deg),transparent 0)}.sense-cursor[data-st=hold] .sc-tip{color:var(--amber)}
 .sense-cursor[data-st=open] .sc-halo{width:64px;height:64px;opacity:.7}.sense-cursor[data-st=paused] .sc-core{background:var(--amber);opacity:.6}
 .sense-cursor.fx-click .sc-halo{animation:scClick .35s ease-out}.sense-cursor.fx-ok .sc-halo{animation:scOk .45s ease-out}.sense-cursor.fx-no .sc-core{animation:scNo .3s}

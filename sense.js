@@ -611,6 +611,7 @@ function handle({ events, cursor, handCursors }, paused) {
   const p = S.press, dw = dwellStep(cursor);
   if (p?.guarded && !p.done && cursor.hold) setCursor('hold', cursor.hold / GUARD_MS, 'Maintenez pour confirmer');
   else if (dw > 0.05) setCursor('dwell', dw, '');
+  else if (cursor.frozen && p?.mode !== 'drag') setCursor(cursor.pinch ? 'pinch' : 'freeze', 0, 'Figé'); // main gauche : pouce-index pincés + auriculaire levé
   else setCursor(cursor.pose === 'zoom' ? 'zoom' : p?.mode === 'drag' ? 'drag' : cursor.pinch ? 'pinch' : target ? 'hover' : cursor.pose === 'open' ? 'open' : 'track', cursor.palm || 0, p?.panning ? 'Déplacer' : cursor.palm > 0.15 ? 'Menu…' : '');
 }
 /** Index levé et immobile sur un bouton pendant la durée choisie (0,7 s par défaut) : clic. Renvoie la progression (0–1) pour la jauge du curseur. */

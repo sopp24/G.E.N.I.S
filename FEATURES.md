@@ -41,6 +41,7 @@
 | Réglages complets, PWA installable, hors ligne partiel | Réel | `panels.js`, `sw.js`, `manifest.webmanifest` |
 | Dépôt prêt pour GitHub (modules à la racine, ressources regroupées en sous-dossiers), vérifications locales (`npm run verify`), variables d'environnement, docs | Réel | ce dépôt |
 | **v4.14.12 — Catalogue GLB local** (ADN, Cerveau, Cœur, Réacteur ARC ; six ressources autonomes chargées à la demande depuis `models/`, sans IA) | Réel | `model-spec.js`, `modeler.js`, `models/` |
+| **v4.20 — Gel du curseur SENSE** (main gauche pouce-index pincés + auriculaire levé : le curseur droit reste immobile pour cliquer précisément ; zoom à deux mains suspendu pendant le gel) | Réel | `gestures.js`, `sense.js` |
 | **v4.19 — Déplacement SENSE dans la vue 3D** (pincement + petit doigt levé = se déplacer verticalement et horizontalement ; pincement seul = pivoter ; indication « Déplacer » près du curseur) | Réel | `gestures.js`, `sense.js`, `modeler.js` |
 | **v4.15 — Navigation dans la vue 3D** (zoom vers la surface sous le pointeur, croix de navigation, clavier, Alt+molette, double-clic pour cadrer une pièce, cadrage exact par pièces, réajustement après éclatement, garde-fou anti-perte) | Réel | `model-view.js`, `modeler.js` |
 | **v4.7 — Atelier 3D éditable** (sélection, glisser-déplacer, inspecteur, clavier, ajout, duplication, suppression, annuler/rétablir, aimantation, export STL/OBJ/JSON, analyse chiffrée) | Réel | `model-edit.js`, `model-editor.js`, `modeler.js` |

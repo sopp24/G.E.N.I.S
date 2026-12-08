@@ -137,6 +137,7 @@ export class GestureEngine {
     const hands = candidates.filter(h => this.insideHandZone(h) && h.a.wrist.y < WAIST_LIMIT);
     const outsideZone = candidates.length > 0 && hands.length === 0;
     if (!hands.length) {
+      s.freeze = false; s.freezeCount = 0; s.freezeAt = null;
       // Une main sortie du cadre perd ses commandes immédiatement : aucun clic ne peut se terminer hors zone.
       if (outsideZone) {
         if (s.press) ev.push({ type: s.press.dragging ? 'dragend' : 'cancel', x: s.cursor?.x, y: s.cursor?.y, reason: 'outside-zone' });
@@ -172,8 +173,13 @@ export class GestureEngine {
     const right = hands.find(hand => sideOf(hand) === 'right') || null;
     const pinchOf = hand => !!hand && hand.a.pinchRatio < (this.tune.pinchOn + this.tune.pinchOff) / 2;
 
+    /* Gel du curseur : main GAUCHE pouce et index pincés + auriculaire levé → le curseur de la main droite reste immobile, pour cliquer sans dériver.
+       Lissé (3 images pour figer, ~6 pour relâcher) ; le « OK » (majeur et annulaire levés) n'en est pas un. Suspend le zoom à deux mains pendant le gel. */
+    const freezeNow = !!(left && pinchOf(left) && pinkyRaised(left.a) && this.insideZone(left.a.mid));
+    s.freezeCount = freezeNow ? Math.min(8, (s.freezeCount || 0) + 1) : Math.max(0, (s.freezeCount || 0) - 1.5); if (s.freezeCount >= 3) s.freeze = true; else if (s.freezeCount <= 0) s.freeze = false;
+
     /* Zoom à deux mains : les deux mains pincent dans le cadre. */
-    const twoHandZoom = !!(o.twoHandZoom && left && right && pinchOf(left) && pinchOf(right)
+    const twoHandZoom = !!(o.twoHandZoom && !freezeNow && !s.freeze && left && right && pinchOf(left) && pinchOf(right)
       && this.insideZone(left.a.mid) && this.insideZone(right.a.mid));
     if (twoHandZoom) {
       const m1 = this.map(left.a.mid), m2 = this.map(right.a.mid);
@@ -222,7 +228,7 @@ export class GestureEngine {
     }
 
     /* Le zoom pousser-tirer expérimental de la gauche reste une commande secondaire, jamais un clic. */
-    if (left && o.pushPullZoom && pinchOf(left) && this.insideZone(left.a.mid)) {
+    if (left && o.pushPullZoom && !s.freeze && !freezeNow && pinchOf(left) && this.insideZone(left.a.mid)) {
       const state = s.leftPushPull ||= { start: t, palm: left.a.palm, lastK: 1 };
       if (t - state.start > 350) {
         const k = left.a.palm / state.palm;
@@ -265,6 +271,10 @@ export class GestureEngine {
     // Pendant le pincement, le centre de la paume reste stable lorsque les doigts se ferment : le curseur suit alors le déplacement réel de la main.
     if (s.press && s.pinching && s.press.offset) { target.x += s.press.offset.x; target.y += s.press.offset.y; }
     let fx = this.fx.filter(target.x / W, t) * W, fy = this.fy.filter(target.y / H, t) * H;
+    if (s.freeze) { // curseur figé à sa dernière position (les filtres suivent, pour une reprise sans saut)
+      if (!s.freezeAt) { const pv = s.hist[s.hist.length - 1] || s.cursor; s.freezeAt = { x: Number.isFinite(pv?.x) ? pv.x : fx, y: Number.isFinite(pv?.y) ? pv.y : fy }; }
+      fx = s.freezeAt.x; fy = s.freezeAt.y; this.fx.x = fx / W; this.fy.x = fy / H; this.fx.dx = this.fy.dx = 0;
+    } else s.freezeAt = null;
     s.hist.push({ t, x: fx, y: fy }); while (s.hist.length && t - s.hist[0].t > 400) s.hist.shift();
     if (r > this.tune.pinchOff && !s.press && canPoint) s.stable = { t, x: fx, y: fy };
 
@@ -315,7 +325,7 @@ export class GestureEngine {
       }
     } else { s.palmStart = 0; if (a.pose !== 'open') s.palmArmed = true; }
 
-    s.cursor = { x: fx, y: fy, vx: canPoint && !s.press ? this.fx.dx * W : 0, vy: canPoint && !s.press ? this.fy.dx * H : 0, at: t, visible: canPoint, pose: canPoint ? (s.pinching ? 'pinch' : a.pose) : 'utility', pinch: canPoint && s.pinching, ratio: r, hold: s.press && !s.press.dragging ? t - s.press.t0 : 0, dragging: !!s.press?.dragging, palm, hands: hands.length, inFrame: canPoint, side: 'right' };
+    s.cursor = { x: fx, y: fy, vx: canPoint && !s.press ? this.fx.dx * W : 0, vy: canPoint && !s.press ? this.fy.dx * H : 0, at: t, visible: canPoint, pose: canPoint ? (s.pinching ? 'pinch' : a.pose) : 'utility', pinch: canPoint && s.pinching, ratio: r, hold: s.press && !s.press.dragging ? t - s.press.t0 : 0, dragging: !!s.press?.dragging, palm, hands: hands.length, inFrame: canPoint, side: 'right', frozen: !!s.freeze };
     return { events: ev, cursor: s.cursor, hands: hands.length, handCursors, detectedHands: hands };
   }
   /** Marque l'appui courant comme consommé (ex. confirmation par maintien déjà déclenchée) : le relâchement ne produira pas de clic. */

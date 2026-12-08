@@ -462,6 +462,17 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
     const { pinkyRaised } = await import('./gestures.js'); assert.equal(pinkyRaised(analyzeHand(synthHand('pinchPinky'), 1)), true); assert.equal(pinkyRaised(analyzeHand(synthHand('pinch'), 1)), false); assert.equal(pinkyRaised(analyzeHand(synthHand('point'), 1)), false);
     assert.match(senseSource, /p\.wt\.sense\.pan\(e\.dx, e\.dy/, 'SENSE appelle le déplacement du modèle'); assert.match(modelerSource, /pan\(dx, dy\) \{ const h = renderer\.domElement\.clientHeight/, 'le modèle 3D expose le déplacement par geste');
   }
+  { // main gauche : pouce-index pincés + auriculaire levé → le curseur de la main droite est figé (clic sans dériver)
+    const sim = leftPose => { const gg = new GestureEngine({ width: 1000, height: 800 }); let t = 0, last, evs = []; const frame = (rp, rx, lp) => { t += 33; const hands = [{ landmarks: synthHand(rp, rx, 0.45), handedness: 'Right' }]; if (lp) hands.push({ landmarks: synthHand(lp, 0.22, 0.45), handedness: 'Left' }); const r = gg.update(hands, t, 1); evs.push(...r.events); last = r.cursor; return r.cursor; };
+      for (let i = 0; i < 10; i++) frame('point', 0.5); const x0 = last.x; for (let i = 0; i < 6; i++) frame('point', 0.5, leftPose); const xf = last.x;
+      for (let i = 1; i <= 14; i++) frame('point', 0.5 - 0.012 * i, leftPose); const moved = last.x, frozen = last.frozen;
+      evs = []; for (let i = 0; i < 3; i++) frame('pinch', 0.5 - 0.17, leftPose); for (let i = 0; i < 4; i++) frame('point', 0.5 - 0.17, leftPose); return { x0, xf, moved, frozen, evs }; };
+    const fz = sim('pinchPinky'), free = sim(null), ok = sim('pinch');
+    assert.equal(fz.frozen, true, 'le curseur signale qu’il est figé'); assert.ok(Math.abs(fz.moved - fz.xf) < 1.5, `curseur figé malgré le mouvement de la main droite (${Math.round(fz.moved - fz.xf)} px)`);
+    assert.ok(Math.abs(free.moved - free.xf) > 80, 'sans le geste de la main gauche le curseur suit la main droite'); assert.ok(!ok.frozen && Math.abs(ok.moved - ok.xf) > 80, 'le « OK » de la main gauche ne fige rien');
+    const click = fz.evs.find(e => e.type === 'click'); assert.ok(click && Math.abs(click.x - fz.xf) < 3, 'le clic de la main droite tombe sur la position figée');
+    assert.equal(fz.evs.some(e => e.type === 'zoomstart'), false, 'pendant le gel, deux pincements ne lancent pas le zoom à deux mains');
+  }
   g = new GestureEngine({ width: 1000, height: 800 }); const lost = run(g, [['point', 4], ['pinch', 4]]); g.update([], g.__t + 33, 1); const r = g.update([], g.__t + 400, 1); assert.ok(lost.includes('press') && r.events.some(e => e.type === 'cancel') && !r.events.some(e => e.type === 'click'), 'main perdue pendant un appui : annulation, pas de clic');
   g = new GestureEngine({ width: 1000, height: 800 }); run(g, [['point', 4], ['pinch', 3]]); g.consumePress(); assert.equal(run(g, [['point', 4]]).includes('click'), false, 'appui consommé (confirmation par maintien) : pas de second clic');
   g = new GestureEngine({ width: 1000, height: 800 }); assert.deepEqual(run(g, [['open', 40]]).filter(e => e === 'palm'), ['palm'], 'main ouverte immobile : un seul menu');
