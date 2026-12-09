@@ -422,6 +422,9 @@ test('SENSE : gestes reconnus sur des mains simulées, sans déclenchements invo
   assert.match(senseSource, /const pointer = !\['move', 'size'\]\.includes\(p\.wt\?\.kind\)/, 'les fenêtres déplacées par SENSE ne reçoivent pas de second pointeur');
   assert.match(senseSource, /el\.closest\('\.m3d-stage canvas, \.plot-cv'\)/, 'les canvases 3D et graphiques conservent leur gestion de gestes');
   assert.match(senseSource, /case 'explode'[\s\S]*?explodeAdjust/, 'le geste V ajuste la vue éclatée du modèle ciblé en continu');
+  const editorSource = readFileSync('model-editor.js', 'utf8');
+  assert.match(editorSource, /e\?\.type === 'pointercancel'[\s\S]*?c\.live\(d\.p, d\.start\)/, 'un glissement tactile interrompu restaure la position initiale');
+  assert.match(editorSource, /pointerup', end\); stage\.addEventListener\('pointercancel', end\)/, 'les fins de geste normales et interrompues restent traitées séparément');
   const modelerSource = readFileSync('modeler.js', 'utf8'); assert.match(modelerSource, /m3d-explode-btn/); assert.match(modelerSource, /explodeToggle\(\)/); assert.match(modelerSource, /explodeAdjust\(delta\)/); assert.match(modelerSource, /explodeVector/); assert.match(modelerSource, /explodeDistance/); assert.match(modelerSource, /transformDirection\(root\.matrixWorld\)/, 'les axes d’éclatement GLB sont appliqués dans le repère monde');
   assert.match(modelerSource, /function queueEdgeBuild\(\)/, 'le calcul des arêtes est réparti en lots différés');
   assert.match(modelerSource, /built < 4/, 'le calcul des arêtes ne bloque pas l’ouverture par un lot trop important');
